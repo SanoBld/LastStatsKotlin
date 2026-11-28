@@ -9,6 +9,7 @@ import com.sanobld.laststats.data.local.Prefs
 import com.sanobld.laststats.data.local.SettingsStore
 import com.sanobld.laststats.data.remote.ApiUsage
 import com.sanobld.laststats.data.remote.InternalKeys
+import com.sanobld.laststats.data.remote.LbAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,5 +39,6 @@ object AppBootstrap {
         CustomFontStore.load(settings)
         ApiUsage.load(settings)
         InternalKeys.loadFallback(settings)
+        LbAdapter.install()
     }
 }
