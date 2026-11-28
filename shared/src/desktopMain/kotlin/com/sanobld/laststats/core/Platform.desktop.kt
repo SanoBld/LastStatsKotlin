@@ -42,3 +42,15 @@ actual fun platformDeviceLanguage(): String? = Locale.getDefault().language
 
 actual fun fontFromBytes(identity: String, data: ByteArray, weight: FontWeight, style: FontStyle): Font =
     SkiaFont(identity = identity, data = data, weight = weight, style = style)
+
+actual fun platformKey(): String {
+    val os = System.getProperty("os.name").lowercase()
+    val arch = System.getProperty("os.arch").lowercase()
+    val cpu = if (arch.contains("aarch64") || arch.contains("arm")) "arm64" else "x64"
+    val name = when {
+        os.contains("win") -> "windows"
+        os.contains("mac") -> "macos"
+        else -> "linux"
+    }
+    return "${name}_$cpu"
+}

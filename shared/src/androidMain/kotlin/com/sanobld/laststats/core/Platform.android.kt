@@ -57,3 +57,10 @@ actual fun fontFromBytes(identity: String, data: ByteArray, weight: FontWeight, 
 }
 
 actual fun appDataDirectory(): String = AndroidPlatform.app.filesDir.absolutePath
+
+actual fun platformKey(): String = when (Build.SUPPORTED_ABIS.firstOrNull()) {
+    "arm64-v8a" -> "android_arm64"
+    "armeabi-v7a" -> "android_arm"
+    "x86_64" -> "android_x64"
+    else -> "android_other"
+}

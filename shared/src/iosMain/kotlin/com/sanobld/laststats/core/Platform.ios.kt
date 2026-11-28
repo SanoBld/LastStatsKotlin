@@ -45,3 +45,5 @@ actual fun platformDeviceLanguage(): String? =
 
 actual fun fontFromBytes(identity: String, data: ByteArray, weight: FontWeight, style: FontStyle): Font =
     SkiaFont(identity = identity, data = data, weight = weight, style = style)
+
+actual fun platformKey(): String = "ios_arm64"

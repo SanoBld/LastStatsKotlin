@@ -33,3 +33,6 @@ expect fun fontFromBytes(identity: String, data: ByteArray, weight: FontWeight, 
 
 /** Folder where the app keeps its files (cache, history, backups). */
 expect fun appDataDirectory(): String
+
+/** "android_arm64", "windows_x64", "macos_arm64", "linux_x64", "ios_arm64"... Used to pick the right download. */
+expect fun platformKey(): String
