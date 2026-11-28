@@ -1,6 +1,7 @@
 package com.sanobld.laststats
 
 import com.sanobld.laststats.core.AppState
+import com.sanobld.laststats.data.local.AccountManager
 import com.sanobld.laststats.data.local.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 
@@ -10,6 +11,9 @@ class AppContainer(
     val settings: SettingsStore,
     val state: AppState,
 ) {
+    /** Saved accounts (Last.fm or ListenBrainz). */
+    val accounts = AccountManager(settings)
+
     companion object {
         private var current: AppContainer? = null
 
