@@ -88,6 +88,7 @@ kotlin {
             api(libs.androidx.core.ktx)
             api(libs.kotlinx.coroutines.android)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.androidx.webkit)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

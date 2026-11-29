@@ -81,6 +81,26 @@ object ApiHttp {
         return "https://$host$p" + if (q.isEmpty()) "" else "?$q"
     }
 
+    /** Reverse of [encode]. */
+    fun decode(s: String): String {
+        val bytes = ArrayList<Byte>()
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '%' && s.length - i >= 3) {
+                val v = s.substring(i + 1, i + 3).toIntOrNull(16)
+                if (v != null) {
+                    bytes.add(v.toByte())
+                    i += 3
+                    continue
+                }
+            }
+            if (c == '+') bytes.add(' '.code.toByte()) else bytes.addAll(c.toString().encodeToByteArray().toList())
+            i++
+        }
+        return bytes.toByteArray().decodeToString()
+    }
+
     /** Percent-encoding of a query part (UTF-8). */
     fun encode(s: String): String {
         val sb = StringBuilder()
