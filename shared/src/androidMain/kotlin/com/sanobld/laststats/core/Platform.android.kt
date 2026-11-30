@@ -64,3 +64,14 @@ actual fun platformKey(): String = when (Build.SUPPORTED_ABIS.firstOrNull()) {
     "x86_64" -> "android_x64"
     else -> "android_other"
 }
+
+actual fun platformInstallCrashHandler(onCrash: (Throwable) -> Unit) {
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+        try {
+            onCrash(error)
+        } catch (_: Throwable) {
+        }
+        previous?.uncaughtException(thread, error)
+    }
+}

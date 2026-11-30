@@ -9,6 +9,7 @@ object Prefs {
     val lbToken = StringPref("ls_lb_token")
     val source = StringPref("ls_source")            // 'lfm' | 'lb'
     val cacheSource = StringPref("ls_cache_source")
+    val cacheOwner = StringPref("ls_cache_owner")
     val secretKey = StringPref("ls_secret_key")
     val sessionKey = StringPref("ls_session_key")
     val displayName = StringPref("ls_display_name")
@@ -111,6 +112,18 @@ object Prefs {
     val recentItems = ListPref("ls_recent_items")
     val recentSearches = ListPref("ls_recent_searches")
     val musicPlatform = StringPref("ls_music_platform") // comma list of spotify | ytmusic | other | all
+
+    // ── Storage ──────────────────────────────────────────────────────────────
+    val maxImageBytes = LongPref("ls_max_storage_bytes", 500L * 1024 * 1024)
+    val maxVideoBytes = LongPref("ls_max_video_bytes", 500L * 1024 * 1024)
+    val maxApiBytes = LongPref("ls_max_api_bytes", 0L)
+    val friendsSyncIntervalHours = IntPref("ls_friends_sync_interval_h", 24)
+
+    // ── Favorite folders ─────────────────────────────────────────────────────
+    val favFolders = StringPref("ls_fav_folders")        // JSON list of folders
+    val folderItems = StringPref("ls_folder_items")      // JSON map: track key -> folder ids
+    val folderItemMeta = StringPref("ls_folder_item_meta") // JSON map: track key -> snapshot
+    val folderOrder = StringPref("ls_folder_order")      // JSON map: folder id -> track keys
 
     // ── Updates and sync ─────────────────────────────────────────────────────
     val autoUpdateCheck = BoolPref("ls_auto_update_check", true)

@@ -54,3 +54,14 @@ actual fun platformKey(): String {
     }
     return "${name}_$cpu"
 }
+
+actual fun platformInstallCrashHandler(onCrash: (Throwable) -> Unit) {
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+        try {
+            onCrash(error)
+        } catch (_: Throwable) {
+        }
+        previous?.uncaughtException(thread, error)
+    }
+}

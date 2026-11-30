@@ -36,3 +36,6 @@ expect fun appDataDirectory(): String
 
 /** "android_arm64", "windows_x64", "macos_arm64", "linux_x64", "ios_arm64"... Used to pick the right download. */
 expect fun platformKey(): String
+
+/** Calls [onCrash] with an error nobody caught, just before the app stops. Used to write the crash log. */
+expect fun platformInstallCrashHandler(onCrash: (Throwable) -> Unit)

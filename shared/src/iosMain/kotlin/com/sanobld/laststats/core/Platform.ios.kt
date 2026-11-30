@@ -47,3 +47,13 @@ actual fun fontFromBytes(identity: String, data: ByteArray, weight: FontWeight, 
     SkiaFont(identity = identity, data = data, weight = weight, style = style)
 
 actual fun platformKey(): String = "ios_arm64"
+
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+actual fun platformInstallCrashHandler(onCrash: (Throwable) -> Unit) {
+    kotlin.native.setUnhandledExceptionHook { error ->
+        try {
+            onCrash(error)
+        } catch (_: Throwable) {
+        }
+    }
+}

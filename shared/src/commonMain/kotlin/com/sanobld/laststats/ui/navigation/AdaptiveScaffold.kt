@@ -1,1 +1,358 @@
 package com.sanobld.laststats.ui.navigation
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sanobld.laststats.AppContainer
+import com.sanobld.laststats.core.M3Haptic
+import com.sanobld.laststats.core.rememberHaptics
+import com.sanobld.laststats.core.tx
+import com.sanobld.laststats.data.local.Prefs
+import com.sanobld.laststats.data.local.collectAsState
+import com.sanobld.laststats.ui.theme.AppTooltip
+import com.sanobld.laststats.ui.theme.M3FadeThroughStack
+import com.sanobld.laststats.ui.theme.M3Motion
+import com.sanobld.laststats.ui.theme.m3Clickable
+
+/** Width from which the side rail replaces the bottom bar when the layout is on "auto". */
+private val WIDE_BREAKPOINT = 720.dp
+private val RAIL_COLLAPSED_WIDTH = 80.dp
+private val RAIL_EXPANDED_WIDTH = 240.dp
+private val CONTENT_MAX_WIDTH = 1400.dp
+
+/**
+ * Chooses between the bottom bar (phone) and the side rail (tablet, desktop).
+ *
+ * Layout setting: "auto" is the rail from 720 dp, "on" is always the rail, "off" is always the bottom bar.
+ * The rail has a Settings entry. The bottom bar has not, because phones reach Settings from the dashboard.
+ *
+ * [pageContent] draws one tab. Every visited tab stays composed so it keeps its scroll position.
+ * [onEscape] runs on the Escape key and returns true when it closed something.
+ * [onRefresh] runs on F5.
+ */
+@Composable
+fun AdaptiveScaffold(
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    onEscape: () -> Boolean = { false },
+    onRefresh: () -> Unit = {},
+    pageContent: @Composable (Int) -> Unit,
+) {
+    val settings = AppContainer.instance.settings
+    val layoutMode by settings.collectAsState(Prefs.navLayout)
+    val showLabels by settings.collectAsState(Prefs.navLabels)
+    val collapsed by settings.collectAsState(Prefs.railCollapsed)
+    val haptic = rememberHaptics()
+    val focusManager = LocalFocusManager.current
+
+    val select: (Int) -> Unit = { index ->
+        if (index != selectedIndex) haptic(M3Haptic.Selection)
+        focusManager.clearFocus()
+        onSelect(index)
+    }
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val wide = when (layoutMode) {
+            "on" -> true
+            "off" -> false
+            else -> maxWidth >= WIDE_BREAKPOINT
+        }
+        if (wide) {
+            WideLayout(
+                selectedIndex = selectedIndex,
+                collapsed = collapsed,
+                onToggleCollapsed = { settings.put(Prefs.railCollapsed, !collapsed) },
+                onSelect = select,
+                onEscape = onEscape,
+                onRefresh = onRefresh,
+                pageContent = pageContent,
+            )
+        } else {
+            // Settings has no place in the bottom bar. A saved index of 5 shows the last bar tab.
+            NarrowLayout(
+                selectedIndex = selectedIndex.coerceIn(0, AppTab.NARROW_COUNT - 1),
+                showLabels = showLabels,
+                onSelect = select,
+                pageContent = pageContent,
+            )
+        }
+    }
+}
+
+// ── Phone: bottom bar ────────────────────────────────────────────────────────
+
+@Composable
+private fun NarrowLayout(
+    selectedIndex: Int,
+    showLabels: Boolean,
+    onSelect: (Int) -> Unit,
+    pageContent: @Composable (Int) -> Unit,
+) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            NavigationBar {
+                for (i in 0 until AppTab.NARROW_COUNT) {
+                    val tab = AppTab.entries[i]
+                    val selected = i == selectedIndex
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { onSelect(i) },
+                        icon = {
+                            Icon(
+                                imageVector = if (selected) tab.filled else tab.outlined,
+                                contentDescription = tab.label,
+                            )
+                        },
+                        label = if (showLabels) {
+                            { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        } else {
+                            null
+                        },
+                        alwaysShowLabel = showLabels,
+                    )
+                }
+            }
+        },
+    ) { inner: PaddingValues ->
+        Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
+            M3FadeThroughStack(
+                index = selectedIndex,
+                count = AppTab.NARROW_COUNT,
+                modifier = Modifier.fillMaxSize(),
+            ) { page -> pageContent(page) }
+        }
+    }
+}
+
+// ── Tablet and desktop: side rail ────────────────────────────────────────────
+
+@Composable
+private fun WideLayout(
+    selectedIndex: Int,
+    collapsed: Boolean,
+    onToggleCollapsed: () -> Unit,
+    onSelect: (Int) -> Unit,
+    onEscape: () -> Boolean,
+    onRefresh: () -> Unit,
+    pageContent: @Composable (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val railWidth by animateDpAsState(
+        targetValue = if (collapsed) RAIL_COLLAPSED_WIDTH else RAIL_EXPANDED_WIDTH,
+        animationSpec = tween(300, easing = M3Motion.Emphasized),
+        label = "railWidth",
+    )
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        // Some platforms refuse focus before the first layout. The shortcuts then wait for a click.
+        try {
+            focus.requestFocus()
+        } catch (_: Exception) {
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(scheme.surfaceContainer)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .focusRequester(focus)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val command = event.isCtrlPressed || event.isMetaPressed
+                when {
+                    command && event.key == Key.One -> { onSelect(0); true }
+                    command && event.key == Key.Two -> { onSelect(1); true }
+                    command && event.key == Key.Three -> { onSelect(2); true }
+                    command && event.key == Key.Four -> { onSelect(3); true }
+                    command && event.key == Key.Five -> { onSelect(4); true }
+                    command && event.key == Key.F -> { onSelect(AppTab.SEARCH_INDEX); true }
+                    event.key == Key.Escape -> onEscape()
+                    event.key == Key.F5 -> { onRefresh(); true }
+                    else -> false
+                }
+            },
+    ) {
+        Row(Modifier.fillMaxSize()) {
+            // Rail
+            Column(
+                Modifier
+                    .width(railWidth)
+                    .fillMaxHeight(),
+            ) {
+                Spacer(Modifier.height(4.dp))
+                // Destinations: centred in the free space, and scrollable on a very short window.
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SideRail(
+                        selectedIndex = selectedIndex,
+                        collapsed = collapsed,
+                        railWidth = railWidth,
+                        onSelected = onSelect,
+                    )
+                }
+                Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
+                    val tip = if (collapsed) tx("rail_expand") else tx("rail_collapse")
+                    AppTooltip(tip) {
+                        IconButton(onClick = onToggleCollapsed) {
+                            Icon(
+                                imageVector = if (collapsed) Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft,
+                                contentDescription = tip,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Content: a rounded panel, like the Material 3 tablet layout.
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(start = 0.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(scheme.surface),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxSize()) {
+                    M3FadeThroughStack(
+                        index = selectedIndex,
+                        count = AppTab.entries.size,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page -> pageContent(page) }
+                }
+            }
+        }
+    }
+}
+
+/** Every entry is a full width pill: icon and label inside the same highlight, 52 dp high. */
+@Composable
+private fun SideRail(
+    selectedIndex: Int,
+    collapsed: Boolean,
+    railWidth: Dp,
+    onSelected: (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val labelAlpha by animateFloatAsState(
+        targetValue = if (collapsed) 0f else 1f,
+        animationSpec = tween(200),
+        label = "railLabel",
+    )
+    Column(
+        Modifier.padding(horizontal = 12.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (tab in AppTab.entries) {
+            val selected = tab.ordinal == selectedIndex
+            val container by animateColorAsState(
+                targetValue = if (selected) scheme.secondaryContainer else scheme.surfaceContainer,
+                animationSpec = tween(250, easing = M3Motion.EmphasizedDecelerate),
+                label = "railPill",
+            )
+            val content = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
+            val entry: @Composable () -> Unit = {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(CircleShape)
+                        .background(container)
+                        .m3Clickable(
+                            onClick = { onSelected(tab.ordinal) },
+                            shape = CircleShape,
+                            role = Role.Tab,
+                        ),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.width(16.dp))
+                        Icon(
+                            imageVector = if (selected) tab.filled else tab.outlined,
+                            contentDescription = tab.label,
+                            tint = content,
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            text = tab.label,
+                            color = content,
+                            fontSize = 14.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.width(maxOf(railWidth - 24.dp - 54.dp, 0.dp)).alpha(labelAlpha),
+                        )
+                    }
+                }
+            }
+            if (collapsed) AppTooltip(tab.label, content = entry) else entry()
+        }
+    }
+}

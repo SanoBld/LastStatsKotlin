@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
 }
 
 val versionProps = Properties().apply {
@@ -78,6 +79,8 @@ kotlin {
                 implementation(libs.androidx.datastore.preferences)
                 implementation(libs.okio)
                 implementation(libs.ktor.client.core)
+                api(libs.androidx.room.runtime)
+                implementation(libs.androidx.sqlite.bundled)
             }
         }
         commonTest.dependencies {
@@ -86,6 +89,7 @@ kotlin {
         androidMain.dependencies {
             api(libs.androidx.appcompat)
             api(libs.androidx.core.ktx)
+            api(libs.androidx.activity.compose)
             api(libs.kotlinx.coroutines.android)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.androidx.webkit)
@@ -112,6 +116,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    add("kspAndroid", libs.androidx.room.compiler)
+    add("kspDesktop", libs.androidx.room.compiler)
+    add("kspIosArm64", libs.androidx.room.compiler)
+    add("kspIosSimulatorArm64", libs.androidx.room.compiler)
 }
 
 compose.resources {
