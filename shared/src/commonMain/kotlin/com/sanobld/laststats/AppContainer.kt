@@ -33,6 +33,15 @@ class AppContainer(
 
     private val _storageReady = MutableStateFlow(false)
 
+    private val _onboardingPending = MutableStateFlow(false)
+
+    /** True right after a sign-in, until the welcome tour is finished or skipped. */
+    val onboardingPending: StateFlow<Boolean> = _onboardingPending
+
+    fun setOnboardingPending(value: Boolean) {
+        _onboardingPending.value = value
+    }
+
     /** True once the history, the caches and the limits are loaded. */
     val storageReady: StateFlow<Boolean> = _storageReady
 

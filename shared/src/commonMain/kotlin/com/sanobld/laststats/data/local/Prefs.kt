@@ -10,6 +10,7 @@ object Prefs {
     val source = StringPref("ls_source")            // 'lfm' | 'lb'
     val cacheSource = StringPref("ls_cache_source")
     val cacheOwner = StringPref("ls_cache_owner")
+    val sessionOnly = BoolPref("ls_session_only", false) // "remember me" was off: sign out at next launch
     val secretKey = StringPref("ls_secret_key")
     val sessionKey = StringPref("ls_session_key")
     val displayName = StringPref("ls_display_name")

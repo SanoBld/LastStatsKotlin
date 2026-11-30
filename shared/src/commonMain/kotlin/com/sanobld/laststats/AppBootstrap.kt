@@ -35,6 +35,16 @@ object AppBootstrap {
         val state = AppState(settings, scope)
         val container = AppContainer(scope, settings, state)
         AppContainer.install(container)
+        if (settings.get(Prefs.sessionOnly)) {
+            // "Remember me" was off: the login only lasted for the last session.
+            settings.putAll {
+                Prefs.username.remove(it)
+                Prefs.apiKey.remove(it)
+                Prefs.secretKey.remove(it)
+                Prefs.sessionKey.remove(it)
+                Prefs.sessionOnly.remove(it)
+            }
+        }
         DataSource.load(settings)
         state.init()
 
