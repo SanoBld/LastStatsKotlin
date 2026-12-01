@@ -21,7 +21,7 @@ import kotlinx.serialization.json.put
 
 private class Sess(val bearer: String, val clientToken: String)
 
-private class Cand(val uri: String, val name: String, val artists: List<String>, val album: String)
+private class CanvasCand(val uri: String, val name: String, val artists: List<String>, val album: String)
 
 private class Expired : Exception()
 
@@ -208,7 +208,7 @@ object SpotifyCanvasService {
         else -> n
     }
 
-    private suspend fun search(s: Sess, query: String): List<Cand> {
+    private suspend fun search(s: Sess, query: String): List<CanvasCand> {
         val tpl = template() ?: return emptyList()
         val orig = SpotifyWebConst.SEARCH_TERM
         val rawUrl = tpl["url"].text()
@@ -231,13 +231,13 @@ object SpotifyCanvasService {
             err("search ${res.status}")
             return emptyList()
         }
-        val out = ArrayList<Cand>()
+        val out = ArrayList<CanvasCand>()
         parseJson(res.text)?.let { collect(it, out) }
         if (out.isEmpty()) lastError = "search: no tracks in answer"
         return out
     }
 
-    private fun collect(n: JsonElement, out: MutableList<Cand>) {
+    private fun collect(n: JsonElement, out: MutableList<CanvasCand>) {
         when (n) {
             is JsonObject -> {
                 val uri = (n["uri"] as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -245,7 +245,7 @@ object SpotifyCanvasService {
                 if (uri != null && uri.startsWith("spotify:track:") && name != null) {
                     val names = ArrayList<String>()
                     n["artists"]?.let { names(it, names) }
-                    out.add(Cand(uri, name, names, n["albumOfTrack"].asObject()?.get("name").text()))
+                    out.add(CanvasCand(uri, name, names, n["albumOfTrack"].asObject()?.get("name").text()))
                 }
                 for (v in n.values) collect(v, out)
             }
