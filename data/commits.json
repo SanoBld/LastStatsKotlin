@@ -1,6 +1,161 @@
 {
-  "updated": "2026-12-01T13:14:51Z",
+  "updated": "2026-12-01T22:18:55Z",
   "commits": [
+    {
+      "sha": "4bf113ed7f752843e0940ade67e251f12fd03cbf",
+      "message": "chore: bump version to 4.5.2 [skip ci]",
+      "date": "2026-12-01T19:02:14Z",
+      "author": "github-actions[bot]",
+      "avatar": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/4bf113ed7f752843e0940ade67e251f12fd03cbf",
+      "tags": []
+    },
+    {
+      "sha": "223a9f12e20a9bb9c2f314299ecc4c734259ec07",
+      "message": "chore: sync pubspec version with changelog [skip ci]",
+      "date": "2026-12-01T19:01:29Z",
+      "author": "github-actions[bot]",
+      "avatar": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/223a9f12e20a9bb9c2f314299ecc4c734259ec07",
+      "tags": []
+    },
+    {
+      "sha": "7a4ef8710e24a596900cd721b2b29524d194a88d",
+      "message": "feat: Mettre à jour le changelog pour la version 4.5.2 et restaurer les clés API Last.fm",
+      "date": "2026-12-01T19:01:12Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/7a4ef8710e24a596900cd721b2b29524d194a88d",
+      "tags": []
+    },
+    {
+      "sha": "394355390bb1fac5dbae6fa1a49c96aec1c6fe78",
+      "message": "feat: Mettre à jour les scripts de construction pour améliorer la compatibilité et ajouter des tests d'AppImage",
+      "date": "2026-12-01T18:43:21Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/394355390bb1fac5dbae6fa1a49c96aec1c6fe78",
+      "tags": []
+    },
+    {
+      "sha": "05fe69534c6297cd1809290f498a780a5ff2692b",
+      "message": "feat: Mettre à jour les sources d'images pour utiliser Apple Music à la place d'iTunes",
+      "date": "2026-12-01T18:37:40Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/05fe69534c6297cd1809290f498a780a5ff2692b",
+      "tags": []
+    },
+    {
+      "sha": "77faedd3edcffca0f97af91cc206177908f3b2c5",
+      "message": "Merge branch 'master' of https://github.com/SanoBld/LastStats",
+      "date": "2026-12-01T18:30:39Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/77faedd3edcffca0f97af91cc206177908f3b2c5",
+      "tags": []
+    },
+    {
+      "sha": "798a60b937c2aef0537e2e6f81564f6aaea60c4b",
+      "message": "feat: Ajouter une fonction de téléchargement avec gestion des erreurs pour appimagetool et runtime",
+      "date": "2026-12-01T18:30:30Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/798a60b937c2aef0537e2e6f81564f6aaea60c4b",
+      "tags": []
+    },
+    {
+      "sha": "7bb6bd4dc6516754664777d3af39d2260238b8ad",
+      "message": "chore: sync pubspec version with changelog [skip ci]",
+      "date": "2026-12-01T18:01:17Z",
+      "author": "github-actions[bot]",
+      "avatar": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/7bb6bd4dc6516754664777d3af39d2260238b8ad",
+      "tags": []
+    },
+    {
+      "sha": "9800e204cfc04bb21a94ac643a98ff3cb33b81b4",
+      "message": "Merge branch 'master' of https://github.com/SanoBld/LastStats",
+      "date": "2026-12-01T18:01:04Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/9800e204cfc04bb21a94ac643a98ff3cb33b81b4",
+      "tags": []
+    },
+    {
+      "sha": "122ac0bb24303a5ca41be797718530e61ba58fc4",
+      "message": "feat: Implement dual service integration for Last.fm and ListenBrainz\n\n- Added support for merging listening history from Last.fm and ListenBrainz.\n- Introduced `HistoryMerge` service to handle the combination of scrobbles from both services.\n- Updated `DataSource` to manage the merge state and account retrieval.\n- Enhanced `AllScrobblesService` to fetch and merge records from both services.\n- Created `FoldCard` widget for better UI organization in settings.\n- Modified `SourceRanker` to support embedded mode for better integration within other UI components.\n- Expanded `SetupScreen` to guide users through setting up both services step-by-step.",
+      "date": "2026-12-01T18:00:58Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/122ac0bb24303a5ca41be797718530e61ba58fc4",
+      "tags": []
+    },
+    {
+      "sha": "08740f61a56e17957d447f9966e68490ef0d5c8f",
+      "message": "chore: bump version to 4.5.2 [skip ci]",
+      "date": "2026-12-01T16:37:49Z",
+      "author": "github-actions[bot]",
+      "avatar": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/08740f61a56e17957d447f9966e68490ef0d5c8f",
+      "tags": []
+    },
+    {
+      "sha": "6de76722de418b5d2b5418779795df03ad32b8fe",
+      "message": "feat: Integrate Last.fm as a backup in ListenBrainz mode\n\n- Added support for Last.fm data retrieval while in ListenBrainz mode.\n- Implemented Last.fm key handling through build secrets.\n- Updated workflows for Linux, macOS, and Windows to pass Last.fm keys.\n- Enhanced Fastlane and CI scripts to include Last.fm keys during builds.\n- Introduced LfmInLb service to manage Last.fm data fetching and merging with ListenBrainz data.\n- Updated localization files to include new Last.fm related strings in multiple languages.\n- Modified API and image services to utilize Last.fm data when available.\n- Added settings in the API page to toggle Last.fm features.\n- Improved error handling for missing Last.fm keys during setup.",
+      "date": "2026-12-01T16:22:56Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/6de76722de418b5d2b5418779795df03ad32b8fe",
+      "tags": [
+        "v4.5.2"
+      ]
+    },
+    {
+      "sha": "ac1a0ce33ca75b601fa8838cf9a6894de227faef",
+      "message": "refactor: simplifier la gestion des clés API et des secrets dans l'écran de configuration",
+      "date": "2026-12-01T13:41:32Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/ac1a0ce33ca75b601fa8838cf9a6894de227faef",
+      "tags": []
+    },
+    {
+      "sha": "e9f0e22541add3da39d6a642ffc626225f8c72d0",
+      "message": "Merge branch 'master' of https://github.com/SanoBld/LastStats",
+      "date": "2026-12-01T13:16:09Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/e9f0e22541add3da39d6a642ffc626225f8c72d0",
+      "tags": []
+    },
+    {
+      "sha": "64f18407f9278747a27c06853736abe046358223",
+      "message": "test",
+      "date": "2026-12-01T13:16:00Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/64f18407f9278747a27c06853736abe046358223",
+      "tags": []
+    },
+    {
+      "sha": "1a2764956cdf87adae7be6bda4d816159c38d0f8",
+      "message": "chore: sync pubspec version with changelog [skip ci]",
+      "date": "2026-12-01T13:15:34Z",
+      "author": "github-actions[bot]",
+      "avatar": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/1a2764956cdf87adae7be6bda4d816159c38d0f8",
+      "tags": []
+    },
+    {
+      "sha": "f542303e081a03168edbe415c0f765ab0f6dc7bd",
+      "message": "chore: mettre à jour la version dans le changelog à v4.5.2",
+      "date": "2026-12-01T13:15:20Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/f542303e081a03168edbe415c0f765ab0f6dc7bd",
+      "tags": []
+    },
     {
       "sha": "9073750bfad5ae9e4d4fec00644a5f125fdf4e94",
       "message": "feat: ajouter la gestion des secrets partagés pour l'authentification des favoris",
@@ -2562,159 +2717,6 @@
       "author": "SanoBld",
       "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
       "url": "https://github.com/SanoBld/LastStats/commit/258a14ad1e85c87c03f43f01adadf34f9c28d49d",
-      "tags": []
-    },
-    {
-      "sha": "014d4797d2abd89ded39d2aa04fcdfb8c7b94837",
-      "message": "fix: ajouter une nouvelle ligne à la fin du fichier image_cache_backend_stub.dart",
-      "date": "2026-10-05T20:51:05Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/014d4797d2abd89ded39d2aa04fcdfb8c7b94837",
-      "tags": []
-    },
-    {
-      "sha": "56c3117abdef26356edef73cd2f842a62e888f5e",
-      "message": "feat: améliorer la gestion des vidéos de couverture avec des corrections et des paramètres de configuration",
-      "date": "2026-10-05T20:45:29Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/56c3117abdef26356edef73cd2f842a62e888f5e",
-      "tags": []
-    },
-    {
-      "sha": "7ad890a1822dd878c3d614448496680041fd48bb",
-      "message": "feat: ajouter des chaînes de caractères pour la gestion des sources et qualités vidéo",
-      "date": "2026-10-05T16:43:48Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/7ad890a1822dd878c3d614448496680041fd48bb",
-      "tags": []
-    },
-    {
-      "sha": "a5a145d52e87ba068c0c18c79c0eeadb43f5201c",
-      "message": "feat: ajouter des paramètres de configuration pour les vidéos de couverture, y compris la source, la qualité et les types",
-      "date": "2026-10-05T16:41:18Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/a5a145d52e87ba068c0c18c79c0eeadb43f5201c",
-      "tags": []
-    },
-    {
-      "sha": "06a100a44cbc7db01ccfffc7bf219ae1189f762c",
-      "message": "feat: ajouter un fallback YouTube pour les vidéos de piste et améliorer la gestion des vidéos",
-      "date": "2026-10-05T16:22:43Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/06a100a44cbc7db01ccfffc7bf219ae1189f762c",
-      "tags": []
-    },
-    {
-      "sha": "a343997cc3b11d602d669e41321b9d19668141a8",
-      "message": "fix: ajuster l'alignement du contenu dans la colonne PC pour éviter le centrage",
-      "date": "2026-10-05T16:03:58Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/a343997cc3b11d602d669e41321b9d19668141a8",
-      "tags": []
-    },
-    {
-      "sha": "8a5f6950bf2f37003e6c5b975adebc1efccb3fc5",
-      "message": "feat: améliorer la mise en page pour les écrans PC et ajouter des colonnes centrées",
-      "date": "2026-10-05T15:51:11Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/8a5f6950bf2f37003e6c5b975adebc1efccb3fc5",
-      "tags": []
-    },
-    {
-      "sha": "c6b0c326c1b94c758e817f19e530cb782e41b265",
-      "message": "feat: améliorer la prise en charge de la mise en page de bureau et ajouter des éléments de navigation personnalisés",
-      "date": "2026-10-05T10:47:10Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/c6b0c326c1b94c758e817f19e530cb782e41b265",
-      "tags": []
-    },
-    {
-      "sha": "395e12d6087e319eb84206dde40ff84b216ca3ff",
-      "message": "fix: update French, Spanish, German, Italian, Chinese, and Japanese translations for consistency and formality\n\nfix: ensure modal opens with CSS transition on first open by forcing reflow\n\nfix: improve event listener management for button press effects in expressive.js\n\nfix: ensure modal opens with animation by forcing reflow in web-version.js",
-      "date": "2026-10-05T10:33:22Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/395e12d6087e319eb84206dde40ff84b216ca3ff",
-      "tags": []
-    },
-    {
-      "sha": "4c876ec200c3eec8f4a8c2177a9fc31195974c57",
-      "message": "feat: Ajouter un bouton pour la version web avec avertissement bêta et traductions",
-      "date": "2026-10-04T21:53:49Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/4c876ec200c3eec8f4a8c2177a9fc31195974c57",
-      "tags": []
-    },
-    {
-      "sha": "fab1b25be80f78c6e325e8c7f73b096dbc13498f",
-      "message": "feat: Update deployment workflow and enhance ABI handling for platform detection",
-      "date": "2026-10-04T21:41:02Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/fab1b25be80f78c6e325e8c7f73b096dbc13498f",
-      "tags": []
-    },
-    {
-      "sha": "06e85ea80a613b7d94011b82d478abb5c1d59bce",
-      "message": "feat: Refactor sharing functionality and improve web support",
-      "date": "2026-10-04T21:23:12Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/06e85ea80a613b7d94011b82d478abb5c1d59bce",
-      "tags": []
-    },
-    {
-      "sha": "7d799f0324482e9df9b4a7776698050d7bc239ba",
-      "message": "update",
-      "date": "2026-10-04T21:02:37Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/7d799f0324482e9df9b4a7776698050d7bc239ba",
-      "tags": []
-    },
-    {
-      "sha": "b28109836f42b1135e89b42c5d80bc2d3fd749cd",
-      "message": "feat: Enhance motion artwork functionality and improve settings UI\n\n- Added support for fetching artist motion videos in MotionArtworkService.\n- Updated _pushFullscreen to include a new motionIsArtist parameter for better handling of motion artwork.\n- Improved motion loading logic in _ItemDetailSheetState to differentiate between artists and other types.\n- Introduced SettingsStatusCard for better visual representation of feature statuses in settings pages.\n- Integrated SettingsStatusCard into Backup, Notifications, and Sync pages for consistent UI.\n- Enhanced taste comparison logic to provide a breakdown of compatibility scores by category.\n- Refactored compatibility badge into a more dynamic hero component with animations.",
-      "date": "2026-10-04T19:41:54Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/b28109836f42b1135e89b42c5d80bc2d3fd749cd",
-      "tags": []
-    },
-    {
-      "sha": "8839c544a3a16d4e3f909d0ca925a2b7b6194220",
-      "message": "feat: Enhance battery saver functionality and improve UI strings\n\n- Updated Chinese localization for battery saver FAQs and UI strings.\n- Added a new system toggle for battery saver mode in settings.\n- Refactored battery saver logic to include system battery saver detection.\n- Improved haptic feedback across various UI components for better user experience.\n- Cleaned up unused code related to spinning artwork in the now playing card.\n- Enhanced settings UI with clearer descriptions and improved layout.",
-      "date": "2026-10-04T19:18:07Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/8839c544a3a16d4e3f909d0ca925a2b7b6194220",
-      "tags": []
-    },
-    {
-      "sha": "4803527850db1805f3433d630fbef61033fd6a83",
-      "message": "Add French translations and implement Material 3 carousel for screenshot gallery\n\n- Created a new French translation file (fr.js) with complete translations for various UI strings and help content.\n- Added a Material 3 hero carousel (carousel.js) for the screenshot gallery, featuring mouse dragging, keyboard support, and size/opacity falloff effects.",
-      "date": "2026-10-01T19:20:02Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/4803527850db1805f3433d630fbef61033fd6a83",
-      "tags": []
-    },
-    {
-      "sha": "434427d1b48fb23205a1147582585c5c6b143284",
-      "message": "Merge branch 'master' of https://github.com/SanoBld/LastStats",
-      "date": "2026-10-01T17:17:16Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/434427d1b48fb23205a1147582585c5c6b143284",
       "tags": []
     }
   ]
