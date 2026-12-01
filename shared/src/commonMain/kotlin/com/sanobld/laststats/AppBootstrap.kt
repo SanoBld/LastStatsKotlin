@@ -6,6 +6,7 @@ import com.sanobld.laststats.core.LocaleManager
 import com.sanobld.laststats.core.createSettingsDataStore
 import com.sanobld.laststats.core.platformInstallCrashHandler
 import com.sanobld.laststats.data.local.CrashLogStore
+import com.sanobld.laststats.domain.LibraryMerge
 import com.sanobld.laststats.data.local.CustomFontStore
 import com.sanobld.laststats.data.local.Prefs
 import com.sanobld.laststats.data.local.SettingsStore
@@ -46,6 +47,7 @@ object AppBootstrap {
             }
         }
         DataSource.load(settings)
+        LibraryMerge.load(settings)
         state.init()
 
         val explicit = LocaleManager.systemChoice()

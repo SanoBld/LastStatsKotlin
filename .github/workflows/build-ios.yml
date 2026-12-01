@@ -46,6 +46,14 @@ jobs:
           sed -i '' "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"${{ github.run_number }}\"/" project.yml
           xcodegen generate
 
+      # KSP runs the Kotlin/Native compiler before Gradle has downloaded it on a clean runner.
+      # Download it first, from a clean folder, so a half-installed copy is never used.
+      - name: Prepare Kotlin/Native toolchain
+        run: |
+          chmod +x gradlew
+          rm -rf ~/.konan/kotlin-native-prebuilt-*
+          ./gradlew commonizeNativeDistribution --no-daemon
+
       - name: Build app (unsigned)
         env:
           IN_VERSION: ${{ inputs.version }}
