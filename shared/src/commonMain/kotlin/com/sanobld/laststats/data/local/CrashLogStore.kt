@@ -1,7 +1,7 @@
 package com.sanobld.laststats.data.local
 
+import com.sanobld.laststats.core.IoDispatcher
 import com.sanobld.laststats.core.appDataDirectory
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -30,7 +30,7 @@ object CrashLogStore {
             val stack = error.stackTraceToString().lines().take(STACK_LINES).joinToString("\n")
             val tag = if (context != null) "[$context] " else ""
             val entry = "── $stamp $tag────────────\n${error.toString()}\n$stack\n\n"
-            lock.withLock { withContext(Dispatchers.IO) { append(entry) } }
+            lock.withLock { withContext(IoDispatcher) { append(entry) } }
         } catch (_: Exception) {
         }
     }
@@ -48,7 +48,12 @@ object CrashLogStore {
 
     private fun append(text: String) {
         StorageIo.ensureDir(dir)
-        StorageIo.fs.appendingSink(file).buffer().use { it.writeUtf8(text) }
+        val sink = StorageIo.fs.appendingSink(file).buffer()
+        try {
+            sink.writeUtf8(text)
+        } finally {
+            sink.close()
+        }
         // Cut the top when the file gets big, so a recurring error does not grow it forever.
         if (StorageIo.size(file) > MAX_BYTES) {
             val content = StorageIo.readText(file) ?: return
@@ -56,12 +61,12 @@ object CrashLogStore {
         }
     }
 
-    suspend fun hasEntries(): Boolean = withContext(Dispatchers.IO) { StorageIo.size(file) > 0L }
+    suspend fun hasEntries(): Boolean = withContext(IoDispatcher) { StorageIo.size(file) > 0L }
 
     /** The whole text of the log, empty when there is none. */
-    suspend fun read(): String = withContext(Dispatchers.IO) { StorageIo.readText(file).orEmpty() }
+    suspend fun read(): String = withContext(IoDispatcher) { StorageIo.readText(file).orEmpty() }
 
     suspend fun clear() {
-        lock.withLock { withContext(Dispatchers.IO) { StorageIo.delete(file) } }
+        lock.withLock { withContext(IoDispatcher) { StorageIo.delete(file) } }
     }
 }

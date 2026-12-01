@@ -1,11 +1,11 @@
 package com.sanobld.laststats.data.local
 
+import com.sanobld.laststats.core.IoDispatcher
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import kotlinx.coroutines.Dispatchers
 
 /** The full scrobble history, one file on every platform. */
 @Database(
@@ -33,5 +33,5 @@ expect fun scrobblesDatabaseBuilder(): RoomDatabase.Builder<ScrobblesDatabase>
 fun openScrobblesDatabase(): ScrobblesDatabase =
     scrobblesDatabaseBuilder()
         .setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(Dispatchers.IO)
+        .setQueryCoroutineContext(IoDispatcher)
         .build()

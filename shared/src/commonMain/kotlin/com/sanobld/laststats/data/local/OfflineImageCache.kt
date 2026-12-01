@@ -1,12 +1,12 @@
 package com.sanobld.laststats.data.local
 
+import com.sanobld.laststats.core.IoDispatcher
 import com.sanobld.laststats.core.AppJson
 import com.sanobld.laststats.core.appDataDirectory
 import com.sanobld.laststats.data.remote.ApiHttp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -55,7 +55,7 @@ object OfflineImageCache {
 
     /** Call once at start so the index is ready for the first picture. */
     suspend fun init() {
-        lock.withLock { withContext(Dispatchers.IO) { loadLocked() } }
+        lock.withLock { withContext(IoDispatcher) { loadLocked() } }
     }
 
     private fun loadLocked() {
@@ -126,7 +126,7 @@ object OfflineImageCache {
     /** The saved bytes of a picture, or null when it is not saved. Never downloads. */
     suspend fun peek(url: String): ByteArray? {
         if (url.isBlank()) return null
-        return lock.withLock { withContext(Dispatchers.IO) { loadLocked(); readLocked(url) } }
+        return lock.withLock { withContext(IoDispatcher) { loadLocked(); readLocked(url) } }
     }
 
     suspend fun has(url: String): Boolean =
@@ -168,7 +168,7 @@ object OfflineImageCache {
     /** Starts a download in the background so the next read finds the picture saved. */
     fun warm(scope: CoroutineScope, url: String) {
         if (url.isBlank()) return
-        scope.launch(Dispatchers.IO) {
+        scope.launch(IoDispatcher) {
             if (!has(url)) download(url)
         }
     }
@@ -179,7 +179,7 @@ object OfflineImageCache {
     suspend fun put(url: String, bytes: ByteArray) {
         if (url.isBlank() || bytes.isEmpty()) return
         lock.withLock {
-            withContext(Dispatchers.IO) {
+            withContext(IoDispatcher) {
                 loadLocked()
                 val limit = maxBytes
                 val old = meta[url]
@@ -225,7 +225,7 @@ object OfflineImageCache {
 
     /** Removes the least recently used pictures until [bytesToFree] bytes are free. */
     suspend fun evictLru(bytesToFree: Long) {
-        lock.withLock { withContext(Dispatchers.IO) { loadLocked(); evictLocked(bytesToFree) } }
+        lock.withLock { withContext(IoDispatcher) { loadLocked(); evictLocked(bytesToFree) } }
     }
 
     /** Brings the cache under [maxBytes]. */
@@ -233,20 +233,20 @@ object OfflineImageCache {
         val limit = maxBytes
         if (limit <= 0L) return
         lock.withLock {
-            withContext(Dispatchers.IO) {
+            withContext(IoDispatcher) {
                 loadLocked()
                 if (usedBytes > limit) evictLocked(usedBytes - limit)
             }
         }
     }
 
-    suspend fun totalBytes(): Long = lock.withLock { withContext(Dispatchers.IO) { loadLocked(); usedBytes } }
+    suspend fun totalBytes(): Long = lock.withLock { withContext(IoDispatcher) { loadLocked(); usedBytes } }
 
-    suspend fun count(): Int = lock.withLock { withContext(Dispatchers.IO) { loadLocked(); meta.size } }
+    suspend fun count(): Int = lock.withLock { withContext(IoDispatcher) { loadLocked(); meta.size } }
 
     suspend fun clear() {
         lock.withLock {
-            withContext(Dispatchers.IO) {
+            withContext(IoDispatcher) {
                 mem.clear()
                 memBytes = 0L
                 meta.clear()

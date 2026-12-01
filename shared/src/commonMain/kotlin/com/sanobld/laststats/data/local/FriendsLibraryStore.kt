@@ -1,5 +1,6 @@
 package com.sanobld.laststats.data.local
 
+import com.sanobld.laststats.core.IoDispatcher
 import com.sanobld.laststats.core.AppJson
 import com.sanobld.laststats.core.appDataDirectory
 import com.sanobld.laststats.data.model.Album
@@ -10,7 +11,6 @@ import com.sanobld.laststats.data.model.Period
 import com.sanobld.laststats.data.model.Track
 import com.sanobld.laststats.data.remote.LastFmService
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,7 +54,7 @@ class FriendsLibraryStore(private val settings: SettingsStore) {
         if (loaded) return
         lock.withLock {
             if (loaded) return
-            withContext(Dispatchers.IO) {
+            withContext(IoDispatcher) {
                 StorageIo.ensureDir(dir)
                 val found = HashMap<String, FriendLibrary>()
                 for (f in StorageIo.list(dir)) {
@@ -97,7 +97,7 @@ class FriendsLibraryStore(private val settings: SettingsStore) {
         val key = username.lowercase()
         _libraries.update { it + (key to lib) }
         val text = AppJson.encodeToString(FriendFile.serializer(), FriendFile(username, lib))
-        withContext(Dispatchers.IO) { StorageIo.writeText(fileOf(username), text) }
+        withContext(IoDispatcher) { StorageIo.writeText(fileOf(username), text) }
     }
 
     /** Asks for pages until Last.fm gives a partial page, which means the list is complete. */
@@ -167,17 +167,17 @@ class FriendsLibraryStore(private val settings: SettingsStore) {
     suspend fun clear(username: String) {
         init()
         _libraries.update { it - username.lowercase() }
-        withContext(Dispatchers.IO) { StorageIo.delete(fileOf(username)) }
+        withContext(IoDispatcher) { StorageIo.delete(fileOf(username)) }
     }
 
     suspend fun clearAll() {
         init()
         _libraries.value = emptyMap()
-        withContext(Dispatchers.IO) { StorageIo.clearDir(dir) }
+        withContext(IoDispatcher) { StorageIo.clearDir(dir) }
     }
 
     /** Size on disk, for the storage screen. */
-    suspend fun diskBytes(): Long = withContext(Dispatchers.IO) { StorageIo.totalSize(dir) }
+    suspend fun diskBytes(): Long = withContext(IoDispatcher) { StorageIo.totalSize(dir) }
 
     private companion object {
         const val PAGE_LIMIT = 1000

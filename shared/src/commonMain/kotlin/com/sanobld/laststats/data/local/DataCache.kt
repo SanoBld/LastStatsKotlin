@@ -1,11 +1,11 @@
 package com.sanobld.laststats.data.local
 
+import com.sanobld.laststats.core.IoDispatcher
 import com.sanobld.laststats.core.AppJson
 import com.sanobld.laststats.core.appDataDirectory
 import com.sanobld.laststats.core.asObject
 import com.sanobld.laststats.core.long
 import com.sanobld.laststats.core.text
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -73,7 +73,7 @@ object DataCache {
         if (loaded) return
         lock.withLock {
             if (loaded) return
-            withContext(Dispatchers.IO) {
+            withContext(IoDispatcher) {
                 StorageIo.ensureDir(dir)
                 val found = HashMap<String, Entry>()
                 for (f in StorageIo.list(dir)) {
@@ -146,7 +146,7 @@ object DataCache {
         }.toString()
         val entry = Entry(ts, data, text.length)
         mem.update { it + (key to entry) }
-        val ok = withContext(Dispatchers.IO) { StorageIo.writeText(fileOf(key), text) }
+        val ok = withContext(IoDispatcher) { StorageIo.writeText(fileOf(key), text) }
         if (!ok) mem.update { it - key }
         val limit = maxBytes
         if (limit > 0L && ++writes % 20 == 0) enforce()
@@ -178,7 +178,7 @@ object DataCache {
     suspend fun invalidate(key: String) {
         init()
         mem.update { it - key }
-        withContext(Dispatchers.IO) { StorageIo.delete(fileOf(key)) }
+        withContext(IoDispatcher) { StorageIo.delete(fileOf(key)) }
     }
 
     /** Removes the entries that are past their life time. */
@@ -191,7 +191,7 @@ object DataCache {
     suspend fun clear() {
         init()
         mem.value = emptyMap()
-        withContext(Dispatchers.IO) { StorageIo.clearDir(dir) }
+        withContext(IoDispatcher) { StorageIo.clearDir(dir) }
     }
 
     // ── Stats ────────────────────────────────────────────────────────────────

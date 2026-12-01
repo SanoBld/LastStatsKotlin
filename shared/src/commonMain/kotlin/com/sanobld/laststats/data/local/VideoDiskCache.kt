@@ -1,11 +1,11 @@
 package com.sanobld.laststats.data.local
 
+import com.sanobld.laststats.core.IoDispatcher
 import com.sanobld.laststats.core.PlatformCaps
 import com.sanobld.laststats.core.appDataDirectory
 import com.sanobld.laststats.data.remote.ApiHttp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -54,7 +54,7 @@ object VideoDiskCache {
     /** Local file to play for [url], or null when the video is not saved. */
     suspend fun localPath(url: String): String? {
         if (!supported || maxBytes < 0L) return null
-        return withContext(Dispatchers.IO) {
+        return withContext(IoDispatcher) {
             try {
                 if (!isReady(url)) return@withContext null
                 val folder = folderOf(url)
@@ -72,7 +72,7 @@ object VideoDiskCache {
     /** Downloads [url] in the background. It does nothing when the video is saved or already loading. */
     fun storeInBackground(scope: CoroutineScope, url: String) {
         if (!supported || maxBytes < 0L) return
-        scope.launch(Dispatchers.IO) {
+        scope.launch(IoDispatcher) {
             val mine = lock.withLock { busy.add(url) }
             if (!mine) return@launch
             try {
@@ -212,7 +212,7 @@ object VideoDiskCache {
 
     suspend fun totalBytes(): Long {
         if (!supported) return 0L
-        return withContext(Dispatchers.IO) { StorageIo.totalSize(dir) }
+        return withContext(IoDispatcher) { StorageIo.totalSize(dir) }
     }
 
     /**
@@ -222,7 +222,7 @@ object VideoDiskCache {
     suspend fun enforce(limit: Long) {
         if (!supported || limit == 0L) return
         if (limit < 0L) return clear()
-        withContext(Dispatchers.IO) {
+        withContext(IoDispatcher) {
             val folders = StorageIo.list(dir).filter { StorageIo.isDirectory(it) }.sortedBy { StorageIo.modified(it) }
             var total = folders.sumOf { StorageIo.totalSize(it) }
             for (f in folders) {
@@ -235,6 +235,6 @@ object VideoDiskCache {
 
     suspend fun clear() {
         if (!supported) return
-        withContext(Dispatchers.IO) { StorageIo.clearDir(dir) }
+        withContext(IoDispatcher) { StorageIo.clearDir(dir) }
     }
 }
