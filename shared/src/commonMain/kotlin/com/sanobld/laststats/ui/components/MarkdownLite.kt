@@ -75,7 +75,7 @@ fun MarkdownLite(
                     val extra = when (block.level) { 1 -> 4; 2 -> 2; else -> 1 }
                     MdText(
                         inlineText(block.text, style, linkColor),
-                        style.copy(fontWeight = FontWeight.ExtraBold, fontSize = baseSize + extra.sp),
+                        style.copy(fontWeight = FontWeight.ExtraBold, fontSize = (baseSize.value + extra).sp),
                         Modifier.padding(top = 6.dp, bottom = 2.dp),
                     )
                 }
@@ -157,7 +157,7 @@ private fun MarkdownTable(
     border: Color,
     headerBg: Color,
 ) {
-    val cellStyle = style.copy(fontSize = baseSize - 1.sp)
+    val cellStyle = style.copy(fontSize = (baseSize.value - 1f).sp)
     val shape = RoundedCornerShape(6.dp)
     val columns = table.header.size
     Box(Modifier.padding(top = 2.dp, bottom = 8.dp).horizontalScroll(rememberScrollState())) {

@@ -10,6 +10,7 @@ import com.sanobld.laststats.data.model.UserProfile
 import com.sanobld.laststats.data.remote.LastFmService
 import com.sanobld.laststats.data.remote.LbAdapter
 import com.sanobld.laststats.domain.HistoryMerge
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

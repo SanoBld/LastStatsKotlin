@@ -4,6 +4,7 @@ import com.sanobld.laststats.core.AppState
 import com.sanobld.laststats.core.PowerStatus
 import com.sanobld.laststats.data.local.Prefs
 import com.sanobld.laststats.data.local.SettingsStore
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

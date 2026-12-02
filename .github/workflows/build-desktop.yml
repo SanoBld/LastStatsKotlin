@@ -51,8 +51,21 @@ jobs:
           IN_VERSION: ${{ inputs.version }}
           LS_KEYS: ${{ secrets.LS_KEYS }}
         run: |
+          set -o pipefail
           VERSION="${IN_VERSION:-0.0.0-dev.${{ github.run_number }}}"
-          ./gradlew :desktop:createDistributable -PversionName="$VERSION" -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
+          ./gradlew :desktop:createDistributable -PversionName="$VERSION" -PversionCode=${{ github.run_number }} --no-daemon --stacktrace 2>&1 | tee build.log
+
+      # Short list of the real errors, shown on the run summary page.
+      - name: Show errors
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo '### Build errors'
+            echo '```'
+            grep -E '^e: |: error: |What went wrong' -A3 build.log | head -60
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The installer is optional: the portable zip is always produced.
       - name: Build installer
@@ -109,9 +122,22 @@ jobs:
           LS_KEYS: ${{ secrets.LS_KEYS }}
         run: |
           chmod +x gradlew
+          set -o pipefail
           VERSION="${IN_VERSION:-0.0.0-dev.${{ github.run_number }}}"
           ./gradlew :desktop:createDistributable :desktop:packageDeb :desktop:packageRpm \
-            -PversionName="$VERSION" -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
+            -PversionName="$VERSION" -PversionCode=${{ github.run_number }} --no-daemon --stacktrace 2>&1 | tee build.log
+
+      # Short list of the real errors, shown on the run summary page.
+      - name: Show errors
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo '### Build errors'
+            echo '```'
+            grep -E '^e: |: error: |What went wrong' -A3 build.log | head -60
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Collect files
         run: |
@@ -179,9 +205,22 @@ jobs:
           LS_KEYS: ${{ secrets.LS_KEYS }}
         run: |
           chmod +x gradlew
+          set -o pipefail
           VERSION="${IN_VERSION:-0.0.0-dev.${{ github.run_number }}}"
           ./gradlew :desktop:createDistributable :desktop:packageDmg \
-            -PversionName="$VERSION" -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
+            -PversionName="$VERSION" -PversionCode=${{ github.run_number }} --no-daemon --stacktrace 2>&1 | tee build.log
+
+      # Short list of the real errors, shown on the run summary page.
+      - name: Show errors
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo '### Build errors'
+            echo '```'
+            grep -E '^e: |: error: |What went wrong' -A3 build.log | head -60
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Collect files
         run: |

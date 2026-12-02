@@ -13,7 +13,7 @@ actual object PowerStatus {
         return if (level < 0f) -1 else (level * 100f).toInt().coerceIn(0, 100)
     }
 
-    actual fun isSystemSaverOn(): Boolean = NSProcessInfo.processInfo.lowPowerModeEnabled
+    actual fun isSystemSaverOn(): Boolean = NSProcessInfo.processInfo.isLowPowerModeEnabled()
 
     actual fun applyRefreshCap(low: Boolean) {
     }

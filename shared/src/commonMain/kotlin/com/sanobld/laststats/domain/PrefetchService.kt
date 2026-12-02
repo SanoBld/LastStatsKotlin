@@ -9,14 +9,15 @@ import com.sanobld.laststats.data.model.Track
 import com.sanobld.laststats.data.model.UserProfile
 import com.sanobld.laststats.data.remote.LastFmService
 import com.sanobld.laststats.data.repository.LibraryRepository
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.datetime.Clock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.datetime.Clock
 
 /** Progress of a full prefetch. [fraction] goes from 0.0 to 1.0. */
 data class PrefetchState(
