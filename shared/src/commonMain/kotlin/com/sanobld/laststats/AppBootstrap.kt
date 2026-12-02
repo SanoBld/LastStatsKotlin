@@ -13,6 +13,7 @@ import com.sanobld.laststats.data.local.SettingsStore
 import com.sanobld.laststats.data.remote.ApiUsage
 import com.sanobld.laststats.data.remote.InternalKeys
 import com.sanobld.laststats.data.remote.LbAdapter
+import com.sanobld.laststats.system.SystemStartup
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,5 +63,6 @@ object AppBootstrap {
         InternalKeys.loadFallback(settings)
         LbAdapter.install()
         scope.launch { container.initStorage() }
+        SystemStartup.start(container)
     }
 }

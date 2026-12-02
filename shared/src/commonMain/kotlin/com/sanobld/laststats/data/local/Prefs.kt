@@ -145,6 +145,30 @@ object Prefs {
     val notifSyncProgressDetail = BoolPref("ls_notif_sync_progress_detail", true)
     val notifDownloadEnabled = BoolPref("ls_notif_download_enabled", true)
     val notifNewsEnabled = BoolPref("ls_notif_news_enabled", false)
+    val notifMilestoneInterval = IntPref("ls_notif_milestone_interval", 500)
+    val notifMilestoneLastCount = IntPref("ls_notif_milestone_last_count", 0)
+    val notifGrandLast = IntPref("ls_notif_grand_last", 0)
+    val notifDailyHour = IntPref("ls_notif_daily_hour", 21)
+    val notifDailyMin = IntPref("ls_notif_daily_min", 0)
+    val notifDailyLastDay = IntPref("ls_notif_daily_last_day", 0)
+    val notifWeeklyDay = IntPref("ls_notif_weekly_day", 1)
+    val notifWeeklyHour = IntPref("ls_notif_weekly_hour", 20)
+    val notifWeeklyMin = IntPref("ls_notif_weekly_min", 0)
+    val notifWeeklyLastWeek = IntPref("ls_notif_weekly_last_week", 0)
+    val notifYearLast = IntPref("ls_notif_year_last", 0)
+    val notifNewsLastId = StringPref("ls_notif_news_last_id")
+    val newsSeen = ListPref("ls_news_seen")
+    val newsReadAllPending = BoolPref("ls_news_readall_pending", false)
+    val lastNotifiedUpdateVersion = StringPref("ls_last_notified_update_version")
+    val localUpdateNews = StringPref("ls_local_update_news") // JSON of one news item
+    val updatePendingVersion = StringPref("ls_update_pending_ver")
+
+    // ── Automatic backup ─────────────────────────────────────────────────────
+    val autoBackupEnabled = BoolPref("ls_auto_backup_enabled", false)
+    val autoBackupFreq = StringPref("ls_auto_backup_freq", "weekly") // daily | weekly | monthly | yearly
+    val autoBackupLast = LongPref("ls_auto_backup_last", 0L)
+    val autoBackupDir = StringPref("ls_auto_backup_dir")
+    val autoBackupIncludeScrobbles = BoolPref("ls_auto_backup_include_scrobbles", false)
 
     // ── Widgets and shares ───────────────────────────────────────────────────
     val widgetBg = StringPref("ls_widget_bg", "poster")

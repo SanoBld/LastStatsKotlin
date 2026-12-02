@@ -1,0 +1,241 @@
+package com.sanobld.laststats.system
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.sanobld.laststats.AppContainer
+import com.sanobld.laststats.core.DataSource
+import com.sanobld.laststats.data.local.Prefs
+import com.sanobld.laststats.data.model.Track
+import com.sanobld.laststats.data.remote.ImageService
+import com.sanobld.laststats.data.remote.LastFmService
+import com.sanobld.laststats.ui.theme.accentFromString
+import com.sanobld.laststats.ui.theme.buildAppScheme
+import com.sanobld.laststats.ui.theme.isNightByHour
+import kotlinx.coroutines.CancellationException
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+
+/**
+ * Sends the Last.fm data and the app colours to the home screen widgets.
+ * Keep it simple: fetch, save the values, ask the system to redraw each widget.
+ */
+object WidgetService {
+    private val host: WidgetHost get() = SystemHost.widgets
+
+    private var lastFull = 0L
+    private var lastNowPlaying = ""
+    private var lastHeat = ""
+
+    private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
+
+    /**
+     * Fetches fresh data and redraws every widget on the home screen.
+     * [force] false: skipped when it already ran in the last 2 minutes (saves battery).
+     * [themeOnly] true: only the colours are sent (no network).
+     */
+    suspend fun updateAll(force: Boolean = true, themeOnly: Boolean = false) {
+        if (!host.supported) return
+        val t = nowMs()
+        if (!themeOnly) {
+            if (!force && t - lastFull < 120_000) return
+            lastFull = t
+        }
+        try {
+            val container = AppContainer.instance
+            val settings = container.settings
+            val username = settings.get(Prefs.username)
+            val apiKey = settings.get(Prefs.apiKey)
+            if (username.isEmpty() || apiKey.isEmpty()) return // not signed in
+
+            val values = LinkedHashMap<String, Any>()
+            val accentLight = settings.get(Prefs.accent)
+            val accentDark = if (settings.contains(Prefs.accentDark)) settings.get(Prefs.accentDark) else accentLight
+            values["theme_style"] = "default"
+            values["theme_mode"] = settings.get(Prefs.theme)
+            values["accent_light"] = accentLight
+            values["accent_dark"] = accentDark
+            values["api_key"] = apiKey // for the refresh that runs without the app
+            values["widget_tint"] = settings.get(Prefs.widgetTint)
+            values["use_dynamic_color"] = settings.get(Prefs.useDynamicColor)
+            values["widget_bg"] = settings.get(Prefs.widgetBg)
+            values["username"] = username
+            values.putAll(schemeValues())
+            host.save(values)
+            // Colours changed: redraw right away, before any network call.
+            host.update(WidgetNames.all)
+            if (themeOnly) return
+
+            val api = LastFmService(apiKey = apiKey, username = username)
+            val data = LinkedHashMap<String, Any>()
+            data["username"] = username
+            // The native refresher must not ask Last.fm in ListenBrainz mode.
+            data["lb_mode"] = DataSource.lb
+
+            try {
+                val user = api.getUserInfo()
+                if (user != null) {
+                    data["total_scrobbles"] = user.playCount.toString()
+                    data["avatar_url"] = user.image.real
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+
+            try {
+                val last = api.getRecentTracks(limit = 1).tracks.firstOrNull()
+                if (last != null) {
+                    var art = last.image.real
+                    // Last.fm often has no cover: use the same sources as the app.
+                    if (art.isEmpty() && last.name.isNotEmpty()) art = resolveArt(last.name, last.artist)
+                    data["track_name"] = last.name
+                    data["artist_name"] = last.artist
+                    data["track_art"] = art
+                    data["is_playing"] = last.nowPlaying
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+
+            try {
+                data["loved_count"] = api.getLovedTracksCount().toString()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+
+            try {
+                val nowSec = t / 1000
+                val week = api.getRecentTracks(limit = 1, from = nowSec - 7 * 24 * 3600, to = nowSec)
+                data["weekly_scrobbles"] = week.total.toString()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+
+            data["updated_at"] = t.toString()
+            host.save(data)
+            host.update(WidgetNames.all)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Widgets are best effort: they never crash the caller.
+        }
+    }
+
+    private suspend fun resolveArt(track: String, artist: String): String = try {
+        ImageService.resolveTrack(track, artist)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        ""
+    }
+
+    /**
+     * The same colours the app builds (accent, day and night accent, harmony, OLED), so the widgets
+     * look like the app and the share images.
+     */
+    private fun schemeValues(): Map<String, Any> {
+        val out = LinkedHashMap<String, Any>()
+        try {
+            val container = AppContainer.instance
+            val settings = container.settings
+            val harmony = settings.get(Prefs.colorHarmony)
+            var accent = accentFromString(settings.get(Prefs.accent))
+            var accentDark = if (settings.contains(Prefs.accentDark)) accentFromString(settings.get(Prefs.accentDark)) else accent
+            // Colour from the music: the widgets follow the colour the app really shows.
+            if (settings.get(Prefs.useNowPlayingColor)) {
+                var live: Color? = container.state.accentOverride.value
+                if (live == null) {
+                    val lastHex = settings.get(Prefs.lastArtworkColor)
+                    val fallbackHex = settings.get(Prefs.nowPlayingFallbackColor)
+                    val keep = settings.get(Prefs.keepLastArtworkColor)
+                    val hex = if (keep && lastHex.isNotEmpty()) lastHex else fallbackHex
+                    if (hex.isNotEmpty()) live = accentFromString(hex)
+                }
+                if (live != null) {
+                    accent = live
+                    accentDark = live
+                }
+            }
+            val dayNight = settings.get(Prefs.useDayNightAccent)
+            val hours = settings.get(Prefs.dayNightUseHours)
+            val night = hours && isNightByHour(
+                settings.get(Prefs.dayStartHour), settings.get(Prefs.nightStartHour),
+                Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour,
+            )
+            val lightAccent = if (!dayNight) accent else if (hours) (if (night) accentDark else accent) else accent
+            val darkAccent = if (!dayNight) accent else if (hours) (if (night) accentDark else accent) else accentDark
+            val light = buildAppScheme(lightAccent, false, harmony)
+            var dark = buildAppScheme(darkAccent, true, harmony)
+            if (settings.get(Prefs.oledMode)) dark = dark.copy(surface = Color.Black)
+            putScheme(out, "l", light)
+            putScheme(out, "d", dark)
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
+    private fun putScheme(out: MutableMap<String, Any>, prefix: String, c: ColorScheme) {
+        fun w(k: String, v: Color) {
+            out["sc_${prefix}_$k"] = v.toArgb().toString()
+        }
+        w("surface", c.surface)
+        w("container", c.primaryContainer)
+        w("on_surface", c.onSurface)
+        w("on_variant", c.onSurfaceVariant)
+        w("primary", c.primary)
+        w("on_container", c.onPrimaryContainer)
+        w("tertiary", c.tertiary)
+        w("secondary", c.secondary)
+    }
+
+    /**
+     * Light push, no network: reuses the track the app already fetched, so it is cheap enough to call
+     * on every refresh of the dashboard and keeps the widget live.
+     */
+    suspend fun pushNowPlaying(track: Track?) {
+        if (!host.supported) return
+        try {
+            val name = track?.name.orEmpty()
+            val artist = track?.artist.orEmpty()
+            val playing = track?.nowPlaying == true
+            // Nothing changed since the last push: do not wake the widgets.
+            val sig = "$name|$artist|$playing"
+            if (sig == lastNowPlaying) return
+            lastNowPlaying = sig
+            var art = track?.image?.real.orEmpty()
+            if (art.isEmpty() && name.isNotEmpty()) art = resolveArt(name, artist)
+            host.save(
+                mapOf(
+                    "track_name" to name,
+                    "artist_name" to artist,
+                    "track_art" to art,
+                    "is_playing" to playing,
+                ),
+            )
+            host.update(listOf(WidgetNames.NOW_PLAYING, WidgetNames.RECAP))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Best effort: never disturb the refresh of the app.
+        }
+    }
+
+    /** Sends the daily scrobble counts ("yyyy-MM-dd" to count) to the calendar widget. Skipped when nothing changed. */
+    fun pushHeatmap(days: Map<String, Int>) {
+        if (!host.supported || days.isEmpty()) return
+        try {
+            val sig = "${days.size}|${days.values.sum()}"
+            if (sig == lastHeat) return
+            lastHeat = sig
+            val json = days.entries.joinToString(prefix = "{", postfix = "}", separator = ",") { "\"${it.key}\":${it.value}" }
+            host.save(mapOf("heatmap_days" to json))
+            host.update(listOf(WidgetNames.HEATMAP))
+        } catch (_: Exception) {
+        }
+    }
+}

@@ -10,8 +10,10 @@ import androidx.compose.ui.res.useResource
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import com.sanobld.laststats.App
 import com.sanobld.laststats.AppBootstrap
+import com.sanobld.laststats.system.DesktopSystem
 
 fun main() {
+    DesktopSystem.install()
     AppBootstrap.start()
     application {
         val icon = BitmapPainter(useResource("icon.png", ::loadImageBitmap))
