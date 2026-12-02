@@ -27,7 +27,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sanobld.laststats.AppContainer
 import com.sanobld.laststats.data.local.Prefs
+import androidx.compose.runtime.collectAsState as collectFlowAsState
 import com.sanobld.laststats.data.local.collectAsState
+import com.sanobld.laststats.ui.screens.onboarding.OnboardingFlow
 import com.sanobld.laststats.ui.screens.setup.SetupScreen
 import com.sanobld.laststats.ui.theme.M3Transitions
 
@@ -46,9 +48,12 @@ fun AppNavigation() {
     val username by settings.collectAsState(Prefs.username)
     val apiKey by settings.collectAsState(Prefs.apiKey)
     val signedIn = username.isNotEmpty() && apiKey.isNotEmpty()
+    val onboarding by AppContainer.instance.onboardingPending.collectFlowAsState()
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        if (signedIn) {
+        if (signedIn && onboarding) {
+            OnboardingFlow()
+        } else if (signedIn) {
             // A new account starts again on the saved start tab.
             key(username) { MainHost() }
         } else {
