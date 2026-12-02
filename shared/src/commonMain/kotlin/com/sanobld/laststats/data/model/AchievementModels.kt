@@ -212,3 +212,17 @@ val Achievements: List<AchievementDef> = listOf(
         AchievementDef("c8", AchvCategory.Comparisons, 200, CardTier.Chrome, Icons.AutoMirrored.Rounded.CompareArrows),
         AchievementDef("c9", AchvCategory.Comparisons, 500, CardTier.Iridescent, Icons.AutoMirrored.Rounded.CompareArrows),
     )
+
+/** Short name of a tier, shown in the small pill on a card. */
+fun tierLabel(t: CardTier): String = when (t) {
+    CardTier.Bronze -> "Bronze"
+    CardTier.Silver -> "Silver"
+    CardTier.Gold -> "Gold"
+    CardTier.Platinum -> "Platinum"
+    CardTier.Emerald -> "Emerald"
+    CardTier.Sapphire -> "Sapphire"
+    CardTier.Diamond -> "Diamond"
+    CardTier.Chrome -> "Chrome"
+    CardTier.Iridescent -> "Iridescent"
+    CardTier.None -> ""
+}

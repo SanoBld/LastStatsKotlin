@@ -93,6 +93,8 @@ kotlin {
             api(libs.kotlinx.coroutines.android)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.androidx.webkit)
+            implementation(libs.media3.exoplayer)
+            implementation(libs.media3.exoplayer.hls)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

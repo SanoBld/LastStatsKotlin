@@ -1,1 +1,187 @@
 package com.sanobld.laststats.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.sanobld.laststats.ui.theme.CookieShape
+import com.sanobld.laststats.ui.theme.LocalReducedMotion
+import com.sanobld.laststats.core.M3Haptic
+import com.sanobld.laststats.ui.theme.M3Motion
+import com.sanobld.laststats.ui.theme.M3Switcher
+import com.sanobld.laststats.ui.theme.m3Clickable
+import com.sanobld.laststats.core.rememberHaptics
+
+/** Round cookie button (56 dp), for example the heart. Off is a circle, on is a vivid cookie. */
+@Composable
+fun M3CircleButton(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onTap: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+    busy: Boolean = false,
+    active: Boolean = false,
+    tooltip: String? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
+    val buzz = rememberHaptics()
+    val source = remember { MutableInteractionSource() }
+    val down by source.collectIsPressedAsState()
+    val isDown = down && !reduced
+    val enabled = onTap != null && !busy
+    // Amplitude 0 is a perfect circle, so the shape grows its bumps.
+    val target = if (isDown) (if (active) 0f else 0.05f) else (if (active) 0.09f else 0f)
+    val amp by animateFloatAsState(target, M3Motion.spatialFast(), label = "amp")
+    val scale by animateFloatAsState(if (isDown) 0.95f else 1f, M3Motion.spatialFast(), label = "scale")
+    val bg by animateColorAsState(
+        if (active) scheme.primary else scheme.primaryContainer, M3Motion.effectsFast(), label = "bg",
+    )
+    val fg = if (active) scheme.onPrimary else scheme.primary
+    val shape = CookieShape(8, amp)
+    Box(
+        modifier
+            .size(56.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .alpha(if (onTap == null) 0.6f else 1f)
+            .semantics {
+                role = Role.Button
+                if (tooltip != null) contentDescription = tooltip
+            }
+            .m3Clickable(
+                onClick = { buzz(M3Haptic.Light); onTap?.invoke() },
+                onLongClick = onLongPress?.let { l -> { buzz(M3Haptic.Medium); l() } },
+                shape = shape,
+                enabled = enabled || onLongPress != null,
+                bounce = false,
+            )
+            .background(bg, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        M3Switcher(if (busy) null else icon, durationMs = 250) { ic ->
+            if (ic == null) {
+                M3Spinner(Modifier.size(20.dp), color = fg)
+            } else {
+                Icon(ic, null, tint = fg, modifier = Modifier.size(26.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Wide pill button (56 dp high), for example play / pause.
+ * [progress] (0..1) fills the pill from the left, like a progress bar.
+ */
+@Composable
+fun M3PillButton(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onTap: (() -> Unit)? = null,
+    busy: Boolean = false,
+    progress: Float = 0f,
+    active: Boolean = false,
+    tooltip: String? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
+    val buzz = rememberHaptics()
+    val source = remember { MutableInteractionSource() }
+    val down by source.collectIsPressedAsState()
+    val isDown = down && !reduced
+    val enabled = onTap != null && !busy
+    val rest = M3Corners.all(if (active) 16.dp else 28.dp)
+    val pressed = M3Corners.all(if (active) 10.dp else 18.dp)
+    val shape = animateM3Shape(if (isDown) pressed else rest)
+    val scale by animateFloatAsState(if (isDown) 0.95f else 1f, M3Motion.spatialFast(), label = "scale")
+    val bg by animateColorAsState(
+        if (active) scheme.primary else scheme.primaryContainer, M3Motion.effectsFast(), label = "bg",
+    )
+    val fg = if (active) scheme.onPrimary else scheme.primary
+    val fill by animateFloatAsState(progress.coerceIn(0f, 1f), M3Motion.effectsFast(), label = "fill")
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .then(modifier)
+            .height(56.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .alpha(if (onTap == null) 0.6f else 1f)
+            .semantics {
+                role = Role.Button
+                if (tooltip != null) contentDescription = tooltip
+            }
+            .m3Clickable(
+                onClick = { buzz(M3Haptic.Light); onTap?.invoke() },
+                shape = shape,
+                enabled = enabled,
+                bounce = false,
+            )
+            .background(bg, shape)
+            .clip(shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .fillMaxWidth(fill)
+                .background(fg.copy(alpha = 0.22f)),
+        )
+        M3Switcher(if (busy) null else icon, durationMs = 250) { ic ->
+            if (ic == null) {
+                M3Spinner(Modifier.size(22.dp), color = fg)
+            } else {
+                Icon(ic, null, tint = fg, modifier = Modifier.size(30.dp))
+            }
+        }
+    }
+}
+
+/** Round button and wide pill on one row. Any of the two can be null. */
+@Composable
+fun M3ActionRow(
+    modifier: Modifier = Modifier,
+    circle: (@Composable () -> Unit)? = null,
+    pill: (@Composable () -> Unit)? = null,
+) {
+    if (circle == null && pill == null) return
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        circle?.invoke()
+        if (circle != null && pill != null) Spacer(Modifier.width(8.dp))
+        if (pill != null) {
+            Box(Modifier.weight(1f)) { pill() }
+        }
+    }
+}
