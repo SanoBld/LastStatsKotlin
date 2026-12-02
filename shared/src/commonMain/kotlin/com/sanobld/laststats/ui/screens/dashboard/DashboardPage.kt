@@ -107,7 +107,7 @@ fun DashboardPage() {
         when (phase) {
             0 -> SkeletonList(layout = SkeletonLayout.Charts, header = true)
             1 -> DashboardError(message = state.error.orEmpty(), onRetry = vm::refresh)
-            else -> DashboardContent(state, onRefresh = { vm.refresh() }, onNewsSeen = vm::markNewsSeen)
+            else -> DashboardContent(state, vm.service, onRefresh = { vm.refresh() }, onNewsSeen = vm::markNewsSeen)
         }
     }
 }
@@ -122,7 +122,7 @@ private fun DashboardError(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun DashboardContent(state: DashboardState, onRefresh: () -> Unit, onNewsSeen: (Collection<String>) -> Unit) {
+private fun DashboardContent(state: DashboardState, service: LastFmService, onRefresh: () -> Unit, onNewsSeen: (Collection<String>) -> Unit) {
     val nav = currentNav()
     val update by HomeUpdate.info.collectFlowAsState()
     val showBadge by AppContainer.instance.settings.collectAsState(Prefs.showNewsBadge)
@@ -136,6 +136,12 @@ private fun DashboardContent(state: DashboardState, onRefresh: () -> Unit, onNew
     val cards by settings.collectAsState(Prefs.statCards)
     val nickname by settings.collectAsState(Prefs.displayName)
     val achievements by settings.collectAsState(Prefs.achievementsEnabled)
+    val showDiscover by settings.collectAsState(Prefs.showDiscover)
+    val infinite by settings.collectAsState(Prefs.infiniteScroll)
+    val smart by settings.collectAsState(Prefs.discoverSmart)
+    val solo by settings.collectAsState(Prefs.discoverSolo)
+    val savedSources by settings.collectAsState(Prefs.discoverSources)
+    val discoverSources = remember(savedSources) { loadDiscoverSources() }
     val favoritesEnabled = DataSource.lb || settings.get(Prefs.sessionKey).isNotEmpty()
     val ids = cards.ifEmpty { DefaultStatCards }
     val statCards = remember(state, ids, favoritesEnabled) { buildStatCards(ids, state, favoritesEnabled, true) }
@@ -203,6 +209,16 @@ private fun DashboardContent(state: DashboardState, onRefresh: () -> Unit, onNew
                     items(state.recent.take(10), key = { "r_" + it.name + it.artist + it.playedAt + it.nowPlaying }) { t ->
                         RecentRow(t.name, t.artist, t.image.real, t.nowPlaying, fmtTrackDateLocal(t.playedAt, t.playedAtText))
                     }
+                }
+            }
+            if (showDiscover) {
+                item(key = "discover") {
+                    Spacer(Modifier.height(20.dp))
+                    DiscoverSection(
+                        service = service, topArtist = state.topArtist?.name.orEmpty(), country = user?.country.orEmpty(),
+                        sources = discoverSources, infiniteScroll = infinite, smartOrder = smart, soloSources = solo,
+                        onOpen = { _, _, _ -> },
+                    )
                 }
             }
             if (showFriends) {

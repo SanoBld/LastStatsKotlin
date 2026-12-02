@@ -76,7 +76,7 @@ data class DashboardState(
 
 /** Loads and refreshes the dashboard data. Saved data is shown first, then the network. */
 class DashboardViewModel(
-    private val service: LastFmService,
+    val service: LastFmService,
     private val username: String,
     private val scope: CoroutineScope,
 ) {

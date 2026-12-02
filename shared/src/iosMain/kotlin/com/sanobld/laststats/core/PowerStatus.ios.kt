@@ -2,6 +2,7 @@ package com.sanobld.laststats.core
 
 import platform.Foundation.NSNumber
 import platform.Foundation.NSProcessInfo
+import platform.Foundation.valueForKey
 import platform.UIKit.UIDevice
 
 actual object PowerStatus {
