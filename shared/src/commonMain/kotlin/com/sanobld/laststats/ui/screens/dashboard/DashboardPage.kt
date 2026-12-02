@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sanobld.laststats.ui.navigation.currentNav
+import com.sanobld.laststats.ui.screens.home.HomeUpdate
 import com.sanobld.laststats.AppContainer
 import com.sanobld.laststats.core.DataSource
 import com.sanobld.laststats.core.L
@@ -102,7 +107,7 @@ fun DashboardPage() {
         when (phase) {
             0 -> SkeletonList(layout = SkeletonLayout.Charts, header = true)
             1 -> DashboardError(message = state.error.orEmpty(), onRetry = vm::refresh)
-            else -> DashboardContent(state, onRefresh = { vm.refresh() })
+            else -> DashboardContent(state, onRefresh = { vm.refresh() }, onNewsSeen = vm::markNewsSeen)
         }
     }
 }
@@ -117,7 +122,10 @@ private fun DashboardError(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun DashboardContent(state: DashboardState, onRefresh: () -> Unit) {
+private fun DashboardContent(state: DashboardState, onRefresh: () -> Unit, onNewsSeen: (Collection<String>) -> Unit) {
+    val nav = currentNav()
+    val update by HomeUpdate.info.collectFlowAsState()
+    val showBadge by AppContainer.instance.settings.collectAsState(Prefs.showNewsBadge)
     val container = AppContainer.instance
     val settings = container.settings
     val scheme = MaterialTheme.colorScheme
@@ -138,7 +146,22 @@ private fun DashboardContent(state: DashboardState, onRefresh: () -> Unit) {
     M3Refresh(onRefresh = { onRefresh() }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "header") {
-                Header(state, bigName, realName = if (nickname.isEmpty()) user?.realName.orEmpty() else "", showLevel = achievements)
+                val openNews = {
+                    nav.push("news") { n ->
+                        NewsPage(
+                            items = state.news,
+                            update = update,
+                            seen = AppContainer.instance.settings.get(Prefs.newsSeen).toSet() + state.news.map { it.id },
+                            onBack = { n.pop() },
+                            onOpen = { d -> n.push("notification_detail") { n2 -> NotificationDetailPage(d, onBack = { n2.pop() }) } },
+                        )
+                    }
+                    onNewsSeen(state.news.map { it.id })
+                }
+                Header(
+                    state, bigName, realName = if (nickname.isEmpty()) user?.realName.orEmpty() else "", showLevel = achievements,
+                    bell = (state.unreadNews > 0 || update != null) && showBadge, unread = state.unreadNews + (if (update != null) 1 else 0), onBell = openNews,
+                )
             }
             if (state.offline) {
                 item(key = "offline") {
@@ -197,7 +220,7 @@ private fun DashboardContent(state: DashboardState, onRefresh: () -> Unit) {
 }
 
 @Composable
-private fun Header(state: DashboardState, bigName: String, realName: String, showLevel: Boolean) {
+private fun Header(state: DashboardState, bigName: String, realName: String, showLevel: Boolean, bell: Boolean, unread: Int, onBell: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val user = state.user
     val imageUrl = state.nowPlaying?.image?.real?.ifEmpty { null } ?: user?.image?.real.orEmpty()
@@ -218,6 +241,13 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
             M3NetImage(url = imageUrl, size = 400.dp, modifier = Modifier.fillMaxSize().alpha(0.55f))
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)))))
+        if (bell) {
+            Box(Modifier.align(Alignment.BottomEnd).padding(14.dp).size(34.dp).clip(CircleShape).background(scheme.primaryContainer.copy(alpha = 0.78f)).clickable(onClick = onBell), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Notifications, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(17.dp))
+                Text(if (unread > 9) "9+" else unread.toString(), Modifier.align(Alignment.TopEnd).clip(CircleShape).background(scheme.primary).padding(horizontal = 4.dp),
+                    color = scheme.onPrimary, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
         Row(Modifier.align(Alignment.BottomStart).statusBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             val avatar = user?.image?.real.orEmpty()
             Box(Modifier.size(60.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {

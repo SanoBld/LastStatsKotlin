@@ -1,5 +1,6 @@
 package com.sanobld.laststats.core
 
+import platform.Foundation.NSNumber
 import platform.Foundation.NSProcessInfo
 import platform.UIKit.UIDevice
 
@@ -13,7 +14,7 @@ actual object PowerStatus {
         return if (level < 0f) -1 else (level * 100f).toInt().coerceIn(0, 100)
     }
 
-    actual fun isSystemSaverOn(): Boolean = NSProcessInfo.processInfo.isLowPowerModeEnabled()
+    actual fun isSystemSaverOn(): Boolean = (NSProcessInfo.processInfo.valueForKey("lowPowerModeEnabled") as? NSNumber)?.boolValue ?: false
 
     actual fun applyRefreshCap(low: Boolean) {
     }

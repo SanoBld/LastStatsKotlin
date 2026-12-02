@@ -4,6 +4,10 @@ import com.sanobld.laststats.core.nowSeconds
 import com.sanobld.laststats.data.local.DataCache
 import com.sanobld.laststats.data.model.Album
 import com.sanobld.laststats.data.model.Artist
+import com.sanobld.laststats.data.model.NewsItem
+import com.sanobld.laststats.data.local.Prefs
+import com.sanobld.laststats.AppContainer
+import com.sanobld.laststats.data.remote.NewsService
 import com.sanobld.laststats.data.model.Period
 import com.sanobld.laststats.data.model.Track
 import com.sanobld.laststats.data.model.UserProfile
@@ -47,6 +51,8 @@ data class DashboardState(
     val nowPlaying: Track? = null,
     val friends: List<FriendEntry> = emptyList(),
     val lovedCount: Int = 0,
+    val news: List<NewsItem> = emptyList(),
+    val unreadNews: Int = 0,
     val week: PeriodTop = PeriodTop(),
     val month: PeriodTop = PeriodTop(),
     val year: PeriodTop = PeriodTop(),
@@ -163,6 +169,7 @@ class DashboardViewModel(
     private suspend fun loadExtras() {
         coroutineScope {
             val friends = async { runCatching { FriendsRepository.load(service) }.getOrNull() }
+            val news = async { runCatching { NewsService.fetch() }.getOrNull() }
             val loved = async { runCatching { service.getLovedTracksCount() }.getOrNull() }
             val tops = listOf(Period.Week, Period.Month, Period.Year).map { p ->
                 async {
@@ -174,11 +181,15 @@ class DashboardViewModel(
             }
             val f = friends.await()
             val lc = loved.await()
+            val nw = news.await()
+            val seen = AppContainer.instance.settings.get(Prefs.newsSeen).toSet()
             val (w, m, y) = tops.awaitAll()
             _state.update {
                 it.copy(
                     friends = f ?: it.friends,
                     lovedCount = lc ?: it.lovedCount,
+                    news = nw?.takeIf { n -> n.isNotEmpty() } ?: it.news,
+                    unreadNews = (nw?.takeIf { n -> n.isNotEmpty() } ?: it.news).count { n -> n.id !in seen },
                     week = if (w.isEmpty) it.week else w,
                     month = if (m.isEmpty) it.month else m,
                     year = if (y.isEmpty) it.year else y,
@@ -203,6 +214,15 @@ class DashboardViewModel(
     /** Re-reads the saved data after a background sync wrote new values. */
     fun reloadFromCache() {
         _state.value = readSaved().copy(loading = false)
+    }
+
+    /** Marks news as read and updates the bell. */
+    fun markNewsSeen(ids: Collection<String>) {
+        val settings = AppContainer.instance.settings
+        val seen = (settings.get(Prefs.newsSeen) + ids).distinct()
+        settings.put(Prefs.newsSeen, seen)
+        val set = seen.toSet()
+        _state.update { it.copy(unreadNews = it.news.count { n -> n.id !in set }) }
     }
 
     fun stop() {

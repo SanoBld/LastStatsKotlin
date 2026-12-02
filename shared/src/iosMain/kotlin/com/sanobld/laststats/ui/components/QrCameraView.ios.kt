@@ -27,11 +27,12 @@ import platform.AVFoundation.AVCaptureSession
 import platform.AVFoundation.AVCaptureVideoPreviewLayer
 import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
 import platform.AVFoundation.AVMediaTypeVideo
-import platform.AVFoundation.AVMetadataMachineReadableCode
+import platform.AVFoundation.AVMetadataMachineReadableCodeObject
 import platform.AVFoundation.AVMetadataObjectTypeQRCode
 import platform.AVFoundation.authorizationStatusForMediaType
 import platform.AVFoundation.requestAccessForMediaType
 import platform.QuartzCore.CATransaction
+import platform.CoreGraphics.CGRectMake
 import platform.UIKit.UIView
 import platform.darwin.NSObject
 import platform.darwin.dispatch_get_main_queue
@@ -39,6 +40,17 @@ import kotlin.coroutines.resume
 
 actual object QrCamera {
     actual val supported: Boolean = true
+}
+
+/** Keeps the camera layer the same size as the view. */
+private class PreviewView(private val preview: AVCaptureVideoPreviewLayer) : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
+    override fun layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        preview.setFrame(bounds)
+        CATransaction.commit()
+    }
 }
 
 private class QrMetadataDelegate(private val onCode: (String) -> Unit) :
@@ -49,7 +61,7 @@ private class QrMetadataDelegate(private val onCode: (String) -> Unit) :
         fromConnection: AVCaptureConnection,
     ) {
         for (item in didOutputMetadataObjects) {
-            val code = item as? AVMetadataMachineReadableCode ?: continue
+            val code = item as? AVMetadataMachineReadableCodeObject ?: continue
             val text = code.stringValue
             if (!text.isNullOrEmpty()) {
                 onCode(text)
@@ -107,18 +119,11 @@ actual fun QrCameraView(
 
     UIKitView(
         factory = {
-            val view = UIView()
             previewLayer.videoGravity = AVLayerVideoGravityResizeAspectFill
+            val view = PreviewView(previewLayer)
             view.layer.addSublayer(previewLayer)
             view
         },
         modifier = modifier,
-        onResize = { _, rect ->
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            previewLayer.setFrame(rect)
-            CATransaction.commit()
-        },
-        interactive = false,
     )
 }

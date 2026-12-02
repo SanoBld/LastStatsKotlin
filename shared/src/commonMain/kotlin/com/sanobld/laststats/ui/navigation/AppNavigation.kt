@@ -70,6 +70,7 @@ private fun MainHost() {
     }
 
     CompositionLocalProvider(LocalNavController provides nav) {
+        com.sanobld.laststats.ui.screens.home.HomeEffects(nav)
         Box(Modifier.fillMaxSize()) {
             AdaptiveScaffold(
                 selectedIndex = nav.selectedTab,

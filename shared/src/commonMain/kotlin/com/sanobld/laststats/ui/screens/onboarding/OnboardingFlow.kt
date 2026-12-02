@@ -1,9 +1,9 @@
 package com.sanobld.laststats.ui.screens.onboarding
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.FastOutSlowInEasing
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -586,7 +586,6 @@ private fun AppearanceStep() {
                 .padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             M3LabelButton(label = L.onboardPreviewButton, onClick = {}, kind = M3ButtonKind.Tonal, height = 48.dp)
             M3LabelButton(label = L.onboardPreviewOutline, onClick = {}, height = 48.dp)
