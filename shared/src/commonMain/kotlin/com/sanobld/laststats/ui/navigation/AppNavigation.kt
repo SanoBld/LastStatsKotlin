@@ -115,7 +115,7 @@ private fun PageStack(nav: NavController) {
 @Composable
 internal fun TabContent(tab: AppTab) {
     when (tab) {
-        AppTab.Dashboard,
+        AppTab.Dashboard -> com.sanobld.laststats.ui.screens.dashboard.DashboardPage()
         AppTab.Search,
         AppTab.Rankings,
         AppTab.Charts,

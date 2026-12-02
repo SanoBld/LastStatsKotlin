@@ -1,1 +1,337 @@
 package com.sanobld.laststats.ui.screens.dashboard
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState as collectFlowAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.sanobld.laststats.AppContainer
+import com.sanobld.laststats.core.DataSource
+import com.sanobld.laststats.core.L
+import com.sanobld.laststats.core.fmtCompact
+import com.sanobld.laststats.core.fmtTrackDateLocal
+import com.sanobld.laststats.core.tx
+import com.sanobld.laststats.data.local.Prefs
+import com.sanobld.laststats.data.local.collectAsState
+import com.sanobld.laststats.data.remote.LastFmService
+import com.sanobld.laststats.data.repository.FriendEntry
+import com.sanobld.laststats.domain.AchievementsEngine
+import com.sanobld.laststats.domain.GreetingEngine
+import com.sanobld.laststats.ui.components.M3EmptyState
+import com.sanobld.laststats.ui.components.M3LabelButton
+import com.sanobld.laststats.ui.components.M3NetImage
+import com.sanobld.laststats.ui.components.M3PressCard
+import com.sanobld.laststats.ui.components.M3Refresh
+import com.sanobld.laststats.ui.components.SkeletonLayout
+import com.sanobld.laststats.ui.components.SkeletonList
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+
+/** Home tab: header, stat cards, now playing, recent plays, friends and period highlights. */
+@Composable
+fun DashboardPage() {
+    val container = AppContainer.instance
+    val settings = container.settings
+    val username by settings.collectAsState(Prefs.username)
+    val apiKey by settings.collectAsState(Prefs.apiKey)
+    val secret by settings.collectAsState(Prefs.secretKey)
+    val sessionKey by settings.collectAsState(Prefs.sessionKey)
+    val scope = rememberCoroutineScope()
+    val vm = remember(username, apiKey, secret, sessionKey) {
+        DashboardViewModel(LastFmService(apiKey, username, secret, sessionKey), username, scope)
+    }
+    DisposableEffect(vm) {
+        vm.start()
+        onDispose { vm.stop() }
+    }
+    val state by vm.state.collectFlowAsState()
+
+    AnimatedContent(
+        targetState = when {
+            state.loading -> 0
+            state.error != null -> 1
+            else -> 2
+        },
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "dash",
+    ) { phase ->
+        when (phase) {
+            0 -> SkeletonList(layout = SkeletonLayout.Charts, header = true)
+            1 -> DashboardError(message = state.error.orEmpty(), onRetry = vm::refresh)
+            else -> DashboardContent(state, onRefresh = { vm.refresh() })
+        }
+    }
+}
+
+@Composable
+private fun DashboardError(message: String, onRetry: () -> Unit) {
+    Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        M3EmptyState(icon = Icons.Rounded.ErrorOutline, message = message)
+        Spacer(Modifier.height(8.dp))
+        M3LabelButton(label = L.commonRetry, onClick = onRetry)
+    }
+}
+
+@Composable
+private fun DashboardContent(state: DashboardState, onRefresh: () -> Unit) {
+    val container = AppContainer.instance
+    val settings = container.settings
+    val scheme = MaterialTheme.colorScheme
+    val showNow by settings.collectAsState(Prefs.showNowPlaying)
+    val showStats by settings.collectAsState(Prefs.showStats)
+    val showRecent by settings.collectAsState(Prefs.showRecent)
+    val showFriends by settings.collectAsState(Prefs.showFriends)
+    val cards by settings.collectAsState(Prefs.statCards)
+    val nickname by settings.collectAsState(Prefs.displayName)
+    val achievements by settings.collectAsState(Prefs.achievementsEnabled)
+    val favoritesEnabled = DataSource.lb || settings.get(Prefs.sessionKey).isNotEmpty()
+    val ids = cards.ifEmpty { DefaultStatCards }
+    val statCards = remember(state, ids, favoritesEnabled) { buildStatCards(ids, state, favoritesEnabled, true) }
+    val user = state.user
+    val name = user?.name.orEmpty()
+    val bigName = nickname.ifEmpty { name }
+
+    M3Refresh(onRefresh = { onRefresh() }) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            item(key = "header") {
+                Header(state, bigName, realName = if (nickname.isEmpty()) user?.realName.orEmpty() else "", showLevel = achievements)
+            }
+            if (state.offline) {
+                item(key = "offline") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                            .clip(RoundedCornerShape(16.dp)).background(scheme.errorContainer).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.CloudOff, null, tint = scheme.onErrorContainer, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(tx("dash_offline_cache"), color = scheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (showNow && state.nowPlaying != null) {
+                item(key = "now") {
+                    SectionTitle(tx("dash_nowplay"))
+                    NowPlayingCard(state.nowPlaying)
+                }
+            }
+            if (showStats) {
+                item(key = "stats") {
+                    SectionTitle(tx("dash_stats"))
+                    if (statCards.isEmpty()) {
+                        M3EmptyState(Icons.Rounded.Equalizer, L.dashStats)
+                    } else {
+                        StatGrid(statCards)
+                    }
+                }
+            }
+            if (state.hasStripData) {
+                item(key = "strip") { HighlightStrip(state) }
+            }
+            if (showRecent) {
+                item(key = "recent_title") { SectionTitle(tx("dash_recent")) }
+                if (state.recent.isEmpty()) {
+                    item(key = "recent_empty") { M3EmptyState(Icons.Rounded.Equalizer, tx("dash_recent")) }
+                } else {
+                    items(state.recent.take(10), key = { "r_" + it.name + it.artist + it.playedAt + it.nowPlaying }) { t ->
+                        RecentRow(t.name, t.artist, t.image.real, t.nowPlaying, fmtTrackDateLocal(t.playedAt, t.playedAtText))
+                    }
+                }
+            }
+            if (showFriends) {
+                item(key = "friends") {
+                    SectionTitle(if (DataSource.lb) L.dashFriendsActivity else L.dashFriends)
+                    if (state.friends.isEmpty()) {
+                        Text(L.dashNoFriends, Modifier.padding(horizontal = 20.dp), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        FriendsRow(state.friends)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(state: DashboardState, bigName: String, realName: String, showLevel: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val user = state.user
+    val imageUrl = state.nowPlaying?.image?.real?.ifEmpty { null } ?: user?.image?.real.orEmpty()
+    val now = remember(state.greetSeed) { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
+    val registered = user?.registeredAt ?: 0L
+    val registeredDate = if (registered > 0) Instant.fromEpochSeconds(registered).toLocalDateTime(TimeZone.currentSystemDefault()).date else null
+    val greeting = remember(state, bigName, now) {
+        GreetingEngine.choose(
+            name = bigName, now = now, registeredUnix = registered, registeredAt = registeredDate,
+            total = state.total, avgPerDay = state.avgPerDay, nowPlaying = state.nowPlaying != null,
+            friends = state.friends.map { GreetingEngine.FriendCount(it.username, it.playCount) },
+            countryCode = "", seed = state.greetSeed,
+        )
+    }
+    Box(Modifier.fillMaxWidth().height(190.dp)) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer))))
+        if (imageUrl.isNotEmpty()) {
+            M3NetImage(url = imageUrl, size = 400.dp, modifier = Modifier.fillMaxSize().alpha(0.55f))
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)))))
+        Row(Modifier.align(Alignment.BottomStart).statusBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            val avatar = user?.image?.real.orEmpty()
+            Box(Modifier.size(60.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
+                if (avatar.isNotEmpty()) M3NetImage(url = avatar, size = 60.dp, modifier = Modifier.fillMaxSize())
+                else Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(28.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(tx(greeting.key, greeting.args), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (realName.isNotEmpty()) Text(realName, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
+                if (showLevel) {
+                    val level = AchievementsEngine.accountLevel(state.total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                    Text(tx("ui_lvl", mapOf("level" to level.toString())), color = Color.White, style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).background(scheme.primary.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 3.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+private fun NowPlayingCard(t: com.sanobld.laststats.data.model.Track) {
+    val scheme = MaterialTheme.colorScheme
+    M3PressCard(Modifier.padding(horizontal = 16.dp), color = scheme.primaryContainer, padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            M3NetImage(url = t.image.real, size = 64.dp, seed = t.name + t.artist)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.artist, style = MaterialTheme.typography.bodyMedium, color = scheme.onPrimaryContainer.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (t.album.isNotEmpty()) Text(t.album, style = MaterialTheme.typography.bodySmall, color = scheme.onPrimaryContainer.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Rounded.Equalizer, null, tint = scheme.onPrimaryContainer)
+        }
+    }
+}
+
+@Composable
+private fun StatGrid(cards: List<StatCardData>) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        cards.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { c -> DashStatCard(c, Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HighlightStrip(state: DashboardState) {
+    val items = buildList {
+        add(Triple(L.dashWeekLabel, state.week.artist?.name, state.week.track?.name))
+        add(Triple(L.dashMonthLabel, state.month.artist?.name, state.month.track?.name))
+        add(Triple(L.dashYearLabel, state.year.artist?.name, state.year.track?.name))
+    }.filter { it.second != null || it.third != null }
+    LazyRow(Modifier.padding(top = 16.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(items) { (label, artist, track) ->
+            val scheme = MaterialTheme.colorScheme
+            M3PressCard(Modifier.width(220.dp), color = scheme.secondaryContainer, radius = 24.dp, padding = 14.dp) {
+                Column {
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = scheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
+                    if (artist != null) Text(L.dashTopArtistLabel + ": " + artist, style = MaterialTheme.typography.bodySmall, color = scheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (track != null) Text(L.dashTopTrackLabel + ": " + track, style = MaterialTheme.typography.bodySmall, color = scheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentRow(name: String, artist: String, image: String, playing: Boolean, date: String) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        M3NetImage(url = image, size = 48.dp, seed = name + artist)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(artist, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (playing) Icon(Icons.Rounded.Equalizer, null, tint = scheme.primary)
+        else if (date.isNotEmpty()) Text(date, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun FriendsRow(friends: List<FriendEntry>) {
+    val scheme = MaterialTheme.colorScheme
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(friends, key = { it.username }) { f ->
+            M3PressCard(Modifier.width(170.dp), radius = 24.dp, padding = 12.dp) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                            if (f.avatarUrl.isNotEmpty()) M3NetImage(url = f.avatarUrl, size = 36.dp, modifier = Modifier.fillMaxSize())
+                            else Icon(Icons.Rounded.Person, null, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(f.username, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    val track = f.nowPlayingTrack.ifEmpty { f.lastTrack }
+                    val artist = f.nowPlayingArtist.ifEmpty { f.lastArtist }
+                    if (track.isNotEmpty()) {
+                        Text(track, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(artist, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(fmtCompact(f.playCount) + " " + L.commonPlays, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                }
+            }
+        }
+    }
+}
