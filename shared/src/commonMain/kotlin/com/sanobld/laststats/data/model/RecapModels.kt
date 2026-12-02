@@ -48,7 +48,7 @@ data class YearRecapData(
     val uniqueTracks: Int = 0,
     /** Null when unknown (older years are not cached). */
     val newArtists: Int? = null,
-    /** Top 50 artists, lower case, for taste matching. */
+    /** Top 50 artists (display names, most played first), for taste matching. */
     val topArtistNames: List<String> = emptyList(),
     /** Top 20 artists, for the share donut. */
     val artistsWide: List<RankedEntry> = emptyList(),
@@ -68,6 +68,13 @@ data class YearRecapData(
     val dayRecordDate: String = "",
 )
 
+/** One friend with the scrobbles of the year. */
+data class YearFriendTotal(
+    val name: String,
+    val total: Int,
+    val image: String = "",
+)
+
 /** Friends part of the year recap. */
 data class YearFriends(
     /** Friend with the most artists in common. */
@@ -78,6 +85,8 @@ data class YearFriends(
     /** Friend name to avatar url. */
     val images: Map<String, String> = emptyMap(),
     val myImage: String = "",
+    /** Friends who scrobbled this year, in the order of the friends list. */
+    val board: List<YearFriendTotal> = emptyList(),
 )
 
 /** Background behind the year recap slides. */

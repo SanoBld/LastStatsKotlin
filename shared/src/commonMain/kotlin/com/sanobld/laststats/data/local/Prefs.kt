@@ -9,6 +9,9 @@ object Prefs {
     val lbToken = StringPref("ls_lb_token")
     val source = StringPref("ls_source")            // 'lfm' | 'lb'
     val cacheSource = StringPref("ls_cache_source")
+    val merge = BoolPref("ls_merge", false)
+    val mergeLfmUser = StringPref("ls_merge_lfm_user")
+    val mergePending = IntPref("ls_merge_pending", 0)
     val cacheOwner = StringPref("ls_cache_owner")
     val sessionOnly = BoolPref("ls_session_only", false) // "remember me" was off: sign out at next launch
     val secretKey = StringPref("ls_secret_key")

@@ -11,6 +11,12 @@ class MainActivity : AppCompatActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AndroidPlatform.activity = this
         setContent { App() }
+    }
+
+    override fun onDestroy() {
+        if (AndroidPlatform.activity === this) AndroidPlatform.activity = null
+        super.onDestroy()
     }
 }

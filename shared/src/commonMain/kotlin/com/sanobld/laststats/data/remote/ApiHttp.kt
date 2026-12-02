@@ -184,7 +184,7 @@ object ApiHttp {
         val def = (if (api != null) ApiRegistry.byId(api) else null) ?: ApiRegistry.forHost(host)
 
         // ListenBrainz mode: the Last.fm API is never contacted (and never counted).
-        if (DataSource.lb && def.id == "lastfm") {
+        if (DataSource.lb && def.id == "lastfm" && !LfmInLb.active()) {
             return ApiResponse(403, mapOf("x-laststats-blocked" to "1"), ByteArray(0), host)
         }
 

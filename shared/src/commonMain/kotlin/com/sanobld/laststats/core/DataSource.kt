@@ -11,6 +11,13 @@ object DataSource {
     var lb: Boolean = false
         private set
 
+    /** True: the history of both services is joined. [lb] stays the main service. */
+    var merge: Boolean = false
+        private set
+
+    /** Names of the two accounts. Empty text when one is unknown. */
+    data class Accounts(val lfmUser: String, val lbUser: String, val lbToken: String)
+
     /** Reads the saved choice. Call once at startup. */
     fun load(settings: SettingsStore) {
         if (!settings.contains(Prefs.source)) {
@@ -21,7 +28,27 @@ object DataSource {
             }
         }
         lb = settings.get(Prefs.source) == "lb"
+        merge = settings.get(Prefs.merge)
     }
+
+    fun setMerge(settings: SettingsStore, on: Boolean) {
+        merge = on
+        settings.put(Prefs.merge, on)
+    }
+
+    fun accounts(settings: SettingsStore): Accounts {
+        val lfm = settings.get(Prefs.mergeLfmUser).ifEmpty { if (lb) "" else settings.get(Prefs.username) }.trim()
+        return Accounts(lfm, settings.get(Prefs.lbUsername).trim(), settings.get(Prefs.lbToken).trim())
+    }
+
+    /** Both accounts are known: Last.fm name, ListenBrainz name and token. */
+    fun canMerge(settings: SettingsStore): Boolean {
+        val a = accounts(settings)
+        return a.lfmUser.isNotEmpty() && a.lbUser.isNotEmpty() && a.lbToken.isNotEmpty()
+    }
+
+    /** The merge is switched on and both accounts exist. */
+    fun mergeActive(settings: SettingsStore): Boolean = merge && canMerge(settings)
 
     fun set(settings: SettingsStore, listenbrainz: Boolean) {
         lb = listenbrainz

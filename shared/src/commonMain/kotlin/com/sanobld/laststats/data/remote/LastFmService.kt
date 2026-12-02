@@ -74,7 +74,7 @@ class LastFmService(
     }
 
     private suspend fun call(params: Map<String, String>): JsonElement {
-        if (DataSource.lb) return LbRouting.call(params, username)
+        if (DataSource.lb && !LfmInLb.active()) return LbRouting.call(params, username)
         try {
             return get(params, apiKey)
         } catch (e: KeyRejected) {
@@ -85,7 +85,7 @@ class LastFmService(
     }
 
     private suspend fun get(params: Map<String, String>, key: String): JsonElement {
-        if (DataSource.lb) throw Exception("Last.fm is disabled in ListenBrainz mode")
+        if (DataSource.lb && !LfmInLb.active()) throw Exception("Last.fm is disabled in ListenBrainz mode")
         if (!InternalKeys.enabled && InternalKeys.isInternal(key)) throw Exception(tx("lbl_key_needed"))
         val url = ApiHttp.url(HOST, PATH, params + mapOf("api_key" to key, "format" to "json"))
         var res = ApiHttp.get(url, keyLabel = keyLabel(key), timeoutMs = TIMEOUT_MS)
