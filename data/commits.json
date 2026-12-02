@@ -1,6 +1,42 @@
 {
-  "updated": "2026-12-02T19:14:19Z",
+  "updated": "2026-12-02T22:28:02Z",
   "commits": [
+    {
+      "sha": "109141fe130063b718ddd0ae34fe60c02e35ea64",
+      "message": "feat: enhance year recap page with song cover display and improved UI interactions\n\n- Added a cover image field to the _PvRes class for song representation.\n- Implemented logic to fetch and display the cover of the currently playing song.\n- Introduced a new _YrDisc widget for displaying the song cover with a spinning animation and progress indicator.\n- Updated background image handling to apply uniformly across all slides.\n- Enhanced the user interface for better interaction, including a new play/pause button with visual feedback.\n- Refactored slide transition animations and color schemes based on the current song's artwork.\n- Improved layout and padding for better visual consistency across different screen sizes.",
+      "date": "2026-12-02T22:21:44Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/109141fe130063b718ddd0ae34fe60c02e35ea64",
+      "tags": []
+    },
+    {
+      "sha": "f5a231cb3cf81fd362a1ebbb66be2665c9eb9900",
+      "message": "Remove sounds directory from asset paths in pubspec.yaml",
+      "date": "2026-12-02T20:48:08Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/f5a231cb3cf81fd362a1ebbb66be2665c9eb9900",
+      "tags": []
+    },
+    {
+      "sha": "5ebd55a5ed595bcaa4891ad050625475c7c5b8bd",
+      "message": "chore: sync pubspec version with changelog [skip ci]",
+      "date": "2026-12-02T20:06:50Z",
+      "author": "github-actions[bot]",
+      "avatar": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/5ebd55a5ed595bcaa4891ad050625475c7c5b8bd",
+      "tags": []
+    },
+    {
+      "sha": "7354dc90b8069743c1079427963868dcec61eccf",
+      "message": "Add HoloFoil and RimLight widgets for holographic effects on collectible cards\n\n- Implemented HoloFoil widget to create a dynamic holographic foil effect with customizable tilt, strength, twinkle, and sparkle parameters.\n- Added _HoloPainter class to handle the drawing of the holographic effect, including a rainbow band, glare, and sparkles.\n- Introduced RimLight widget to simulate a light rim around the card's edge, enhancing the visual appeal.\n- Both widgets utilize CustomPainter for efficient rendering and support for various customization options.",
+      "date": "2026-12-02T20:06:35Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/LastStats/commit/7354dc90b8069743c1079427963868dcec61eccf",
+      "tags": []
+    },
     {
       "sha": "0ec9721bbdb0445c6ac8ede9eb27993d6009e844",
       "message": "Merge branch 'master' of https://github.com/SanoBld/LastStats",
@@ -2681,42 +2717,6 @@
       "author": "SanoBld",
       "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
       "url": "https://github.com/SanoBld/LastStats/commit/54b523cbbf3adc64829cd026ed8192493a805d9c",
-      "tags": []
-    },
-    {
-      "sha": "67f24056b833bc2b19bd4a20171f6e474ca04c42",
-      "message": "feat: ajouter un système de chargement de données GitHub partagé et mettre à jour la page des versions avec des filtres pour les versions stables et bêta",
-      "date": "2026-10-06T09:04:33Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/67f24056b833bc2b19bd4a20171f6e474ca04c42",
-      "tags": []
-    },
-    {
-      "sha": "e1d87233c2c87ddaaa2497f21dc4a9b2b166a01c",
-      "message": "feat: améliorer la page des versions avec un rail de navigation et des liens vers les versions",
-      "date": "2026-10-06T08:48:46Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/e1d87233c2c87ddaaa2497f21dc4a9b2b166a01c",
-      "tags": []
-    },
-    {
-      "sha": "28b09ba48260c80fa1f57ec8130f4ee2d67320ae",
-      "message": "feat: ajouter une page de versions avec styles et scripts associés",
-      "date": "2026-10-06T08:41:19Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/28b09ba48260c80fa1f57ec8130f4ee2d67320ae",
-      "tags": []
-    },
-    {
-      "sha": "2304a4f32288c403e898a16950d581d2e70bcf5d",
-      "message": "feat: ajouter des modes de lecture et améliorer la gestion des vidéos YouTube",
-      "date": "2026-10-05T21:45:31Z",
-      "author": "SanoBld",
-      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
-      "url": "https://github.com/SanoBld/LastStats/commit/2304a4f32288c403e898a16950d581d2e70bcf5d",
       "tags": []
     }
   ]
