@@ -10,7 +10,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -92,7 +91,7 @@ object EcoModeController {
             }
             // Cap the screen rate whenever eco mode flips.
             launch {
-                state.ecoModeActive.distinctUntilChanged().collect { PowerStatus.applyRefreshCap(it) }
+                state.ecoModeActive.collect { PowerStatus.applyRefreshCap(it) }
             }
         }
     }
