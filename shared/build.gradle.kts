@@ -95,6 +95,11 @@ kotlin {
             implementation(libs.androidx.webkit)
             implementation(libs.media3.exoplayer)
             implementation(libs.media3.exoplayer.hls)
+            implementation(libs.camerax.core)
+            implementation(libs.camerax.camera2)
+            implementation(libs.camerax.lifecycle)
+            implementation(libs.camerax.view)
+            implementation(libs.mlkit.barcode)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
