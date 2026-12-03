@@ -38,6 +38,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState as collectFlowAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -51,6 +53,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sanobld.laststats.ui.navigation.currentNav
+import com.sanobld.laststats.ui.navigation.AchievementsLauncher
+import com.sanobld.laststats.ui.navigation.AppTab
+import com.sanobld.laststats.ui.navigation.ProfileLauncher
+import com.sanobld.laststats.ui.screens.qr.openQrScanner
+import com.sanobld.laststats.ui.screens.recap.openRecapStory
+import com.sanobld.laststats.ui.screens.recap.openYearRecap
+import com.sanobld.laststats.ui.screens.settings.ConnectionsPage
+import com.sanobld.laststats.ui.screens.settings.SettingsLogic
+import com.sanobld.laststats.data.local.StorageManager
+import androidx.compose.material.icons.rounded.Celebration
+import kotlinx.coroutines.launch
 import com.sanobld.laststats.ui.screens.home.HomeUpdate
 import com.sanobld.laststats.AppContainer
 import com.sanobld.laststats.core.DataSource
@@ -143,6 +156,13 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
     val savedSources by settings.collectAsState(Prefs.discoverSources)
     val discoverSources = remember(savedSources) { loadDiscoverSources() }
     val favoritesEnabled = DataSource.lb || settings.get(Prefs.sessionKey).isNotEmpty()
+    val savedOrder by settings.collectAsState(Prefs.sectionOrder)
+    val order = remember(savedOrder) { SettingsLogic.migrateSectionOrder(savedOrder) }
+    var showMenu by remember { mutableStateOf(false) }
+    var showReset by remember { mutableStateOf(false) }
+    val menuScope = rememberCoroutineScope()
+    val headerUrl = rememberHeaderImageUrl(state, service)
+    LaunchedEffect(state.nowPlaying?.name, state.nowPlaying?.artist) { com.sanobld.laststats.system.WidgetService.pushNowPlaying(state.nowPlaying) }
     val ids = cards.ifEmpty { DefaultStatCards }
     val statCards = remember(state, ids, favoritesEnabled) { buildStatCards(ids, state, favoritesEnabled, true) }
     val user = state.user
@@ -167,6 +187,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                 Header(
                     state, bigName, realName = if (nickname.isEmpty()) user?.realName.orEmpty() else "", showLevel = achievements,
                     bell = (state.unreadNews > 0 || update != null) && showBadge, unread = state.unreadNews + (if (update != null) 1 else 0), onBell = openNews,
+                    headerUrl = headerUrl, onAvatar = { showMenu = true }, onYearRecap = { openYearRecap(nav) },
                 )
             }
             if (state.offline) {
@@ -188,58 +209,115 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                     NowPlayingCard(state.nowPlaying)
                 }
             }
-            if (showStats) {
-                item(key = "stats") {
-                    SectionTitle(tx("dash_stats"))
-                    if (statCards.isEmpty()) {
-                        M3EmptyState(Icons.Rounded.Equalizer, L.dashStats)
+            for (id in order) {
+                when (id) {
+                    "stats" -> {
+                if (showStats) {
+                    item(key = "stats") {
+                        SectionTitle(tx("dash_stats"))
+                        if (statCards.isEmpty()) {
+                            M3EmptyState(Icons.Rounded.Equalizer, L.dashStats)
+                        } else {
+                            StatGrid(statCards)
+                        }
+                    }
+                }
+                if (state.hasStripData) {
+                    item(key = "strip") { HighlightStrip(state) }
+                }
+                    }
+                    "recent" -> {
+                if (showRecent) {
+                    item(key = "recent_title") { SectionTitle(tx("dash_recent")) }
+                    if (state.recent.isEmpty()) {
+                        item(key = "recent_empty") { M3EmptyState(Icons.Rounded.Equalizer, tx("dash_recent")) }
                     } else {
-                        StatGrid(statCards)
+                        items(state.recent.take(10), key = { "r_" + it.name + it.artist + it.playedAt + it.nowPlaying }) { t ->
+                            RecentRow(t.name, t.artist, t.image.real, t.nowPlaying, fmtTrackDateLocal(t.playedAt, t.playedAtText))
+                        }
                     }
                 }
-            }
-            if (state.hasStripData) {
-                item(key = "strip") { HighlightStrip(state) }
-            }
-            if (showRecent) {
-                item(key = "recent_title") { SectionTitle(tx("dash_recent")) }
-                if (state.recent.isEmpty()) {
-                    item(key = "recent_empty") { M3EmptyState(Icons.Rounded.Equalizer, tx("dash_recent")) }
-                } else {
-                    items(state.recent.take(10), key = { "r_" + it.name + it.artist + it.playedAt + it.nowPlaying }) { t ->
-                        RecentRow(t.name, t.artist, t.image.real, t.nowPlaying, fmtTrackDateLocal(t.playedAt, t.playedAtText))
+                    }
+                    "discover" -> {
+                if (showDiscover) {
+                    item(key = "discover") {
+                        Spacer(Modifier.height(20.dp))
+                        DiscoverSection(
+                            service = service, topArtist = state.topArtist?.name.orEmpty(), country = user?.country.orEmpty(),
+                            sources = discoverSources, infiniteScroll = infinite, smartOrder = smart, soloSources = solo,
+                            onOpen = { type, name, artist -> com.sanobld.laststats.ui.navigation.DetailLauncher.open(type, name, artist) },
+                        )
                     }
                 }
-            }
-            if (showDiscover) {
-                item(key = "discover") {
-                    Spacer(Modifier.height(20.dp))
-                    DiscoverSection(
-                        service = service, topArtist = state.topArtist?.name.orEmpty(), country = user?.country.orEmpty(),
-                        sources = discoverSources, infiniteScroll = infinite, smartOrder = smart, soloSources = solo,
-                        onOpen = { type, name, artist -> com.sanobld.laststats.ui.navigation.DetailLauncher.open(type, name, artist) },
-                    )
-                }
-            }
-            if (showFriends) {
-                item(key = "friends") {
-                    SectionTitle(if (DataSource.lb) L.dashFriendsActivity else L.dashFriends)
-                    if (state.friends.isEmpty()) {
-                        Text(L.dashNoFriends, Modifier.padding(horizontal = 20.dp), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        FriendsRow(state.friends)
                     }
+                    "friends" -> {
+                if (showFriends) {
+                    item(key = "friends") {
+                        SectionTitle(if (DataSource.lb) L.dashFriendsActivity else L.dashFriends)
+                        if (state.friends.isEmpty()) {
+                            Text(L.dashNoFriends, Modifier.padding(horizontal = 20.dp), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            FriendsRow(state.friends)
+                        }
+                    }
+                }
+                    }
+                    "chart" -> item(key = "chart") { DashChartSection(service) }
                 }
             }
         }
     }
+    val uname = settings.get(Prefs.username)
+    if (showMenu) {
+        ProfileMenu(
+            state, uname, state.unreadNews + (if (update != null) 1 else 0),
+            onDismiss = { showMenu = false },
+            onPick = { id ->
+                showMenu = false
+                when (id) {
+                    "news" -> {
+                        nav.push("news") { n ->
+                            NewsPage(
+                                items = state.news,
+                                update = update,
+                                seen = settings.get(Prefs.newsSeen).toSet() + state.news.map { it.id },
+                                onBack = { n.pop() },
+                                onOpen = { d -> n.push("notification_detail") { n2 -> NotificationDetailPage(d, onBack = { n2.pop() }, onOpenRecap = { period -> openRecapStory(n2, period) }) } },
+                            )
+                        }
+                        onNewsSeen(state.news.map { it.id })
+                    }
+                    "recap" -> openRecapStory(nav, 1)
+                    "year_recap" -> openYearRecap(nav)
+                    "achievements" -> AchievementsLauncher.open()
+                    "qrscan" -> nav.openQrScanner { ProfileLauncher.open(it) }
+                    "connections" -> nav.push("connections") { n -> ConnectionsPage(n, uname) }
+                    "refresh" -> onRefresh()
+                    "reset" -> showReset = true
+                    "settings" -> nav.selectTab(AppTab.Settings)
+                    "my_profile", "profile" -> ProfileLauncher.open(uname)
+                }
+            },
+        )
+    }
+    if (showReset) {
+        ResetCacheDialog(
+            onConfirm = {
+                showReset = false
+                menuScope.launch {
+                    StorageManager.clearAllCaches()
+                    onRefresh()
+                }
+            },
+            onDismiss = { showReset = false },
+        )
+    }
 }
 
 @Composable
-private fun Header(state: DashboardState, bigName: String, realName: String, showLevel: Boolean, bell: Boolean, unread: Int, onBell: () -> Unit) {
+private fun Header(state: DashboardState, bigName: String, realName: String, showLevel: Boolean, bell: Boolean, unread: Int, onBell: () -> Unit, headerUrl: String, onAvatar: () -> Unit, onYearRecap: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val user = state.user
-    val imageUrl = state.nowPlaying?.image?.real?.ifEmpty { null } ?: user?.image?.real.orEmpty()
     val now = remember(state.greetSeed) { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
     val registered = user?.registeredAt ?: 0L
     val registeredDate = if (registered > 0) Instant.fromEpochSeconds(registered).toLocalDateTime(TimeZone.currentSystemDefault()).date else null
@@ -252,11 +330,19 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
         )
     }
     Box(Modifier.fillMaxWidth().height(190.dp)) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer))))
-        if (imageUrl.isNotEmpty()) {
-            M3NetImage(url = imageUrl, size = 400.dp, modifier = Modifier.fillMaxSize().alpha(0.55f))
-        }
+        HeaderBackground(headerUrl, state.nowPlaying)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)))))
+        if (yearRecapSeason()) {
+            Row(
+                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp).clip(RoundedCornerShape(50))
+                    .background(scheme.primaryContainer.copy(alpha = 0.85f)).clickable(onClick = onYearRecap).padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Celebration, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(tx("yr_title"), color = scheme.onPrimaryContainer, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
         if (bell) {
             Box(Modifier.align(Alignment.BottomEnd).padding(14.dp).size(34.dp).clip(CircleShape).background(scheme.primaryContainer.copy(alpha = 0.78f)).clickable(onClick = onBell), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Notifications, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(17.dp))
@@ -266,7 +352,7 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
         }
         Row(Modifier.align(Alignment.BottomStart).statusBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             val avatar = user?.image?.real.orEmpty()
-            Box(Modifier.size(60.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(60.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.3f)).clickable(onClick = onAvatar), contentAlignment = Alignment.Center) {
                 if (avatar.isNotEmpty()) M3NetImage(url = avatar, size = 60.dp, modifier = Modifier.fillMaxSize())
                 else Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
