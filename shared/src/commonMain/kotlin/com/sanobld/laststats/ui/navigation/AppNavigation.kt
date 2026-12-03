@@ -118,8 +118,8 @@ internal fun TabContent(tab: AppTab) {
     when (tab) {
         AppTab.Dashboard -> com.sanobld.laststats.ui.screens.dashboard.DashboardPage()
         AppTab.Charts -> com.sanobld.laststats.ui.screens.charts.ChartsPage()
+        AppTab.Rankings -> com.sanobld.laststats.ui.screens.rankings.RankingsPage()
         AppTab.Search,
-        AppTab.Rankings,
         AppTab.History,
         AppTab.Settings,
         -> TabPending(tab)
