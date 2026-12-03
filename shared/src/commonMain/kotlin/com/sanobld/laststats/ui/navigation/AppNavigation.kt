@@ -1,7 +1,5 @@
 package com.sanobld.laststats.ui.navigation
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +38,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import com.sanobld.laststats.ui.theme.softBlur
 
 /**
  * Root of the screens.
@@ -87,12 +87,13 @@ private fun MainHost() {
         Box(Modifier.fillMaxSize()) {
             // Under an opaque page the tabs are neither drawn nor animated (saves GPU and battery).
             val covered = nav.coverIndex >= 0
-            Box(Modifier.fillMaxSize().drawWithContent { if (!covered) drawContent() }) {
+            Box(Modifier.fillMaxSize().tabsMotion(nav, LocalReducedMotion.current).drawWithContent { if (!covered) drawContent() }) {
                 CompositionLocalProvider(LocalPageActive provides !covered) {
                     AdaptiveScaffold(
                         selectedIndex = nav.selectedTab,
                         onSelect = { nav.selectTab(it) },
                         onEscape = { nav.pop() },
+                        onWideChange = { nav.wideLayout = it },
                     ) { index ->
                         TabContent(AppTab.entries[index])
                     }
@@ -106,30 +107,46 @@ private fun MainHost() {
 }
 
 /**
- * Pages pushed above the tabs. Each one slides in. When it is popped it slides out,
- * and only then leaves the stack, so the exit animation always plays.
+ * Pages pushed above the tabs, with the motion of the original app:
+ *  - rise (detail pages): grows from the tapped item, corners flatten, sharpens from a blur;
+ *  - slide (other pages): comes in from the right.
+ * The page below drifts (slide) or shrinks a little (rise) and dims. A popped page plays its
+ * exit and only then leaves the stack. Reduced motion: a plain fade.
  */
 @Composable
 private fun PageStack(nav: NavController) {
     val reduced = LocalReducedMotion.current
+    val blurOn = com.sanobld.laststats.ui.theme.LocalBlurEnabled.current && !reduced
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val cover = nav.coverIndex
-    for ((index, entry) in nav.stack.withIndex()) {
+    val stack = nav.stack
+    for ((index, entry) in stack.withIndex()) {
         key(entry.id) {
             val hidden = index < cover
-            val visible = remember { MutableTransitionState(false) }
-            visible.targetState = !entry.closing
-            // Where the page grows from: the tap that opened it, fixed for the life of the page.
+            // Where a rise grows from: the tap that opened it, fixed for the life of the page.
             val fromItem = remember { M3Origin.fresh() }
             val origin = remember { if (fromItem) M3Origin.transformOrigin() else TransformOrigin.Center }
-            AnimatedVisibility(
-                visibleState = visible,
-                enter = if (reduced) fadeIn() else M3Transitions.pageEnter(origin, fromItem),
-                exit = if (reduced) fadeOut() else M3Transitions.pageExit(origin, fromItem),
+            val startScale = if (fromItem) 0.84f else 0.93f
+            val above = stack.getOrNull(index + 1)
+            LaunchedEffect(entry.closing) {
+                val linear = androidx.compose.animation.core.LinearEasing
+                if (!entry.closing) {
+                    val ms = if (reduced) 200 else if (entry.rise) 480 else 450
+                    entry.raw.animateTo(1f, androidx.compose.animation.core.tween((ms * (1f - entry.raw.value)).toInt().coerceAtLeast(1), easing = linear))
+                    entry.settled = true
+                } else {
+                    entry.settled = false
+                    val ms = if (reduced) 150 else if (entry.rise) 380 else 350
+                    entry.raw.animateTo(0f, androidx.compose.animation.core.tween((ms * entry.raw.value).toInt().coerceAtLeast(1), easing = linear))
+                    nav.remove(entry.id)
+                }
+            }
+            Box(
+                Modifier.fillMaxSize()
+                    .pageMotion(entry, above, reduced, blurOn, origin, startScale, density.density)
+                    .drawWithContent { if (!hidden) drawContent() },
             ) {
-                Surface(
-                    Modifier.fillMaxSize().drawWithContent { if (!hidden) drawContent() },
-                    color = MaterialTheme.colorScheme.surface,
-                ) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     CompositionLocalProvider(LocalPageActive provides (!hidden && !entry.closing)) {
                         entry.route.content(nav)
                     }
@@ -137,13 +154,71 @@ private fun PageStack(nav: NavController) {
                 // A closing page no longer takes taps (no double action while it leaves).
                 if (entry.closing) Box(Modifier.fillMaxSize().blockPointerInput())
             }
-            LaunchedEffect(visible.isIdle, visible.currentState) {
-                entry.settled = visible.isIdle && visible.currentState
-                if (visible.isIdle && !visible.currentState) nav.remove(entry.id)
-            }
         }
     }
 }
+
+/**
+ * Transform of one page: [entry] coming in or going out, pushed back by [above] while that one
+ * covers it. All values are read in the draw phase, so animating never recomposes the page.
+ */
+private fun Modifier.pageMotion(
+    entry: NavController.Entry,
+    above: NavController.Entry?,
+    reduced: Boolean,
+    blurOn: Boolean,
+    origin: TransformOrigin,
+    startScale: Float,
+    density: Float,
+): Modifier = this
+    .graphicsLayer {
+        val raw = entry.raw.value.coerceIn(0f, 1f)
+        if (reduced) {
+            alpha = raw
+            return@graphicsLayer
+        }
+        val t = entry.eased()
+        val u = above?.eased() ?: 0f
+        alpha = com.sanobld.laststats.ui.theme.interval(raw, 0f, 0.4f)
+        if (entry.rise) {
+            val sc = (startScale + (1f - startScale) * t) * (1f - 0.06f * u)
+            scaleX = sc
+            scaleY = sc
+            transformOrigin = origin
+            translationY = 0.08f * size.height * (1f - t)
+            val r = maxOf(40f * (1f - t), 28f * u) * density
+            if (r > 0.5f) {
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(r)
+                clip = true
+            }
+        } else {
+            translationX = (0.28f * (1f - t) - 0.12f * u) * size.width
+        }
+        if (blurOn) softBlur((if (entry.rise) 8f else 6f) * density * (1f - t))
+    }
+    .drawWithContent {
+        drawContent()
+        val u = above?.eased() ?: 0f
+        if (!reduced && u > 0.001f) {
+            drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = (if (entry.rise) 0.26f else 0.16f) * u))
+        }
+    }
+
+/** The tabs under the first page: they drift to the left and dim while it opens (slide style). */
+private fun Modifier.tabsMotion(nav: NavController, reduced: Boolean): Modifier = this
+    .graphicsLayer {
+        if (reduced) return@graphicsLayer
+        val first = nav.stack.firstOrNull() ?: return@graphicsLayer
+        translationX = -0.12f * first.eased() * size.width
+    }
+    .drawWithContent {
+        drawContent()
+        val first = nav.stack.firstOrNull()
+        if (!reduced && first != null) {
+            val u = first.eased()
+            if (u > 0.001f) drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.16f * u))
+        }
+    }
 
 /** What each tab shows. Every tab screen is plugged in here as it is written. */
 @Composable
@@ -186,4 +261,16 @@ private fun TabPending(tab: AppTab) {
 @Composable
 private fun SignedOutHost() {
     SetupScreen()
+}
+
+/**
+ * Opens the settings. With the side rail they are a tab; on a phone the bottom bar has
+ * no settings tab, so they open as a page above the tabs, with a back button.
+ */
+fun NavController.openSettings() {
+    if (wideLayout) {
+        selectTab(AppTab.Settings)
+    } else {
+        push("settings") { n -> com.sanobld.laststats.ui.screens.settings.SettingsPage(onBack = { n.pop() }) }
+    }
 }

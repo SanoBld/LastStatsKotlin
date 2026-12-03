@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -260,7 +261,7 @@ private fun Results(state: SearchState, vm: SearchViewModel, onOpen: (SearchHit)
     val s = MaterialTheme.colorScheme
     val q = state.query.trim()
     val phase = if (state.searching) 0 else if (state.error != null) 1 else 2
-    AnimatedContent(phase, transitionSpec = { fadeIn(tween(280)) togetherWith fadeOut(tween(280)) }, label = "res") { p ->
+    com.sanobld.laststats.ui.theme.M3Switcher(phase, label = "res") { p ->
         when (p) {
             0 -> SkeletonList(layout = SkeletonLayout.Search)
             1 -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -284,8 +285,10 @@ private fun Results(state: SearchState, vm: SearchViewModel, onOpen: (SearchHit)
                                 },
                             )
                         }
-                        items(state.all[c].orEmpty(), key = { "r_${it.key}" }) { h ->
-                            HitRow(h, fav = h.name in state.favProfiles, onFav = { vm.toggleFav(h.name) }, onOpen = onOpen)
+                        itemsIndexed(state.all[c].orEmpty(), key = { _, it -> "r_${it.key}" }) { i, h ->
+                            com.sanobld.laststats.ui.theme.M3Reveal(delayMs = (i * 30).coerceAtMost(240)) {
+                                HitRow(h, fav = h.name in state.favProfiles, onFav = { vm.toggleFav(h.name) }, onOpen = onOpen)
+                            }
                         }
                     }
                 }
@@ -299,10 +302,10 @@ private fun Results(state: SearchState, vm: SearchViewModel, onOpen: (SearchHit)
                 LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(horizontal = 12.dp)) {
                     items(state.results.size, key = { "m_${state.results[it].key}" }) { i ->
                         val h = state.results[i]
-                        HitRow(
+                        com.sanobld.laststats.ui.theme.M3Reveal(delayMs = if (i < 10) i * 30 else 0) { HitRow(
                             h, rank = if (h.cat == SearchTab.PROFILES) "" else "${i + 1}", showListeners = h.cat == SearchTab.ARTISTS,
                             fav = h.name in state.favProfiles, onFav = { vm.toggleFav(h.name) }, onOpen = onOpen,
-                        )
+                        ) }
                     }
                     item(key = "more") {
                         Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {

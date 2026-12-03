@@ -29,24 +29,30 @@ fun ArtistSections(model: DetailModel) {
         if (hasPopular && hasRecent) {
             M3TabSwitch(listOf(tx("art_popular"), tx("art_recent")), tab, { tab = it })
         }
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            if (shown == 0) {
+        com.sanobld.laststats.ui.theme.M3Switcher(shown, Modifier.padding(horizontal = 16.dp)) { shownTab ->
+        Column {
+            if (shownTab == 0) {
                 val popular = model.topTracks.sortedByDescending { if (it.playCount > 0) it.playCount else it.listeners }
                 val max = popular.firstOrNull()?.let { if (it.playCount > 0) it.playCount else it.listeners } ?: 0L
                 popular.forEachIndexed { i, t ->
                     val plays = if (t.playCount > 0) t.playCount else t.listeners
+                    com.sanobld.laststats.ui.theme.M3Reveal(delayMs = (i * 35).coerceAtMost(300)) {
                     ItemTile(
                         i, t.name, t.album, if (plays > 0) fmtCompact(plays) else "", t.image.real,
                         if (max > 0) plays.toFloat() / max else null,
                     ) { DetailLauncher.open("tracks", t.name, model.name) }
+                    }
                 }
             } else {
                 model.recentSongs.forEachIndexed { i, t ->
+                    com.sanobld.laststats.ui.theme.M3Reveal(delayMs = (i * 35).coerceAtMost(300)) {
                     ItemTile(i, t.name, t.album, releaseDay(t.date), t.image, null) {
                         DetailLauncher.open("tracks", t.name, model.name)
                     }
+                    }
                 }
             }
+        }
         }
     }
     if (model.topAlbums.isNotEmpty()) {
@@ -54,8 +60,10 @@ fun ArtistSections(model: DetailModel) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             val max = model.topAlbums.maxOf { it.playCount }
             model.topAlbums.forEachIndexed { i, a ->
+                com.sanobld.laststats.ui.theme.M3Reveal(delayMs = (i * 35).coerceAtMost(300)) {
                 ItemTile(i, a.name, "", if (a.playCount > 0) fmtCompact(a.playCount) else "", a.image.real, if (max > 0) a.playCount.toFloat() / max else null) {
                     DetailLauncher.open("albums", a.name, model.name)
+                }
                 }
             }
         }

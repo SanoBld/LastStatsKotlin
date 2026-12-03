@@ -17,6 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.luminance
+import com.sanobld.laststats.ui.theme.softBlur
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,6 +54,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -145,8 +152,9 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
     // Another page on top, or the app hidden: the preview stops instead of playing in the background.
     val pageActive = com.sanobld.laststats.ui.theme.LocalPageActive.current
     val appVisible by com.sanobld.laststats.core.AppVisibility.visible.collectAsState()
-    LaunchedEffect(pageActive, appVisible) {
-        if ((!pageActive || !appVisible) && model.previewPlaying) model.togglePreview()
+    LaunchedEffect(pageActive, appVisible, model.viewerOpen) {
+        val shown = (pageActive || model.viewerOpen) && appVisible
+        if (!shown && model.previewPlaying) model.togglePreview()
     }
     val image by rememberResolvedImage(type, name, model.artist, model.infoImage)
     val s = MaterialTheme.colorScheme
@@ -178,6 +186,11 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
             }
         }
 
+        // Solid status bar only once the picture has scrolled away (as in the original app).
+        com.sanobld.laststats.ui.components.ScrollStatusBarHost(
+            color = s.primary.copy(alpha = 0.16f).compositeOver(s.surface),
+            threshold = imgH.value + 170f,
+        ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Spacer(
                 Modifier.fillMaxWidth().height(imgH + 66.dp).then(
@@ -193,26 +206,19 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
                     Text(typeLabel(type), color = s.onPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                 }
                 Spacer(Modifier.height(14.dp))
-                Column(
-                    Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 12.dp, bottomEnd = 28.dp, bottomStart = 12.dp))
-                        .background(s.surface.copy(alpha = if (hasImage) 0.78f else 0f))
-                        .padding(horizontal = if (hasImage) 16.dp else 0.dp, vertical = if (hasImage) 10.dp else 0.dp),
-                ) {
-                    Text(
-                        name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black,
-                        maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    )
-                    if (type != "artists" && artist.isNotEmpty()) {
-                        Text(
-                            artist, color = s.onSurfaceVariant, fontWeight = FontWeight.Medium,
-                            style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.m3Clickable({ DetailLauncher.open("artists", artist, "") }, shape = RoundedCornerShape(12.dp)),
-                        )
-                    }
-                }
+                TitleBubble(name, if (type != "artists") artist else "")
+                Spacer(Modifier.height(4.dp))
             }
-            Spacer(Modifier.height(30.dp))
+            // Soft blend from the picture into the body, then a solid body: the cards
+            // never sit see-through on top of the picture or the video.
+            Box(
+                Modifier.fillMaxWidth().height(30.dp).background(
+                    Brush.verticalGradient(0f to s.surface.copy(alpha = 0f), 0.7f to s.surface.copy(alpha = 0.35f), 1f to s.surface),
+                ),
+            )
+            Column(Modifier.fillMaxWidth().background(s.surface)) {
             PeriodRow(model.period) { model.changePeriod(it) }
+            androidx.compose.material3.HorizontalDivider(thickness = 1.dp, color = s.outlineVariant.copy(alpha = 0.4f))
             StatsRow(model)
             val hasPlay = type == "tracks" && (model.previewUrl != null || model.previewLoading)
             LinksRow(model, leading = if (type == "tracks" && favorites && !hasPlay) ({ LoveButton(model, image) }) else null)
@@ -233,17 +239,19 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
                 )
             }
             if (model.tags.isNotEmpty()) TagsRow(model.tags)
-            if (model.bio.isNotEmpty()) BioCard(model)
+            if (model.bio.isNotEmpty()) com.sanobld.laststats.ui.theme.M3FadeIn { BioCard(model) }
             when (type) {
                 "artists" -> ArtistSections(model)
                 "albums" -> AlbumSections(model)
                 else -> {
                     TrackExtra(model)
-                    LyricsCard(model)
+                    com.sanobld.laststats.ui.theme.M3FadeIn { LyricsCard(model) }
                 }
             }
-            ShoutboxCard(model)
+            com.sanobld.laststats.ui.theme.M3FadeIn { ShoutboxCard(model) }
             Spacer(Modifier.height(48.dp))
+            }
+        }
         }
 
         Row(Modifier.statusBarsPadding().padding(top = 8.dp, start = 12.dp)) {
@@ -271,49 +279,148 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
     }
 }
 
-/** Full screen picture on a 3D card. The back of the card shows the plays. A button shares the card as a picture. */
+/**
+ * Full screen picture on a 3D card, as in the original app: the blurred cover fills the
+ * background, a tap outside the card closes it, the back of the card shows the plays.
+ * Close + share (+ photo/video switch) sit glued top left; a track gets a play button that
+ * morphs into a turning cookie while the preview plays, with a soft glow behind the card.
+ */
 @Composable
 fun DetailViewerPage(model: DetailModel, image: String, nav: NavController) {
     val s = MaterialTheme.colorScheme
     var sharing by remember { mutableStateOf(false) }
     val tier = AchievementsEngine.tierForPlays(model.userPlays)
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
-        val w = (maxWidth - 48.dp).coerceAtMost(420.dp)
-        val h = (maxHeight - 160.dp).coerceAtMost(w * 1.4f)
+    DisposableEffect(model) {
+        model.viewerOpen = true
+        onDispose { model.viewerOpen = false }
+    }
+    val dark = s.surface.luminance() < 0.5f
+    val edge = if (dark) androidx.compose.ui.graphics.lerp(s.surface, Color.Black, 0.6f) else s.surface
+    val playing = model.previewPlaying
+    val canPlay = model.type == "tracks" && (model.previewUrl != null || model.previewLoading)
+    BoxWithConstraints(Modifier.fillMaxSize().background(edge)) {
+        val w = (maxWidth * 0.8f).coerceAtMost(340.dp)
+        val h = (maxHeight * 0.62f).coerceAtMost(w * 1.35f)
+        // Blurred cover behind everything. A tiny decode scaled up is already soft on every
+        // platform; the real blur is added where the system has it.
+        val density = androidx.compose.ui.platform.LocalDensity.current.density
+        FillImage(
+            image, 48,
+            Modifier.fillMaxSize().graphicsLayer { softBlur(50f * density) },
+        ) { Box(Modifier.fillMaxSize().background(edge)) }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(0f to Color.Transparent, 1f to edge.copy(alpha = 0.93f), radius = 1.2f * maxOf(constraints.maxWidth, constraints.maxHeight) / 2f),
+            ).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { nav.pop() },
+        )
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Tilt3DCard(
-                front = { FillImage(image, 1600, Modifier.fillMaxSize()) { GradientFallback(Modifier.fillMaxSize()) } },
-                back = {
-                    Column(
-                        Modifier.fillMaxSize().background(s.primaryContainer).padding(24.dp),
-                        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(model.name, color = s.onPrimaryContainer, fontWeight = FontWeight.Black, fontSize = 24.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        if (model.type != "artists") Text(model.artist, color = s.onPrimaryContainer.copy(alpha = 0.8f), fontSize = 16.sp)
-                        Spacer(Modifier.height(18.dp))
-                        Text(
-                            if (model.userPlays > 0) fmtCompact(model.userPlays.toLong()) else "—",
-                            color = s.primary, fontWeight = FontWeight.Black, fontSize = 40.sp,
-                        )
-                        Text(L.detailUserPlays, color = s.onPrimaryContainer.copy(alpha = 0.8f), fontSize = 13.sp)
-                    }
-                },
-                width = w, height = h, tier = tier,
-            )
+            // Soft pulsing glow behind the card, only while the preview plays.
+            val glow by androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0f, androidx.compose.animation.core.tween(300), label = "glow")
+            val pulse = com.sanobld.laststats.ui.theme.rememberLoop(2800, enabled = playing)
+            if (glow > 0.01f) {
+                Box(
+                    Modifier.size(w * 0.9f, h * 0.9f).graphicsLayer {
+                        val k = 1f - kotlin.math.abs(pulse.value * 2f - 1f)
+                        val sc = 0.85f + 0.15f * k
+                        scaleX = sc
+                        scaleY = sc
+                        alpha = glow
+                        softBlur(40f * density)
+                    }.background(s.primary.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape),
+                )
+            }
+            // Taps on the card do not reach the background (which closes the page).
+            Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
+                Tilt3DCard(
+                    front = {
+                        Box(Modifier.fillMaxSize()) {
+                            FillImage(image, 1600, Modifier.fillMaxSize()) { GradientFallback(Modifier.fillMaxSize()) }
+                            val motion = model.motionUrl
+                            if (model.showMotion && motion != null) {
+                                MotionArtworkVideo(motion, Modifier.fillMaxSize(), onFailed = { model.motionUrl = null })
+                            }
+                        }
+                    },
+                    back = {
+                        Column(
+                            Modifier.fillMaxSize().background(s.primaryContainer).padding(24.dp),
+                            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(model.name, color = s.onPrimaryContainer, fontWeight = FontWeight.Black, fontSize = 24.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            if (model.type != "artists") Text(model.artist, color = s.onPrimaryContainer.copy(alpha = 0.8f), fontSize = 16.sp)
+                            Spacer(Modifier.height(18.dp))
+                            Text(
+                                if (model.userPlays > 0) fmtCompact(model.userPlays.toLong()) else "—",
+                                color = s.primary, fontWeight = FontWeight.Black, fontSize = 40.sp,
+                            )
+                            Text(L.detailUserPlays, color = s.onPrimaryContainer.copy(alpha = 0.8f), fontSize = 13.sp)
+                        }
+                    },
+                    width = w, height = h, tier = tier, showTierChip = false,
+                )
+            }
         }
-        Row(Modifier.statusBarsPadding().padding(12.dp).align(Alignment.TopStart)) {
+        val hasVideo = model.motionUrl != null
+        Row(Modifier.statusBarsPadding().padding(top = 8.dp, start = 12.dp).align(Alignment.TopStart)) {
             M3TonalButton(
-                onClick = { sharing = true }, width = 44.dp, height = 44.dp, radius = M3Corners(22.dp, 6.dp, 6.dp, 22.dp),
-                padding = androidx.compose.foundation.layout.PaddingValues(0.dp), color = s.secondaryContainer,
-            ) { Icon(Icons.Rounded.Share, null, tint = s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(22.dp)) }
-            Spacer(Modifier.size(3.dp))
-            M3TonalButton(
-                onClick = { nav.pop() }, width = 44.dp, height = 44.dp, radius = M3Corners(6.dp, 22.dp, 22.dp, 6.dp),
+                onClick = { nav.pop() }, width = 44.dp, height = 44.dp, radius = M3Corners(22.dp, 6.dp, 6.dp, 22.dp),
                 padding = androidx.compose.foundation.layout.PaddingValues(0.dp), color = s.secondaryContainer,
             ) { Icon(Icons.Rounded.Close, tx("svc_back"), tint = s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(22.dp)) }
+            Spacer(Modifier.size(3.dp))
+            M3TonalButton(
+                onClick = { if (!sharing) sharing = true }, width = 44.dp, height = 44.dp,
+                radius = if (hasVideo) M3Corners.all(6.dp) else M3Corners(6.dp, 22.dp, 22.dp, 6.dp),
+                padding = androidx.compose.foundation.layout.PaddingValues(0.dp), color = s.secondaryContainer,
+            ) { Icon(Icons.Rounded.Share, null, tint = s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(21.dp)) }
+            if (hasVideo) {
+                Spacer(Modifier.size(3.dp))
+                M3TonalButton(
+                    onClick = { model.showMotion = !model.showMotion }, width = 44.dp, height = 44.dp,
+                    radius = M3Corners(6.dp, 22.dp, 22.dp, 6.dp),
+                    padding = androidx.compose.foundation.layout.PaddingValues(0.dp), color = s.secondaryContainer,
+                ) {
+                    Icon(
+                        if (model.showMotion) Icons.Rounded.Photo else Icons.Rounded.Videocam, null,
+                        tint = s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(22.dp),
+                    )
+                }
+            }
+        }
+        if (canPlay) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp),
+            ) { ViewerPlayButton(model) }
         }
     }
     if (sharing) DetailShare(model, image) { sharing = false }
+}
+
+/** Round play button; while the preview plays it becomes a slowly turning cookie. */
+@Composable
+private fun ViewerPlayButton(model: DetailModel) {
+    val s = MaterialTheme.colorScheme
+    val playing = model.previewPlaying
+    val amp by androidx.compose.animation.core.animateFloatAsState(
+        if (playing) 0.22f else 0f,
+        androidx.compose.animation.core.tween(500, easing = com.sanobld.laststats.ui.theme.M3Motion.Emphasized), label = "amp",
+    )
+    val spin = com.sanobld.laststats.ui.theme.rememberLoop(9000, enabled = playing)
+    Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(76.dp)
+                .graphicsLayer { rotationZ = spin.value * 360f }
+                .shadow(14.dp, com.sanobld.laststats.ui.theme.CookieShape(8, amp / 2.8f))
+                .background(s.primaryContainer, com.sanobld.laststats.ui.theme.CookieShape(8, amp / 2.8f))
+                .m3Clickable({ if (!model.previewLoading) model.togglePreview() }, shape = androidx.compose.foundation.shape.CircleShape),
+        )
+        if (model.previewLoading || model.previewBuffering) {
+            com.sanobld.laststats.ui.components.M3Spinner(Modifier.size(26.dp), color = s.onPrimaryContainer)
+        } else {
+            androidx.compose.animation.Crossfade(playing, label = "icon") { p ->
+                Icon(if (p) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = s.onPrimaryContainer, modifier = Modifier.size(34.dp))
+            }
+        }
+    }
 }
 
 @Composable
@@ -351,6 +458,49 @@ private fun DetailShare(model: DetailModel, image: String, onDone: () -> Unit) {
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The title on the picture: one line in a coloured bubble, the artist riding along after
+ * a dot. Too long, it scrolls sideways inside the shape instead of being cut.
+ * The shape (pill, squircle, leaf or arch) depends on the title, as in the original app.
+ */
+@Composable
+private fun TitleBubble(title: String, artist: String) {
+    val s = MaterialTheme.colorScheme
+    val h = 52.dp
+    val shape = remember(title) {
+        when (com.sanobld.laststats.ui.theme.shapeIndexFor(title) % 4) {
+            0 -> RoundedCornerShape(50)
+            1 -> RoundedCornerShape(h * 0.32f)
+            2 -> RoundedCornerShape(topStart = h * 0.85f, bottomEnd = h * 0.85f, topEnd = h * 0.18f, bottomStart = h * 0.18f)
+            else -> RoundedCornerShape(topStart = h * 0.55f, topEnd = h * 0.55f, bottomStart = h * 0.14f, bottomEnd = h * 0.14f)
+        }
+    }
+    val dim = s.onPrimaryContainer.copy(alpha = 0.75f)
+    Box(
+        Modifier.height(h).clip(shape).background(s.primaryContainer)
+            .animateContentSize(),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title, color = s.onPrimaryContainer, style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Black, maxLines = 1, softWrap = false,
+            )
+            if (artist.isNotEmpty()) {
+                Text("  •  ", color = dim, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(
+                    artist, color = dim, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, softWrap = false,
+                    modifier = Modifier.m3Clickable({ DetailLauncher.open("artists", artist, "") }, shape = RoundedCornerShape(12.dp)),
+                )
             }
         }
     }

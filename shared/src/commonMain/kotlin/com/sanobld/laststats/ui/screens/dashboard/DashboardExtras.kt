@@ -72,6 +72,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.widthIn
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -465,9 +467,21 @@ internal fun ProfileMenu(state: DashboardState, username: String, unread: Int, o
         add(MenuTile("settings", Icons.Rounded.Settings, L.navSettings))
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        // Grows in with a spatial spring (Material 3 Expressive dialog motion), like the original app.
+        val reduced = com.sanobld.laststats.ui.theme.LocalReducedMotion.current
+        val enter = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (reduced) 1f else 0f) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { enter.animateTo(1f, com.sanobld.laststats.ui.theme.M3Motion.spatialDefault()) }
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(sc.surfaceContainerHigh)
+            Modifier.padding(horizontal = 20.dp, vertical = 24.dp).widthIn(max = 380.dp).fillMaxWidth()
+                .graphicsLayer {
+                    val v = enter.value
+                    val sc0 = 0.86f + 0.14f * v
+                    scaleX = sc0
+                    scaleY = sc0
+                    alpha = v.coerceIn(0f, 1f)
+                }
+                .clip(RoundedCornerShape(32.dp)).background(sc.surfaceContainerHigh)
                 .verticalScroll(rememberScrollState()).padding(18.dp),
         ) {
             Row(
@@ -482,7 +496,7 @@ internal fun ProfileMenu(state: DashboardState, username: String, unread: Int, o
                 Column(Modifier.weight(1f)) {
                     Text(bigName, maxLines = 1, overflow = TextOverflow.Ellipsis, color = sc.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Black)
                     if (nick.isNotEmpty() && nick != name) Text("@$name", maxLines = 1, overflow = TextOverflow.Ellipsis, color = sc.onSurfaceVariant, fontSize = 13.sp)
-                    else if (realName.isNotEmpty()) Text(realName, maxLines = 1, overflow = TextOverflow.Ellipsis, color = sc.onSurfaceVariant, fontSize = 13.sp)
+                    else if (realName.isNotEmpty() && realName != bigName) Text(realName, maxLines = 1, overflow = TextOverflow.Ellipsis, color = sc.onSurfaceVariant, fontSize = 13.sp)
                     Spacer(Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.MusicNote, null, Modifier.size(13.dp), tint = sc.onSurfaceVariant)
@@ -518,9 +532,14 @@ internal fun ProfileMenu(state: DashboardState, username: String, unread: Int, o
                 }
             }
             Spacer(Modifier.height(10.dp))
-            for (row in tiles.chunked(3)) {
+            for ((r, row) in tiles.chunked(3).withIndex()) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (t in row) MenuTileView(t, Modifier.weight(1f)) { onPick(t.id) }
+                    for ((c, t) in row.withIndex()) {
+                        // Tiles arrive one after the other.
+                        com.sanobld.laststats.ui.theme.M3Reveal(Modifier.weight(1f), delayMs = 40 + (r * 3 + c) * 30) {
+                            MenuTileView(t, Modifier.fillMaxWidth()) { onPick(t.id) }
+                        }
+                    }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -535,7 +554,7 @@ private fun MenuTileView(t: MenuTile, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier.height(88.dp).clip(RoundedCornerShape(24.dp)).background(sc.secondaryContainer)
             .then(Modifier.border18(sc.outline.copy(alpha = 0.4f)))
-            .clickable(onClick = onClick).padding(horizontal = 6.dp),
+            .m3Clickable(onClick, shape = RoundedCornerShape(24.dp)).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {

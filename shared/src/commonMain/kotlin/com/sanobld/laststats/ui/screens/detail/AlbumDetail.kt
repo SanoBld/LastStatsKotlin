@@ -16,10 +16,12 @@ fun AlbumSections(model: DetailModel) {
     SectionHeader(L.detailTracklist)
     Column(Modifier.padding(horizontal = 16.dp)) {
         model.tracklist.forEachIndexed { i, t ->
+            com.sanobld.laststats.ui.theme.M3Reveal(delayMs = (i * 30).coerceAtMost(300)) {
             ItemTile(
                 i, t.name, "", if (t.durationSeconds > 0) fmtDuration(t.durationSeconds) else "",
                 t.image.real.ifEmpty { model.infoImage }, null,
             ) { DetailLauncher.open("tracks", t.name, model.artist) }
+            }
         }
     }
 }

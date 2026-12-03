@@ -172,7 +172,7 @@ private fun RankBody(type: String, list: RankList, key: String) {
     val state by list.state.collectFlowAsState()
     val s = MaterialTheme.colorScheme
     val phase = if (state.loading) 0 else if (state.error != null) 1 else if (state.items.isEmpty()) 2 else 3
-    AnimatedContent(targetState = phase, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) }, label = "rank") { p ->
+    com.sanobld.laststats.ui.theme.M3Switcher(phase, label = "rank") { p ->
         when (p) {
             0 -> SkeletonList(layout = SkeletonLayout.Ranking)
             1 -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -201,10 +201,10 @@ private fun RankListView(type: String, list: RankList, state: RankListState, key
     }
     LazyColumn(Modifier.fillMaxSize(), listState) {
         if (hasPodium) {
-            item(key = "podium_$key") { Podium(items.take(3), type) }
+            item(key = "podium_$key") { com.sanobld.laststats.ui.theme.M3Reveal { Podium(items.take(3), type) } }
         }
         itemsIndexed(items.drop(offset), key = { i, it -> "${i + offset}_${it.name}_${it.artist}" }) { i, item ->
-            RankTile(type, item, i + offset)
+            com.sanobld.laststats.ui.theme.M3Reveal(delayMs = if (i < 12) i * 30 else 0) { RankTile(type, item, i + offset) }
         }
         item(key = "more") {
             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {

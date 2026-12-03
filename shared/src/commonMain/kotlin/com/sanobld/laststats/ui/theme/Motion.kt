@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -302,22 +304,97 @@ fun Modifier.m3Reveal(progress: () -> Float): Modifier {
     }
 }
 
-/** Plays the reveal once when it enters the screen. [delayMs] staggers lists. */
+/** Keys of reveals already played in this session (see [M3Reveal] `once`). */
+private val playedReveals = HashSet<String>()
+
+/**
+ * Plays the reveal once when it enters the screen (the original app's FadeSlideIn).
+ * [delayMs] staggers lists. With [once], the reveal for that key plays a single time per
+ * session: scrolling back or coming back to the tab shows the content at once.
+ */
 @Composable
 fun M3Reveal(
     modifier: Modifier = Modifier,
     delayMs: Int = 0,
+    once: String? = null,
+    durationMs: Int = 550,
     content: @Composable () -> Unit,
 ) {
     val reduced = LocalReducedMotion.current
-    val progress = remember { Animatable(if (reduced) 1f else 0f) }
+    val skip = reduced || (once != null && once in playedReveals)
+    val progress = remember { Animatable(if (skip) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (!reduced) {
+        if (!skip) {
+            if (once != null) playedReveals.add(once)
             if (delayMs > 0) kotlinx.coroutines.delay(delayMs.toLong())
-            progress.animateTo(1f, tween(M3Motion.SpatialDefaultMs, easing = androidx.compose.animation.core.LinearEasing))
+            progress.animateTo(1f, tween(durationMs, easing = androidx.compose.animation.core.LinearEasing))
         }
     }
     Box(modifier.m3Reveal { progress.value }) { content() }
+}
+
+/**
+ * Content that appears in place (the original app's FadeIn): it opens from the top,
+ * fades in and sharpens from a blur. For bio, lyrics, comments, stat chips.
+ */
+@Composable
+fun M3FadeIn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val reduced = LocalReducedMotion.current
+    val blurOn = LocalBlurEnabled.current
+    val v = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reduced) v.animateTo(1f, tween(520, easing = M3Motion.EaseOutCubic)) }
+    val blurPx = with(LocalDensity.current) { 10.dp.toPx() }
+    Box(
+        modifier
+            .layout { measurable, constraints ->
+                val p = measurable.measure(constraints)
+                val h = (p.height * v.value.coerceIn(0f, 1f)).toInt()
+                layout(p.width, h) { p.place(0, 0) }
+            }
+            .graphicsLayer {
+                val k = v.value.coerceIn(0f, 1f)
+                clip = k < 1f
+                alpha = M3Motion.EaseOut.transform(k)
+                if (blurOn && k < 1f) softBlur(blurPx * (1f - k))
+            },
+    ) { content() }
+}
+
+/**
+ * Swaps content (loader to text, original to translation, number updates) with a blurred
+ * cross-fade and a smooth height change (the original app's BlurSwap).
+ */
+@Composable
+fun <T> M3BlurSwap(
+    targetState: T,
+    modifier: Modifier = Modifier,
+    content: @Composable (T) -> Unit,
+) {
+    val reduced = LocalReducedMotion.current
+    val blurOn = LocalBlurEnabled.current && !reduced
+    val blurPx = with(LocalDensity.current) { 8.dp.toPx() }
+    AnimatedContent(
+        targetState = targetState,
+        modifier = modifier,
+        contentAlignment = Alignment.TopCenter,
+        transitionSpec = {
+            (fadeIn(tween(420, easing = M3Motion.EaseOut)) togetherWith fadeOut(tween(300, easing = M3Motion.EaseIn)))
+                .using(SizeTransform(clip = false) { _, _ -> tween(380, easing = M3Motion.EaseInOutCubic) })
+        },
+        label = "blurswap",
+    ) { state ->
+        val shown = transition.animateFloat(
+            transitionSpec = { tween(420, easing = M3Motion.EaseOut) }, label = "blur",
+        ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
+        Box(
+            if (blurOn) {
+                Modifier.graphicsLayer {
+                    val a = shown.value
+                    if (a < 1f) softBlur(blurPx * (1f - a))
+                }
+            } else Modifier,
+        ) { content(state) }
+    }
 }
 
 /**

@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Contrast
@@ -194,7 +195,7 @@ private fun buildCards(localeCode: String): List<CardData> = buildList {
 
 /** The settings tab. */
 @Composable
-fun SettingsPage() {
+fun SettingsPage(onBack: (() -> Unit)? = null) {
     val nav = currentNav()
     val container = AppContainer.instance
     val settings = container.settings
@@ -268,7 +269,17 @@ fun SettingsPage() {
         ) {
             item(key = "head", span = { GridItemSpan(maxLineSpan) }) {
                 Column {
-                    Text(L.settingsTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                    if (onBack != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.FilledTonalIconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tx("svc_back"))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Text(L.settingsTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                        }
+                    } else {
+                        Text(L.settingsTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                    }
                     Spacer(Modifier.height(16.dp))
                     M3PressCard(color = scheme.primaryContainer, radius = 28.dp, padding = 16.dp, onClick = {
                         haptic(M3Haptic.Light)

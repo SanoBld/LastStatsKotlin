@@ -94,6 +94,9 @@ class DetailModel(
     var previewPlaying by mutableStateOf(false)
     var previewFraction by mutableStateOf(0f)
     var previewBuffering by mutableStateOf(false)
+
+    /** True while the full screen card is open over the page: it keeps playing the preview. */
+    var viewerOpen by mutableStateOf(false)
     private var player: PreviewPlayer? = null
     private var started = false
     private var userPaused = false

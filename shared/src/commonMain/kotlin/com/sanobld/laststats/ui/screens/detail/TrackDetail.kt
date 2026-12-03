@@ -120,9 +120,14 @@ fun LyricsCard(model: DetailModel) {
             }
         }
         Spacer(Modifier.height(6.dp))
-        when {
-            model.loadingLyrics || !model.lyricsLoaded -> Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) { M3Loader(size = 40.dp) }
-            model.lyrics.isEmpty() -> Text(L.detailLyricsNotFound, color = s.onPrimaryContainer.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
+        val stage = when {
+            model.loadingLyrics || !model.lyricsLoaded -> 0
+            model.lyrics.isEmpty() -> 1
+            else -> 2
+        }
+        com.sanobld.laststats.ui.theme.M3BlurSwap(stage) { st -> when {
+            st == 0 -> Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) { M3Loader(size = 40.dp) }
+            st == 1 -> Text(L.detailLyricsNotFound, color = s.onPrimaryContainer.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
             else -> {
                 val lines = model.lyrics.lines()
                 val cut = lines.size > LYRICS_PREVIEW
@@ -139,7 +144,7 @@ fun LyricsCard(model: DetailModel) {
                     ) { expanded = !expanded }
                 }
             }
-        }
+        } }
     }
 }
 

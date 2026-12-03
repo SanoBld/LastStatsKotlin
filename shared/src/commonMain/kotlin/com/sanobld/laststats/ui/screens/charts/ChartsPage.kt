@@ -125,7 +125,12 @@ fun ChartsPage() {
             state.error != null -> 1
             else -> 2
         },
-        transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) },
+        transitionSpec = {
+            (fadeIn(tween(340, delayMillis = 85, easing = com.sanobld.laststats.ui.theme.M3Motion.EaseOut)) +
+                androidx.compose.animation.slideInVertically(tween(340, delayMillis = 85, easing = com.sanobld.laststats.ui.theme.M3Motion.SpatialDefault)) { 36 } +
+                androidx.compose.animation.scaleIn(tween(340, delayMillis = 85, easing = com.sanobld.laststats.ui.theme.M3Motion.SpatialDefault), initialScale = 0.92f)) togetherWith
+                fadeOut(tween(170, easing = com.sanobld.laststats.ui.theme.M3Motion.EaseIn))
+        },
         label = "charts",
     ) { phase ->
         when (phase) {

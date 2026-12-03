@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.sanobld.laststats.ui.navigation.currentNav
 import com.sanobld.laststats.ui.navigation.AchievementsLauncher
 import com.sanobld.laststats.ui.navigation.AppTab
+import com.sanobld.laststats.ui.navigation.openSettings
 import com.sanobld.laststats.ui.navigation.ProfileLauncher
 import com.sanobld.laststats.ui.screens.qr.openQrScanner
 import com.sanobld.laststats.ui.screens.recap.openRecapStory
@@ -181,12 +182,12 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                         NewsPage(
                             items = state.news,
                             update = update,
-                            seen = AppContainer.instance.settings.get(Prefs.newsSeen).toSet() + state.news.map { it.id },
+                            seen = AppContainer.instance.settings.get(Prefs.newsSeen).toSet(),
+                            onSeen = { ids -> onNewsSeen(ids) },
                             onBack = { n.pop() },
                             onOpen = { d -> n.push("notification_detail") { n2 -> NotificationDetailPage(d, onBack = { n2.pop() }, onOpenRecap = { period -> com.sanobld.laststats.ui.screens.recap.openRecapStory(n2, period) }) } },
                         )
                     }
-                    onNewsSeen(state.news.map { it.id })
                 }
                 Header(
                     state, bigName, realName = if (nickname.isEmpty()) user?.realName.orEmpty() else "", showLevel = achievements,
@@ -209,8 +210,12 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
             }
             if (showNow && state.nowPlaying != null) {
                 item(key = "now") {
-                    SectionTitle(tx("dash_nowplay"))
-                    NowPlayingCard(state.nowPlaying)
+                    com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:now", delayMs = 90) {
+                        Column {
+                            SectionTitle(tx("dash_nowplay"))
+                            NowPlayingCard(state.nowPlaying)
+                        }
+                    }
                 }
             }
             for (id in order) {
@@ -218,27 +223,33 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                     "stats" -> {
                 if (showStats) {
                     item(key = "stats") {
+                        com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:stats", delayMs = 120 + 30 * order.indexOf("stats").coerceAtLeast(0)) {
+                        Column {
                         SectionTitle(tx("dash_stats"))
                         if (statCards.isEmpty()) {
                             M3EmptyState(Icons.Rounded.Equalizer, L.dashStats)
                         } else {
                             StatGrid(statCards)
                         }
+                        }
+                        }
                     }
                 }
                 if (state.hasStripData) {
-                    item(key = "strip") { HighlightStrip(state) }
+                    item(key = "strip") { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:strip", delayMs = 120 + 30 * order.indexOf("stats").coerceAtLeast(0) + 30) { HighlightStrip(state) } }
                 }
                     }
                     "recent" -> {
                 if (showRecent) {
-                    item(key = "recent_title") { SectionTitle(tx("dash_recent")) }
+                    item(key = "recent_title") { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:recent", delayMs = 120 + 30 * order.indexOf("recent").coerceAtLeast(0)) { SectionTitle(tx("dash_recent")) } }
                     if (state.recent.isEmpty()) {
                         item(key = "recent_empty") { M3EmptyState(Icons.Rounded.Equalizer, tx("dash_recent")) }
                     } else {
-                        itemsIndexed(state.recent.take(10), key = { i, it -> "r_${i}_" + it.name + it.artist + it.playedAt }) { _, t ->
+                        itemsIndexed(state.recent.take(10), key = { i, it -> "r_${i}_" + it.name + it.artist + it.playedAt }) { i, t ->
+                            com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:recent:$i", delayMs = 120 + 30 * order.indexOf("recent").coerceAtLeast(0) + 40 + i * 35) {
                             RecentRow(t.name, t.artist, t.image.real, t.nowPlaying, fmtTrackDateLocal(t.playedAt, t.playedAtText)) {
                                 com.sanobld.laststats.ui.navigation.DetailLauncher.open("tracks", t.name, t.artist)
+                            }
                             }
                         }
                     }
@@ -247,28 +258,36 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                     "discover" -> {
                 if (showDiscover) {
                     item(key = "discover") {
+                        com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:discover", delayMs = 120 + 30 * order.indexOf("discover").coerceAtLeast(0)) {
+                        Column {
                         Spacer(Modifier.height(20.dp))
                         DiscoverSection(
                             service = service, topArtist = state.topArtist?.name.orEmpty(), country = user?.country.orEmpty(),
                             sources = discoverSources, infiniteScroll = infinite, smartOrder = smart, soloSources = solo,
                             onOpen = { type, name, artist -> com.sanobld.laststats.ui.navigation.DetailLauncher.open(type, name, artist) },
                         )
+                        }
+                        }
                     }
                 }
                     }
                     "friends" -> {
                 if (showFriends) {
                     item(key = "friends") {
+                        com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:friends", delayMs = 120 + 30 * order.indexOf("friends").coerceAtLeast(0)) {
+                        Column {
                         SectionTitle(if (DataSource.lb) L.dashFriendsActivity else L.dashFriends)
                         if (state.friends.isEmpty()) {
                             Text(L.dashNoFriends, Modifier.padding(horizontal = 20.dp), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         } else {
                             FriendsRow(state.friends)
                         }
+                        }
+                        }
                     }
                 }
                     }
-                    "chart" -> item(key = "chart") { DashChartSection(service) }
+                    "chart" -> item(key = "chart") { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:chart", delayMs = 120 + 30 * order.indexOf("chart").coerceAtLeast(0)) { DashChartSection(service) } }
                 }
             }
         }
@@ -286,12 +305,12 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                             NewsPage(
                                 items = state.news,
                                 update = update,
-                                seen = settings.get(Prefs.newsSeen).toSet() + state.news.map { it.id },
+                                seen = AppContainer.instance.settings.get(Prefs.newsSeen).toSet(),
+                            onSeen = { ids -> onNewsSeen(ids) },
                                 onBack = { n.pop() },
                                 onOpen = { d -> n.push("notification_detail") { n2 -> NotificationDetailPage(d, onBack = { n2.pop() }, onOpenRecap = { period -> openRecapStory(n2, period) }) } },
                             )
                         }
-                        onNewsSeen(state.news.map { it.id })
                     }
                     "recap" -> openRecapStory(nav, 1)
                     "year_recap" -> openYearRecap(nav)
@@ -300,7 +319,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                     "connections" -> nav.push("connections") { n -> ConnectionsPage(n, uname) }
                     "refresh" -> menuScope.launch { onRefresh() }
                     "reset" -> showReset = true
-                    "settings" -> nav.selectTab(AppTab.Settings)
+                    "settings" -> nav.openSettings()
                     "my_profile", "profile" -> ProfileLauncher.open(uname)
                 }
             },

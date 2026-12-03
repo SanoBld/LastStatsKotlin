@@ -134,18 +134,21 @@ fun StatsRow(model: DetailModel) {
         cells.add { m -> DetailStatChip(Icons.Rounded.PlayCircle, fmtCompact(model.globalPlays), L.detailGlobalPlays, m) }
     }
     cells.add { m ->
-        if (model.loadingUser) {
-            Box(m.height(72.dp), contentAlignment = Alignment.Center) { M3Spinner(Modifier.size(20.dp), color = s.primary) }
-        } else {
-            DetailStatChip(
-                Icons.Rounded.Headphones,
-                if (model.userPlays > 0) fmtCompact(model.userPlays.toLong()) else "—",
-                L.detailUserPlays, m, highlight = true,
-            )
+        // Loader to number with a blurred cross-fade (as in the original app).
+        com.sanobld.laststats.ui.theme.M3BlurSwap(model.loadingUser, m) { loading ->
+            if (loading) {
+                Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) { M3Spinner(Modifier.size(20.dp), color = s.primary) }
+            } else {
+                DetailStatChip(
+                    Icons.Rounded.Headphones,
+                    if (model.userPlays > 0) fmtCompact(model.userPlays.toLong()) else "—",
+                    L.detailUserPlays, Modifier.fillMaxWidth(), highlight = true,
+                )
+            }
         }
     }
     if (!model.loadingUser && model.userRank in 1..200) {
-        cells.add { m -> DetailStatChip(Icons.Rounded.Leaderboard, "#${model.userRank}", L.detailUserRank, m, highlight = true) }
+        cells.add { m -> com.sanobld.laststats.ui.theme.M3FadeIn(m) { DetailStatChip(Icons.Rounded.Leaderboard, "#${model.userRank}", L.detailUserRank, Modifier.fillMaxWidth(), highlight = true) } }
     }
     Box(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()

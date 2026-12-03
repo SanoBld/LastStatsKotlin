@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -96,6 +98,7 @@ fun AdaptiveScaffold(
     modifier: Modifier = Modifier,
     onEscape: () -> Boolean = { false },
     onRefresh: () -> Unit = {},
+    onWideChange: (Boolean) -> Unit = {},
     pageContent: @Composable (Int) -> Unit,
 ) {
     val settings = AppContainer.instance.settings
@@ -117,6 +120,7 @@ fun AdaptiveScaffold(
             "off" -> false
             else -> maxWidth >= WIDE_BREAKPOINT
         }
+        androidx.compose.runtime.SideEffect { onWideChange(wide) }
         if (wide) {
             WideLayout(
                 selectedIndex = selectedIndex,
@@ -177,11 +181,13 @@ private fun NarrowLayout(
         },
     ) { inner: PaddingValues ->
         Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
-            M3FadeThroughStack(
-                index = selectedIndex,
-                count = AppTab.NARROW_COUNT,
-                modifier = Modifier.fillMaxSize(),
-            ) { page -> pageContent(page) }
+            TabsStatusBar(selectedIndex) {
+                M3FadeThroughStack(
+                    index = selectedIndex,
+                    count = AppTab.NARROW_COUNT,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page -> pageContent(page) }
+            }
         }
     }
 }
@@ -280,11 +286,13 @@ private fun WideLayout(
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxSize()) {
-                    M3FadeThroughStack(
-                        index = selectedIndex,
-                        count = AppTab.entries.size,
-                        modifier = Modifier.fillMaxSize(),
-                    ) { page -> pageContent(page) }
+                    TabsStatusBar(selectedIndex) {
+                        M3FadeThroughStack(
+                            index = selectedIndex,
+                            count = AppTab.entries.size,
+                            modifier = Modifier.fillMaxSize(),
+                        ) { page -> pageContent(page) }
+                    }
                 }
             }
         }
@@ -355,4 +363,22 @@ private fun SideRail(
             if (collapsed) AppTooltip(tab.label, content = entry) else entry()
         }
     }
+}
+
+/**
+ * Solid bar under the system status bar once a tab is scrolled, as in the original app:
+ * the content no longer runs under the clock. Charts keep a clear bar; the dashboard
+ * waits until its header picture has gone.
+ */
+@Composable
+private fun TabsStatusBar(selectedIndex: Int, content: @Composable () -> Unit) {
+    val topPad = androidx.compose.foundation.layout.WindowInsets.statusBars
+        .asPaddingValues().calculateTopPadding().value
+    com.sanobld.laststats.ui.components.ScrollStatusBarHost(
+        color = com.sanobld.laststats.ui.theme.m3TopBarColor(MaterialTheme.colorScheme),
+        resetToken = selectedIndex,
+        enabled = selectedIndex != AppTab.Charts.ordinal,
+        threshold = if (selectedIndex == AppTab.Dashboard.ordinal) (170f - topPad).coerceAtLeast(24f) else 24f,
+        content = content,
+    )
 }

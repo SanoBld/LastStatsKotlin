@@ -69,6 +69,23 @@ class NavController(startTab: Int = 0) {
 
         /** True once the page has fully entered (opaque, covering everything below it). */
         var settled by mutableStateOf(false)
+
+        /** Linear progress of the page: 0 off screen, 1 fully open. Driven by the page stack. */
+        internal val raw = androidx.compose.animation.core.Animatable(0f)
+
+        /** Detail-like pages rise from the tapped item; the others slide in from the side. */
+        internal val rise: Boolean = route.key.substringBefore(':').let { it in RISE_KEYS }
+
+        /** The eased progress, as the original app curves it: emphasized in, ease in-out on the way back. */
+        internal fun eased(): Float {
+            val r = raw.value.coerceIn(0f, 1f)
+            return if (closing) com.sanobld.laststats.ui.theme.M3Motion.EaseInOutCubic.transform(r)
+            else com.sanobld.laststats.ui.theme.M3Motion.Emphasized.transform(r)
+        }
+
+        private companion object {
+            val RISE_KEYS = setOf("detail", "viewer", "profile", "compare", "recap_story", "year_recap", "notification_detail")
+        }
     }
 
     private val _stack = mutableStateListOf<Entry>()
@@ -113,6 +130,10 @@ class NavController(startTab: Int = 0) {
     }
 
     fun selectTab(tab: AppTab) = selectTab(tab.ordinal)
+
+    /** True while the side rail is shown: only then is Settings a tab of its own. */
+    var wideLayout by mutableStateOf(false)
+        internal set
 }
 
 val LocalNavController = staticCompositionLocalOf<NavController> {
