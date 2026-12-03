@@ -77,6 +77,22 @@ class MainActivity : AppCompatActivity() {
     /** A tap on a notification, or on one of its buttons that needs the screen. */
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        val link = intent.data
+        if (link != null && link.scheme == "laststats") {
+            val user = com.sanobld.laststats.data.remote.QrLinkService.usernameFromScan(link.toString())
+            intent.data = null
+            val c = AppContainer.instanceOrNull
+            if (user != null && c != null) {
+                c.appScope.launch {
+                    withTimeoutOrNull(10_000) { c.storageReady.first { it } }
+                    kotlinx.coroutines.delay(600)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        com.sanobld.laststats.ui.navigation.ProfileLauncher.open(user)
+                    }
+                }
+            }
+            return
+        }
         val payload = intent.getStringExtra(NotifIntents.PAYLOAD)
         val action = NotifAction.of(intent.getStringExtra(NotifIntents.ACTION))
         val id = intent.getIntExtra(NotifIntents.ID, -1)

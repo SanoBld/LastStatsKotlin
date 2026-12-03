@@ -109,6 +109,7 @@ private fun IconTile(key: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+@OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
 @Composable
 private fun produceIcon(key: String): androidx.compose.runtime.State<ImageBitmap?> =
     androidx.compose.runtime.produceState<ImageBitmap?>(null, key) {

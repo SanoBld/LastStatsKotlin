@@ -63,7 +63,8 @@ jobs:
           {
             echo '### Build errors'
             echo '```'
-            grep -E '^e: |: error: |What went wrong' -A3 build.log | head -60
+            grep -E '^e: |: error: ' build.log | sed -E 's#^e: ##; s#(file://)?[^ ]*/(shared|app|desktop|iosApp)/#\2/#' | awk '!seen[$0]++' | head -80
+            grep -E 'What went wrong' -A2 build.log | head -12
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -135,7 +136,8 @@ jobs:
           {
             echo '### Build errors'
             echo '```'
-            grep -E '^e: |: error: |What went wrong' -A3 build.log | head -60
+            grep -E '^e: |: error: ' build.log | sed -E 's#^e: ##; s#(file://)?[^ ]*/(shared|app|desktop|iosApp)/#\2/#' | awk '!seen[$0]++' | head -80
+            grep -E 'What went wrong' -A2 build.log | head -12
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -218,7 +220,8 @@ jobs:
           {
             echo '### Build errors'
             echo '```'
-            grep -E '^e: |: error: |What went wrong' -A3 build.log | head -60
+            grep -E '^e: |: error: ' build.log | sed -E 's#^e: ##; s#(file://)?[^ ]*/(shared|app|desktop|iosApp)/#\2/#' | awk '!seen[$0]++' | head -80
+            grep -E 'What went wrong' -A2 build.log | head -12
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 

@@ -64,21 +64,25 @@ cd LastStats
 
 iPhone (on a Mac): `cd iosApp && xcodegen generate`, then open `iosApp.xcodeproj` in Xcode.
 
-Project layout: `shared/` (all the UI and logic, common code), `app/` (Android), `desktop/` (Windows, macOS, Linux), `iosApp/` (iPhone). Translations live in `app/src/main/res/values*/strings_l10n.xml`; run `python tools/gen_strings.py` after changing them.
+Project layout: `shared/` (all the UI and logic, common code), `app/` (Android), `desktop/` (Windows, macOS, Linux), `iosApp/` (iPhone). Translations live in `shared/src/commonMain/composeResources/files/strings/<language>.json`.
 
 ---
 
 ## Project layout
 
 ```
-app/src/main/kotlin/com/sanobld/laststats/
-  core/        app state, constants, helpers
-  data/        models, remote APIs, local storage, repositories
-  domain/      taste, achievements, recap and library logic
+shared/src/commonMain/kotlin/com/sanobld/laststats/
+  core/        app state, strings, formatters, helpers
+  data/        models, remote APIs, local storage (Room, DataStore), repositories
+  domain/      taste, achievements, recap, eco mode and library logic
   system/      notifications, workers, widgets, updates, backup, share
   ui/          theme, components, navigation, screens
-app/src/main/res/   strings in 10 languages, widgets, icons, fonts
+shared/src/commonMain/composeResources/   strings in 10 languages, fonts, icons
+shared/src/commonTest/                    unit tests for the pure logic
+app/  desktop/  iosApp/                   platform entry points
 ```
+
+Run the tests with `./gradlew :shared:desktopTest` (or `:shared:testDebugUnitTest` for Android).
 
 ---
 

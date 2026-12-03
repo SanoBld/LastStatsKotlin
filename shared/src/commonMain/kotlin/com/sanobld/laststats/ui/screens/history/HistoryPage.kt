@@ -331,7 +331,7 @@ private fun StatsView(tracks: List<DayTrack>) {
 private fun StatSection(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, data: List<Pair<String, Int>>) {
     if (data.isEmpty()) return
     val s = MaterialTheme.colorScheme
-    val maxV = data.first().value
+    val maxV = data.first().second
     Column(Modifier.fillMaxWidth()) {
         ChartHead(title, icon)
         Spacer(Modifier.height(12.dp))

@@ -64,5 +64,6 @@ object AppBootstrap {
         LbAdapter.install()
         scope.launch { container.initStorage() }
         SystemStartup.start(container)
+        com.sanobld.laststats.domain.EcoModeController.start(scope, settings, state)
     }
 }

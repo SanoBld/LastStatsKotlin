@@ -209,6 +209,7 @@ fun ProfilePage(username: String, nav: NavController) {
     val banner = data?.banner.orEmpty()
 
     BoxWithConstraints(Modifier.fillMaxSize().background(s.surface)) {
+        val maxW: Dp = maxWidth
         val imgH: Dp = if (maxWidth > 700.dp) 220.dp else maxHeight * 0.30f
         Box(
             Modifier.fillMaxWidth().height(imgH + 140.dp)
@@ -287,12 +288,12 @@ fun ProfilePage(username: String, nav: NavController) {
                         ) {
                             for (a in d.albums) {
                                 Column(
-                                    Modifier.width(((maxWidth - 32.dp - 24.dp) / 3)).m3Clickable(
+                                    Modifier.width(((maxW - 32.dp - 24.dp) / 3)).m3Clickable(
                                         { DetailLauncher.open("albums", a.name, a.artist) }, shape = RoundedCornerShape(16.dp),
                                     ),
                                 ) {
                                     M3ShapedBox(Modifier.fillMaxWidth(), seed = a.name) {
-                                        M3NetImage(a.image.real, ((maxWidth - 56.dp) / 3), seed = a.name)
+                                        M3NetImage(a.image.real, ((maxW - 56.dp) / 3), seed = a.name)
                                     }
                                     Spacer(Modifier.height(6.dp))
                                     Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, fontSize = 12.sp)

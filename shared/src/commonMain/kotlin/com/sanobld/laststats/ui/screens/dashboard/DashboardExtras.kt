@@ -237,7 +237,7 @@ private fun AmbientHeader(url: String) {
                         val sc = l.scale + 0.06f * kotlin.math.sin(a * 2f)
                         scaleX = sc
                         scaleY = sc
-                        rotationZ = Math.toDegrees((kotlin.math.sin(a * 0.5f) * l.rot).toDouble()).toFloat()
+                        rotationZ = kotlin.math.sin(a * 0.5f) * l.rot * 180f / kotlin.math.PI.toFloat()
                         alpha = l.opacity
                     },
                 )

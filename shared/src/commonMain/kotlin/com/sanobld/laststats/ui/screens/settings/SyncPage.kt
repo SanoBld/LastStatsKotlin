@@ -107,7 +107,7 @@ fun SyncPage(nav: NavController) {
     val friendNames: List<String> = run {
         val merged = LinkedHashMap<String, String>()
         for (n in favFriends + favProfiles + lastFmFriends) {
-            if (n.isNotEmpty()) merged.putIfAbsent(n.lowercase(), n)
+            if (n.isNotEmpty() && !merged.containsKey(n.lowercase())) merged[n.lowercase()] = n
         }
         merged.values.sortedBy { it.lowercase() }
     }
