@@ -159,7 +159,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                             update = update,
                             seen = AppContainer.instance.settings.get(Prefs.newsSeen).toSet() + state.news.map { it.id },
                             onBack = { n.pop() },
-                            onOpen = { d -> n.push("notification_detail") { n2 -> NotificationDetailPage(d, onBack = { n2.pop() }) } },
+                            onOpen = { d -> n.push("notification_detail") { n2 -> NotificationDetailPage(d, onBack = { n2.pop() }, onOpenRecap = { period -> com.sanobld.laststats.ui.screens.recap.openRecapStory(n2, period) }) } },
                         )
                     }
                     onNewsSeen(state.news.map { it.id })

@@ -77,7 +77,11 @@ fun HomeEffects(nav: NavController) {
         val data = opened ?: return@LaunchedEffect
         NotificationRouter.consume()
         nav.push("notification_detail") { n ->
-            NotificationDetailPage(data = data, onBack = { n.pop() })
+            NotificationDetailPage(
+                data = data,
+                onBack = { n.pop() },
+                onOpenRecap = { period -> com.sanobld.laststats.ui.screens.recap.openRecapStory(n, period) },
+            )
         }
     }
 }
