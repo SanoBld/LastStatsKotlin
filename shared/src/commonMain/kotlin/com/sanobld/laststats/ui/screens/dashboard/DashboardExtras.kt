@@ -465,7 +465,7 @@ internal fun ProfileMenu(state: DashboardState, username: String, unread: Int, o
                 .verticalScroll(rememberScrollState()).padding(18.dp),
         ) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable { onPick("my_profile") }.padding(8.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).clickable { onPick("my_profile") }.padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(68.dp).clip(CircleShape).background(sc.primaryContainer), contentAlignment = Alignment.Center) {
@@ -527,7 +527,7 @@ private fun MenuTileView(t: MenuTile, modifier: Modifier, onClick: () -> Unit) {
     val sc = MaterialTheme.colorScheme
     val fg = if (t.danger) sc.error else sc.onSecondaryContainer
     Box(
-        modifier.height(88.dp).clip(RoundedCornerShape(18.dp)).background(sc.secondaryContainer)
+        modifier.height(88.dp).clip(RoundedCornerShape(24.dp)).background(sc.secondaryContainer)
             .then(Modifier.border18(sc.outline.copy(alpha = 0.4f)))
             .clickable(onClick = onClick).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
@@ -538,7 +538,7 @@ private fun MenuTileView(t: MenuTile, modifier: Modifier, onClick: () -> Unit) {
                 if (t.badge > 0) {
                     Text(
                         if (t.badge > 9) "9+" else "${t.badge}",
-                        Modifier.align(Alignment.TopEnd).padding(start = 22.dp).clip(RoundedCornerShape(8.dp)).background(sc.primary).padding(horizontal = 4.dp),
+                        Modifier.align(Alignment.TopEnd).padding(start = 22.dp).clip(RoundedCornerShape(12.dp)).background(sc.primary).padding(horizontal = 4.dp),
                         color = sc.onPrimary, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
                     )
                 }
@@ -550,7 +550,7 @@ private fun MenuTileView(t: MenuTile, modifier: Modifier, onClick: () -> Unit) {
 }
 
 private fun Modifier.border18(color: Color): Modifier =
-    this.then(Modifier.border(BorderStroke(1.2.dp, color), RoundedCornerShape(18.dp)))
+    this.then(Modifier.border(BorderStroke(1.2.dp, color), RoundedCornerShape(24.dp)))
 
 /** Asks before the caches are emptied. */
 @Composable

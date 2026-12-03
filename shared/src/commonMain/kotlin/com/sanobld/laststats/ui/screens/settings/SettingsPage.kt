@@ -464,9 +464,9 @@ private fun QuickLinkTile(icon: ImageVector, title: String, onClick: () -> Unit,
         Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(scheme.surfaceContainerHighest)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(20.dp)),
     ) {
         SettingTile(title = title, leading = {
             Icon(icon, null, tint = scheme.primary)
@@ -481,9 +481,9 @@ private fun QuickToggleTile(icon: ImageVector, title: String, subtitle: String, 
         Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(scheme.surfaceContainerHighest)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(20.dp)),
     ) {
         SettingSwitchRow(icon = icon, title = title, subtitle = subtitle, value = value, onChanged = onChanged)
     }
@@ -559,9 +559,9 @@ private fun RestartNotice() {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(scheme.surfaceContainerHighest)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

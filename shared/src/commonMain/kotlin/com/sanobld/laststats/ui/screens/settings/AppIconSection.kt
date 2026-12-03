@@ -79,21 +79,21 @@ private fun IconTile(key: String, selected: Boolean, onClick: () -> Unit) {
     val border by animateColorAsState(if (selected) scheme.primary else Color.Transparent, label = "icBorder")
     val fill by animateColorAsState(if (selected) scheme.primaryContainer else Color.Transparent, label = "icFill")
     Column(
-        Modifier.width(84.dp).clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick),
+        Modifier.width(84.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
             Modifier
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(fill)
-                .border(3.dp, border, RoundedCornerShape(20.dp))
+                .border(3.dp, border, RoundedCornerShape(24.dp))
                 .padding(4.dp),
         ) {
             val bmp = bitmap
             if (bmp != null) {
-                Image(bmp, null, Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)))
+                Image(bmp, null, Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)))
             } else {
-                Spacer(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(scheme.surfaceContainerHighest))
+                Spacer(Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainerHighest))
             }
         }
         Spacer(Modifier.height(6.dp))

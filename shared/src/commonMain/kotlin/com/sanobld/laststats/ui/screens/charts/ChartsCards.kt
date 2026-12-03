@@ -54,7 +54,7 @@ import kotlinx.datetime.Clock
 @Composable
 private fun StreakTile(icon: String, label: String, value: String, unit: String, color: Color, modifier: Modifier) {
     val s = MaterialTheme.colorScheme
-    Column(modifier.clip(RoundedCornerShape(20.dp)).background(color.copy(alpha = 0.12f)).padding(14.dp)) {
+    Column(modifier.clip(RoundedCornerShape(24.dp)).background(color.copy(alpha = 0.12f)).padding(14.dp)) {
         Text(icon, fontSize = 20.sp)
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom) {
@@ -104,8 +104,8 @@ private fun YearPill(label: String, selected: Boolean, onClick: () -> Unit) {
     val s = MaterialTheme.colorScheme
     val bg by animateColorAsState(if (selected) s.primary else s.surfaceContainerHigh, tween(220))
     Box(
-        Modifier.width(72.dp).height(36.dp).clip(RoundedCornerShape(18.dp)).background(bg)
-            .m3Clickable(onClick = onClick, shape = RoundedCornerShape(18.dp)),
+        Modifier.width(72.dp).height(36.dp).clip(RoundedCornerShape(24.dp)).background(bg)
+            .m3Clickable(onClick = onClick, shape = RoundedCornerShape(24.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (selected) s.onPrimary else s.onSurfaceVariant)

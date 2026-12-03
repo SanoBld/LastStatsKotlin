@@ -34,7 +34,7 @@ fun InternalKeyToggle(
 ) {
     var help by remember { mutableStateOf(false) }
     Row(
-        modifier.m3Clickable(onClick = { onChanged(!value) }, shape = RoundedCornerShape(12.dp)),
+        modifier.m3Clickable(onClick = { onChanged(!value) }, shape = RoundedCornerShape(16.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = value, onCheckedChange = { onChanged(it) })

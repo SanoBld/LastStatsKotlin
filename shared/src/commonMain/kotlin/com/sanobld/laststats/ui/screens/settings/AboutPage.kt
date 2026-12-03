@@ -104,9 +104,9 @@ private fun NoteLine(icon: ImageVector, text: String, container: androidx.compos
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(container)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = borderAlpha), RoundedCornerShape(24.dp))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = borderAlpha), RoundedCornerShape(28.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -327,9 +327,9 @@ private fun ShortcutRow(label: String, keys: String) {
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(scheme.surfaceContainerHighest)
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             )
         },

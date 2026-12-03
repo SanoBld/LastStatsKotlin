@@ -172,7 +172,7 @@ fun HistoryPage() {
             )
             LazyRow(Modifier.fillMaxWidth().height(32.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(pills) { (ic, label) ->
-                    Row(Modifier.clip(RoundedCornerShape(24.dp)).background(s.primary).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.clip(RoundedCornerShape(28.dp)).background(s.primary).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(ic, null, Modifier.size(14.dp), tint = s.onPrimary)
                         Spacer(Modifier.width(6.dp))
                         Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = s.onPrimary)
@@ -243,7 +243,7 @@ private fun TrackCard(t: DayTrack, showTime: Boolean, showAlbumLine: Boolean) {
     val s = MaterialTheme.colorScheme
     val haptic = rememberHaptics()
     val img by rememberResolvedImage("tracks", t.name, t.artist, t.image)
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(28.dp)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp).clip(shape).background(rowCardColor())
             .m3Clickable(
@@ -336,14 +336,14 @@ private fun StatSection(title: String, icon: androidx.compose.ui.graphics.vector
         ChartHead(title, icon)
         Spacer(Modifier.height(12.dp))
         Column(Modifier.fillMaxWidth().chartCard(s, s.secondaryContainer).padding(12.dp)) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.primaryContainer).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(s.primaryContainer).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp).background(s.primary, CircleShape), contentAlignment = Alignment.Center) {
                     Text("1", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = s.onPrimary)
                 }
                 Spacer(Modifier.width(12.dp))
                 Text(data.first().first, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = s.onPrimaryContainer)
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.clip(RoundedCornerShape(24.dp)).background(s.tertiaryContainer).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(28.dp)).background(s.tertiaryContainer).padding(horizontal = 10.dp, vertical = 4.dp)) {
                     Text("${data.first().second}×", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = s.onTertiaryContainer)
                 }
             }

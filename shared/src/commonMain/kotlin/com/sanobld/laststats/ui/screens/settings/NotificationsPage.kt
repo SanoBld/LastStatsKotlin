@@ -136,7 +136,7 @@ fun NotificationsPage(nav: NavController) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(28.dp))
                     .background(scheme.errorContainer)
                     .padding(16.dp),
                 verticalAlignment = Alignment.Top,
@@ -378,9 +378,9 @@ private fun GrandMilestoneInfo() {
                     fontWeight = FontWeight.Bold,
                     color = scheme.onPrimaryContainer,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(scheme.primaryContainer)
-                        .border(1.dp, scheme.primary.copy(alpha = 0.3f), RoundedCornerShape(20.dp))
+                        .border(1.dp, scheme.primary.copy(alpha = 0.3f), RoundedCornerShape(24.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }

@@ -104,7 +104,7 @@ internal fun SetupField(
         },
         leadingIcon = { Icon(icon, contentDescription = null) },
         trailingIcon = trailing,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(24.dp),
         visualTransformation = if (obscure) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
             autoCorrectEnabled = false,
@@ -146,7 +146,7 @@ internal fun ErrorBox(message: String?) {
             Modifier
                 .padding(top = 14.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .background(scheme.errorContainer)
                 .padding(12.dp),
         ) {
@@ -189,7 +189,7 @@ internal fun ServiceTile(
                     Box(
                         Modifier
                             .align(Alignment.CenterVertically)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(if (warn) scheme.errorContainer else scheme.primaryContainer)
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                     ) {
@@ -228,7 +228,7 @@ internal fun StepBlock(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(scheme.surfaceContainerHigh)
             .padding(14.dp),
     ) {
@@ -314,12 +314,12 @@ internal fun LanguageSheet(onDismiss: () -> Unit) {
                                 LocaleManager.apply(loc.code)
                                 onDismiss()
                             },
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(24.dp),
                             role = Role.RadioButton,
                         )
                         .background(
                             if (selected) scheme.secondaryContainer else Color.Transparent,
-                            RoundedCornerShape(20.dp),
+                            RoundedCornerShape(24.dp),
                         )
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,

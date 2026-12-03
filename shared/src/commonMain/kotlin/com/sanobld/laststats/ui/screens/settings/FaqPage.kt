@@ -83,9 +83,9 @@ fun FaqPage(nav: NavController) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(28.dp))
                 .background(scheme.primaryContainer.copy(alpha = 0.45f))
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
+                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

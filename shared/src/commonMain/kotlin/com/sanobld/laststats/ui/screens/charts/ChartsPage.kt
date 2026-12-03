@@ -219,7 +219,7 @@ private fun ChartsContent(state: ChartsState, vm: ChartsViewModel, service: Last
                 Text(tx("ui_export_a_chart"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
                 for (k in kinds) {
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).m3Clickable(onClick = { pickExport = false; exporting = k.id }, shape = RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 14.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).m3Clickable(onClick = { pickExport = false; exporting = k.id }, shape = RoundedCornerShape(24.dp)).padding(horizontal = 12.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(k.icon, null, tint = s.primary)
@@ -400,7 +400,7 @@ private fun HistoryBanner(state: ChartsState, onLoad: () -> Unit) {
     if (p.isLoading) {
         val yearLabel = if (p.currentYear != null) " ${p.currentYear}" else ""
         val pct = (p.fraction * 100).toInt()
-        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(24.dp)).background(s.primaryContainer).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(28.dp)).background(s.primaryContainer).padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(tx("ui_loading_history", mapOf("yearLabel" to yearLabel, "pct" to "$pct")), style = MaterialTheme.typography.bodySmall, color = s.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(s.onPrimaryContainer.copy(alpha = 0.18f))) {
@@ -410,7 +410,7 @@ private fun HistoryBanner(state: ChartsState, onLoad: () -> Unit) {
             Text(tx("ui_charts_will_be_more_ac"), fontSize = 10.sp, color = s.onPrimaryContainer.copy(alpha = 0.6f))
         }
     } else if (p.isIdle) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(24.dp)).background(s.surfaceContainerLow).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(28.dp)).background(s.surfaceContainerLow).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.CloudDownload, null, Modifier.size(16.dp), tint = s.primary)
             Spacer(Modifier.width(10.dp))
             Text(tx("ui_load_the_full_history_"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)

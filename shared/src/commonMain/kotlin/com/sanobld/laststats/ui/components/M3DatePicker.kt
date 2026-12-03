@@ -186,7 +186,7 @@ private fun M3CalendarDialog(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .background(scheme.primaryContainer, RoundedCornerShape(22.dp))
+                        .background(scheme.primaryContainer, RoundedCornerShape(28.dp))
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                 ) {
                     if (title != null) {

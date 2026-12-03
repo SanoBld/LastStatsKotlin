@@ -235,9 +235,9 @@ fun BackupPage(nav: NavController) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(28.dp))
                 .background(scheme.primaryContainer.copy(alpha = 0.4f))
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
+                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
                 .padding(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -255,7 +255,7 @@ fun BackupPage(nav: NavController) {
                     title = L.settingsExport,
                     leading = {
                         Box(
-                            Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(scheme.primaryContainer),
+                            Modifier.size(40.dp).clip(RoundedCornerShape(16.dp)).background(scheme.primaryContainer),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (exporting) Box(Modifier.size(20.dp)) { M3Spinner(color = scheme.onPrimaryContainer) }
@@ -292,7 +292,7 @@ fun BackupPage(nav: NavController) {
                     title = L.settingsImport,
                     leading = {
                         Box(
-                            Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(scheme.secondaryContainer),
+                            Modifier.size(40.dp).clip(RoundedCornerShape(16.dp)).background(scheme.secondaryContainer),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (importing) Box(Modifier.size(20.dp)) { M3Spinner(color = scheme.onSecondaryContainer) }
@@ -392,7 +392,7 @@ fun BackupPage(nav: NavController) {
                     title = L.settingsCrashLog,
                     leading = {
                         Box(
-                            Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(scheme.tertiaryContainer),
+                            Modifier.size(40.dp).clip(RoundedCornerShape(16.dp)).background(scheme.tertiaryContainer),
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Rounded.Description, null, tint = scheme.onTertiaryContainer, modifier = Modifier.size(22.dp)) }
                     },
@@ -440,9 +440,9 @@ fun BackupPage(nav: NavController) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(28.dp))
                 .background(scheme.errorContainer.copy(alpha = 0.3f))
-                .border(1.dp, scheme.error.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
+                .border(1.dp, scheme.error.copy(alpha = 0.25f), RoundedCornerShape(28.dp))
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

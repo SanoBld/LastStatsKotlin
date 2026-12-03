@@ -195,13 +195,13 @@ private fun MarkdownImage(url: String) {
                     .padding(vertical = 6.dp)
                     .fillMaxWidth()
                     .aspectRatio(ratio)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable { open = true },
             )
             if (open) FullscreenImage(bmp) { open = false }
         }
         NetImageState.Loading -> M3ImagePlaceholder(
-            Modifier.padding(vertical = 6.dp).fillMaxWidth().height(160.dp).clip(RoundedCornerShape(12.dp)),
+            Modifier.padding(vertical = 6.dp).fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)),
         )
         NetImageState.Failed -> Unit
     }

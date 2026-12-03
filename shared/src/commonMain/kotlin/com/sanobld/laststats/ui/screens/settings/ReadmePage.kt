@@ -377,7 +377,7 @@ private fun FeedLine(row: FeedRow) {
     Row(
         Modifier
             .fillMaxWidth()
-            .m3Clickable(onClick = { if (row.url.isNotEmpty()) M3Overlay.openUrl(row.url) }, enabled = row.url.isNotEmpty(), shape = RoundedCornerShape(16.dp))
+            .m3Clickable(onClick = { if (row.url.isNotEmpty()) M3Overlay.openUrl(row.url) }, enabled = row.url.isNotEmpty(), shape = RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

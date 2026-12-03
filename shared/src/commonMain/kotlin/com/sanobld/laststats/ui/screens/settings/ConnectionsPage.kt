@@ -170,7 +170,7 @@ private fun ServiceCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(scheme.surfaceContainerHighest)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -184,7 +184,7 @@ private fun ServiceCard(
             Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     .background(if (connected) scheme.primaryContainer else scheme.surfaceContainerHigh)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,

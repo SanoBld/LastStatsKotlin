@@ -308,7 +308,7 @@ fun AccountPage(nav: NavController, username: String, keysOnly: Boolean = false)
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(28.dp))
                         .background(scheme.secondaryContainer.copy(alpha = 0.4f))
                         .padding(13.dp),
                     verticalAlignment = Alignment.Top,
@@ -613,7 +613,7 @@ private fun ApiKeysSection(
                             leadingIcon = { Icon(Icons.Rounded.VpnKey, null) },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(16.dp),
                         )
                         Spacer(Modifier.height(10.dp))
                         SettingActionGroup(
@@ -715,7 +715,7 @@ private fun ChangeKeyDialog(
                         },
                         singleLine = true,
                         visualTransformation = if (obscure) PasswordVisualTransformation() else VisualTransformation.None,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                     )
                 }
                 if (hasFavorites) {

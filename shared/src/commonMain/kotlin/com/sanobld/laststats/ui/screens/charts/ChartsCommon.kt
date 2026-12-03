@@ -192,7 +192,7 @@ fun ChipStat(label: String, value: String, bg: Color? = null, fg: Color? = null)
     val s = MaterialTheme.colorScheme
     val f = fg ?: s.onSecondaryContainer
     Row(
-        Modifier.clip(RoundedCornerShape(24.dp)).background(bg ?: s.secondaryContainer).padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.clip(RoundedCornerShape(28.dp)).background(bg ?: s.secondaryContainer).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = f.copy(alpha = 0.75f), fontSize = 11.sp)
@@ -205,7 +205,7 @@ fun ChipStat(label: String, value: String, bg: Color? = null, fg: Color? = null)
 @Composable
 fun PeakChip(label: String, color: Color, on: Color) {
     Text(
-        label, Modifier.clip(RoundedCornerShape(24.dp)).background(color).padding(horizontal = 12.dp, vertical = 5.dp),
+        label, Modifier.clip(RoundedCornerShape(28.dp)).background(color).padding(horizontal = 12.dp, vertical = 5.dp),
         style = MaterialTheme.typography.labelSmall, color = on, fontWeight = FontWeight.Bold,
     )
 }

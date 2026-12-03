@@ -412,7 +412,7 @@ private fun SharedArtists(s: ColorScheme, names: List<String>) {
             YrReveal(1400 + i * 160) {
                 Text(
                     n, color = s.onPrimaryContainer, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(s.primaryContainer).padding(horizontal = 12.dp, vertical = 7.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(s.primaryContainer).padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }
         }
@@ -424,7 +424,7 @@ private fun SharedArtists(s: ColorScheme, names: List<String>) {
 private fun CtxTrack(s: ColorScheme, label: String, r: RankedEntry) {
     YrReveal(1500) {
         Row(
-            Modifier.padding(top = 20.dp).clip(RoundedCornerShape(24.dp)).background(s.primaryContainer.copy(alpha = 0.55f))
+            Modifier.padding(top = 20.dp).clip(RoundedCornerShape(28.dp)).background(s.primaryContainer.copy(alpha = 0.55f))
                 .padding(start = 10.dp, top = 10.dp, end = 18.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

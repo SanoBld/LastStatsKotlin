@@ -108,7 +108,7 @@ fun NotificationDetailPage(
                 Modifier.fillMaxSize().alpha(fade).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)).background(color.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(84.dp).clip(RoundedCornerShape(28.dp)).background(color.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                     if (emoji.isNotEmpty()) Text(emoji, fontSize = 38.sp) else Icon(icon, null, tint = color, modifier = Modifier.size(38.dp))
                 }
                 Text(title, Modifier.padding(top = 24.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
@@ -118,8 +118,8 @@ fun NotificationDetailPage(
                 if (body.isNotEmpty()) {
                     Box(
                         Modifier.padding(top = 20.dp).fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp)).background(scheme.surfaceContainerHighest)
-                            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(18.dp)).padding(18.dp),
+                            .clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainerHighest)
+                            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(24.dp)).padding(18.dp),
                     ) {
                         MarkdownLite(text = body, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp), linkColor = scheme.primary)
                     }

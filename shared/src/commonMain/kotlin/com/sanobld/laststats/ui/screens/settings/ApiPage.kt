@@ -507,7 +507,7 @@ private fun ApiTile(s: ApiStat, userKey: String, backupOn: Boolean, lastfmStored
         ApiStatus.Paused -> L.apiStatusPaused to scheme.error
     }
     val frac = fraction(s)
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     val now = nowMillis()
 
     Column(

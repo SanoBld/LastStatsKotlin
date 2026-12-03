@@ -181,7 +181,7 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
                 ),
             )
             Column(Modifier.padding(horizontal = 20.dp)) {
-                Box(Modifier.clip(RoundedCornerShape(14.dp)).background(s.primary).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(20.dp)).background(s.primary).padding(horizontal = 10.dp, vertical = 3.dp)) {
                     Text(typeLabel(type), color = s.onPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                 }
                 Spacer(Modifier.height(14.dp))
@@ -198,7 +198,7 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
                         Text(
                             artist, color = s.onSurfaceVariant, fontWeight = FontWeight.Medium,
                             style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.m3Clickable({ DetailLauncher.open("artists", artist, "") }, shape = RoundedCornerShape(8.dp)),
+                            modifier = Modifier.m3Clickable({ DetailLauncher.open("artists", artist, "") }, shape = RoundedCornerShape(12.dp)),
                         )
                     }
                 }

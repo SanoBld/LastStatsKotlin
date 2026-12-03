@@ -54,7 +54,7 @@ fun LanguagePage(nav: NavController) {
                                     settings.put(Prefs.locale, lang.code)
                                     LocaleManager.apply(lang.code)
                                 },
-                                shape = RoundedCornerShape(24.dp),
+                                shape = RoundedCornerShape(28.dp),
                             )
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,

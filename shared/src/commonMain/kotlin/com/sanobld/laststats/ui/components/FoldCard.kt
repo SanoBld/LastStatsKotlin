@@ -64,7 +64,7 @@ fun FoldCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(40.dp).background(scheme.secondaryContainer, RoundedCornerShape(14.dp)),
+                Modifier.size(40.dp).background(scheme.secondaryContainer, RoundedCornerShape(20.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(icon, null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(22.dp))

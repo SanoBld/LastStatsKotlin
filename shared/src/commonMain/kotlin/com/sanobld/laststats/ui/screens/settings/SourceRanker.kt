@@ -94,7 +94,7 @@ fun SourceRanker(
                     Modifier
                         .padding(vertical = 3.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(rowBg)
                         .padding(start = 12.dp, top = 8.dp, end = 4.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -109,7 +109,7 @@ fun SourceRanker(
                     }
                     Spacer(Modifier.width(12.dp))
                     Box(
-                        Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(scheme.secondaryContainer),
+                        Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(scheme.secondaryContainer),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (item.asset != null) {

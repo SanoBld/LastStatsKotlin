@@ -93,7 +93,7 @@ private fun palette(): List<Color> {
 private fun InfoPill(text: String, icon: Boolean = false) {
     val s = MaterialTheme.colorScheme
     Row(
-        Modifier.clip(RoundedCornerShape(20.dp)).background(s.tertiaryContainer).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.clip(RoundedCornerShape(24.dp)).background(s.tertiaryContainer).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon) {
@@ -193,9 +193,9 @@ fun WeekChart(data: Map<Int, Int>) {
             val fg = if (isPeak) s.tertiary else s.primary
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(if (isSel) s.surfaceContainerHighest.copy(alpha = 0.7f) else Color.Transparent)
-                    .m3Clickable(onClick = { haptic(M3Haptic.Selection); sel = if (isSel) null else d }, shape = RoundedCornerShape(14.dp))
+                    .m3Clickable(onClick = { haptic(M3Haptic.Selection); sel = if (isSel) null else d }, shape = RoundedCornerShape(20.dp))
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -262,8 +262,8 @@ fun <T> ShareDonut(items: List<T>, label: (T) -> String, plays: (T) -> Long, onT
         Column(Modifier.weight(1f)) {
             top.forEachIndexed { i, e ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                        .then(if (onTap == null) Modifier else Modifier.m3Clickable(onClick = { onTap(e) }, shape = RoundedCornerShape(10.dp)))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .then(if (onTap == null) Modifier else Modifier.m3Clickable(onClick = { onTap(e) }, shape = RoundedCornerShape(16.dp)))
                         .padding(vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -391,7 +391,7 @@ fun DaypartChart(data: Map<Int, Int>) {
         val isTop = i == top
         val pct = (sums[i] * 100.0 / total).roundToInt()
         Row(
-            modifier.clip(RoundedCornerShape(20.dp)).background(if (isTop) s.primaryContainer else s.surfaceContainerHighest).padding(12.dp),
+            modifier.clip(RoundedCornerShape(24.dp)).background(if (isTop) s.primaryContainer else s.surfaceContainerHighest).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(34.dp).background(pal[i], CircleShape), contentAlignment = Alignment.Center) {
@@ -406,7 +406,7 @@ fun DaypartChart(data: Map<Int, Int>) {
     }
 
     Column(Modifier.fillMaxWidth().chartCard(s, s.secondaryContainer).padding(16.dp)) {
-        Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(16.dp))) {
+        Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(20.dp))) {
             Row(Modifier.fillMaxWidth(p).height(34.dp)) {
                 for (i in 0 until 4) {
                     if (sums[i] > 0) {
@@ -469,7 +469,7 @@ fun IntensityChart(data: Map<String, Int>) {
                     else listOf(s.primary.copy(alpha = 0.4f + 0.6f * ratio), s.primaryContainer)
                     Box(
                         Modifier.padding(horizontal = 5.dp).fillMaxWidth().height((10f + 100f * ratio * p).dp)
-                            .clip(RoundedCornerShape(14.dp)).background(Brush.verticalGradient(colors)),
+                            .clip(RoundedCornerShape(20.dp)).background(Brush.verticalGradient(colors)),
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(INTENSITY_LABELS[i], fontSize = 10.sp, color = if (isCur) tint else s.onSurfaceVariant, fontWeight = if (isCur) FontWeight.ExtraBold else FontWeight.SemiBold)
@@ -509,7 +509,7 @@ fun BusiestDays(data: Map<String, Int>) {
                         Text(fmtCompact(e.value), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, color = if (i == 0) s.tertiary else s.primary)
                     }
                     Spacer(Modifier.height(5.dp))
-                    Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(8.dp)).background(s.surfaceContainerHighest)) {
+                    Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(12.dp)).background(s.surfaceContainerHighest)) {
                         val fg = if (i == 0) s.tertiary else s.primary
                         Box(
                             Modifier.fillMaxWidth((e.value.toFloat() / maxV * p).coerceIn(0.02f, 1f)).height(10.dp)
@@ -538,7 +538,7 @@ fun WeekendCard(data: Map<Int, Int>) {
     val days = listOf(5, 2)
     val cols = listOf(s.primary, s.tertiary)
     Column(Modifier.fillMaxWidth().chartCard(s, s.tertiaryContainer).padding(16.dp)) {
-        Row(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(14.dp))) {
+        Row(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(20.dp))) {
             for (i in 0 until 2) {
                 Box(
                     Modifier.weight(max((sums[i] * 1000.0 / total).roundToInt(), 1).toFloat()).height(28.dp)

@@ -498,7 +498,7 @@ private fun DiscoverCard(it: DiscoverItem, imgSize: Dp, onTap: (DiscoverItem) ->
             if (it.playCount > 0) {
                 Row(
                     Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-10).dp)
-                        .clip(RoundedCornerShape(12.dp)).background(scheme.primaryContainer).padding(horizontal = 10.dp, vertical = 6.dp),
+                        .clip(RoundedCornerShape(16.dp)).background(scheme.primaryContainer).padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Rounded.PlayArrow, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(13.dp))

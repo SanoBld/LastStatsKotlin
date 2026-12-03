@@ -105,7 +105,7 @@ fun SettingTile(
         .fillMaxWidth()
         .alpha(if (enabled) 1f else 0.45f)
     val clickable = if (click != null) {
-        base.m3Clickable(onClick = click, onLongClick = longClick, shape = RoundedCornerShape(16.dp))
+        base.m3Clickable(onClick = click, onLongClick = longClick, shape = RoundedCornerShape(20.dp))
     } else base
     Row(
         clickable
@@ -157,7 +157,7 @@ fun ValuePill(label: String, modifier: Modifier = Modifier) {
     Row(
         modifier
             .widthIn(max = 148.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(scheme.secondaryContainer)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -332,7 +332,7 @@ fun SettingSliderRow(
                 color = scheme.onSecondaryContainer,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(scheme.secondaryContainer)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             )
@@ -389,7 +389,7 @@ fun SettingTextRow(
                         keyboardType = if (numeric) androidx.compose.ui.text.input.KeyboardType.Number
                         else androidx.compose.ui.text.input.KeyboardType.Text,
                     ),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
             },

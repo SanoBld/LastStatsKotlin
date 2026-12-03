@@ -407,7 +407,7 @@ private fun OnbSwitch(
         modifier
             .fillMaxWidth()
             .padding(bottom = 2.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(if (value) scheme.secondaryContainer.copy(alpha = 0.55f) else scheme.surfaceContainerLow)
             .toggleable(
                 value = value,
@@ -580,9 +580,9 @@ private fun AppearanceStep() {
         FlowRow(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .background(scheme.surfaceContainerHighest)
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
                 .padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -591,7 +591,7 @@ private fun AppearanceStep() {
             M3LabelButton(label = L.onboardPreviewOutline, onClick = {}, height = 48.dp)
             Text(L.onboardPreviewText, color = scheme.primary, fontWeight = FontWeight.Bold)
             Box(
-                Modifier.clip(RoundedCornerShape(10.dp)).background(scheme.secondaryContainer).padding(horizontal = 12.dp, vertical = 7.dp),
+                Modifier.clip(RoundedCornerShape(16.dp)).background(scheme.secondaryContainer).padding(horizontal = 12.dp, vertical = 7.dp),
             ) {
                 Text(L.onboardPreviewBubble, color = scheme.onSecondaryContainer, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
@@ -1001,8 +1001,8 @@ private fun FavoritesStep() {
                 for (name in favs) {
                     Row(
                         Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(16.dp))
                             .clickable { toggle(name) }
                             .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1035,7 +1035,7 @@ private fun UserTile(user: Friend, selected: Boolean, onToggle: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(bottom = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerLow)
             .clickable {
                 haptic(M3Haptic.Selection)

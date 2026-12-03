@@ -231,11 +231,11 @@ private fun RankTile(type: String, item: RankItem, index: Int) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp)
             .graphicsReveal(reveal.value)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .m3Clickable(
                 onClick = { haptic(M3Haptic.Light); DetailLauncher.open(type, item.name, item.artist) },
                 onLongClick = { showTrackMenu(name = item.name, artist = item.artist, type = type) },
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
             )
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -280,8 +280,8 @@ private fun Podium(items: List<RankItem>, type: String) {
                 val h = remember { Animatable(0f) }
                 LaunchedEffect(Unit) { h.animateTo(1f, tween(550 + col * 80, easing = FastOutSlowInEasing)) }
                 Column(
-                    Modifier.weight(1f).padding(horizontal = 5.dp).clip(RoundedCornerShape(16.dp))
-                        .m3Clickable(onClick = { haptic(M3Haptic.Light); DetailLauncher.open(type, item.name, item.artist) }, shape = RoundedCornerShape(16.dp)),
+                    Modifier.weight(1f).padding(horizontal = 5.dp).clip(RoundedCornerShape(20.dp))
+                        .m3Clickable(onClick = { haptic(M3Haptic.Light); DetailLauncher.open(type, item.name, item.artist) }, shape = RoundedCornerShape(20.dp)),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
                 ) {
                     Box {

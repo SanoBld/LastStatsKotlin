@@ -300,7 +300,7 @@ private fun CategoryCard(category: AchvCategory, items: List<AchievementProgress
             fontWeight = FontWeight.Bold,
             color = scheme.onSecondaryContainer,
             modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(scheme.secondaryContainer)
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         )

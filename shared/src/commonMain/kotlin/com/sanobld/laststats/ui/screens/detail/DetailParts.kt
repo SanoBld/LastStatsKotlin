@@ -238,7 +238,7 @@ fun AccentCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 fun SmallPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     val s = MaterialTheme.colorScheme
     Row(
-        Modifier.clip(RoundedCornerShape(18.dp)).background(s.primary).m3Clickable(onClick, shape = RoundedCornerShape(18.dp))
+        Modifier.clip(RoundedCornerShape(24.dp)).background(s.primary).m3Clickable(onClick, shape = RoundedCornerShape(24.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -327,8 +327,8 @@ fun ItemTile(
     val s = MaterialTheme.colorScheme
     Row(
         Modifier.padding(bottom = 8.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp)).background(s.surface.copy(alpha = 0.55f))
-            .m3Clickable(onClick, shape = RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp)).background(s.surface.copy(alpha = 0.55f))
+            .m3Clickable(onClick, shape = RoundedCornerShape(24.dp))
             .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

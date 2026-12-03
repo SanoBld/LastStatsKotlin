@@ -295,7 +295,7 @@ private fun StoryBody(d: RecapData, period: Int, category: Int, onCategory: (Int
                     color = scheme.onPrimaryContainer,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(scheme.primaryContainer).padding(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(scheme.primaryContainer).padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
         }
@@ -341,7 +341,7 @@ private fun oneDecimal(v: Double): String {
 private fun StatChip(label: String, value: String, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainerHigh).padding(vertical = 12.dp),
+        modifier.clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainerHigh).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, color = scheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
@@ -457,7 +457,7 @@ private fun PodiumRow(e: RankedEntry, type: String) {
     val scheme = MaterialTheme.colorScheme
     val sub = if (type == "artists") "" else e.artist
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainerHigh)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainerHigh)
             .clickable { open(type, e) }.padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -485,7 +485,7 @@ private fun TopList(items: List<RankedEntry>, type: String) {
                             "#${i + 4}",
                             color = scheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
-                                .clip(RoundedCornerShape(8.dp)).background(scheme.surface.copy(alpha = 0.85f))
+                                .clip(RoundedCornerShape(12.dp)).background(scheme.surface.copy(alpha = 0.85f))
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
@@ -570,7 +570,7 @@ private fun ShareCard(d: RecapData, periodLabel: String, username: String, perio
                     Spacer(Modifier.width(8.dp))
                     Text(
                         deltaText(delta), color = scheme.onPrimaryContainer, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(scheme.primaryContainer).padding(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(scheme.primaryContainer).padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
             }

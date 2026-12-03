@@ -181,8 +181,8 @@ fun UpdatesPage(nav: NavController) {
                         Spacer(Modifier.height(6.dp))
                         Row(
                             Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .m3Clickable(onClick = { expanded = !expanded }, shape = RoundedCornerShape(8.dp)),
+                                .clip(RoundedCornerShape(12.dp))
+                                .m3Clickable(onClick = { expanded = !expanded }, shape = RoundedCornerShape(12.dp)),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -235,9 +235,9 @@ fun UpdatesPage(nav: NavController) {
                             fontFamily = FontFamily.Monospace,
                             color = scheme.onSurfaceVariant,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(scheme.surfaceContainerHighest)
-                                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     },

@@ -109,7 +109,7 @@ fun TrackRow(
     trailing: @Composable () -> Unit = {},
 ) {
     val s = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
         modifier.padding(bottom = 8.dp).fillMaxWidth().clip(shape)
             .background(if (selected) s.primaryContainer else s.surfaceContainerHigh)
@@ -146,8 +146,8 @@ private fun AssignSheet(req: AssignRequest, onClose: () -> Unit) {
             for (f in folders) {
                 val checked = (assign[key] ?: emptyList()).contains(f.id)
                 Row(
-                    Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.surfaceContainerHigh)
-                        .m3Clickable({ store.toggleItemInFolder(key, f.id, item) }, shape = RoundedCornerShape(18.dp))
+                    Modifier.padding(bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(s.surfaceContainerHigh)
+                        .m3Clickable({ store.toggleItemInFolder(key, f.id, item) }, shape = RoundedCornerShape(24.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -217,19 +217,19 @@ private fun EditorSheet(req: EditorRequest, onClose: () -> Unit) {
             )
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Color(color).copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(52.dp).clip(RoundedCornerShape(20.dp)).background(Color(color).copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
                     Text(emoji, fontSize = 26.sp)
                 }
                 Spacer(Modifier.width(12.dp))
                 OutlinedTextField(
                     name, { name = it }, Modifier.weight(1f), singleLine = true,
-                    placeholder = { Text(L.favFolderNamePlaceholder) }, shape = RoundedCornerShape(14.dp),
+                    placeholder = { Text(L.favFolderNamePlaceholder) }, shape = RoundedCornerShape(20.dp),
                 )
             }
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 desc, { desc = it }, Modifier.fillMaxWidth(), maxLines = 2,
-                placeholder = { Text(L.favFolderDescPlaceholder) }, shape = RoundedCornerShape(14.dp),
+                placeholder = { Text(L.favFolderDescPlaceholder) }, shape = RoundedCornerShape(20.dp),
             )
             Spacer(Modifier.height(18.dp))
             Text(L.favFolderEmoji, style = MaterialTheme.typography.labelMedium, color = s.onSurfaceVariant)

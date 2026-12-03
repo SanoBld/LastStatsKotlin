@@ -289,7 +289,7 @@ fun ProfilePage(username: String, nav: NavController) {
                             for (a in d.albums) {
                                 Column(
                                     Modifier.width(((maxW - 32.dp - 24.dp) / 3)).m3Clickable(
-                                        { DetailLauncher.open("albums", a.name, a.artist) }, shape = RoundedCornerShape(16.dp),
+                                        { DetailLauncher.open("albums", a.name, a.artist) }, shape = RoundedCornerShape(20.dp),
                                     ),
                                 ) {
                                     M3ShapedBox(Modifier.fillMaxWidth(), seed = a.name) {
@@ -411,7 +411,7 @@ private fun AchievementsPreview(info: UserProfile, username: String) {
                 for (a in unlocked.sortedByDescending { it.def.tier.ordinal }.take(6)) {
                     val colors = tierGradient(a.def.tier)
                     Row(
-                        Modifier.clip(RoundedCornerShape(16.dp))
+                        Modifier.clip(RoundedCornerShape(20.dp))
                             .background(if (colors != null) Brush.linearGradient(colors) else Brush.linearGradient(listOf(s.primary, s.primary)))
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -431,8 +431,8 @@ private fun NowPlayingCard(t: Track) {
     val s = MaterialTheme.colorScheme
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp)).background(s.tertiaryContainer)
-            .m3Clickable({ DetailLauncher.open("tracks", t.name, t.artist) }, shape = RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp)).background(s.tertiaryContainer)
+            .m3Clickable({ DetailLauncher.open("tracks", t.name, t.artist) }, shape = RoundedCornerShape(28.dp))
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

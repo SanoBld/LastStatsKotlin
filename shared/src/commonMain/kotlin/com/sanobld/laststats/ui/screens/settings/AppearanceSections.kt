@@ -162,7 +162,7 @@ internal fun AppearanceCoverSections() {
                     Modifier
                         .fillMaxWidth()
                         .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(28.dp))
                         .background(scheme.surfaceContainerHigh.copy(alpha = 0.6f))
                         .animateContentSize(),
                 ) {

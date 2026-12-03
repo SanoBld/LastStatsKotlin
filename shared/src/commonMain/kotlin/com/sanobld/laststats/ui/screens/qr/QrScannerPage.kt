@@ -120,7 +120,7 @@ private fun CameraScanner(nav: NavController, onProfile: (String) -> Unit) {
                 Modifier
                     .align(Alignment.Center)
                     .size(240.dp)
-                    .border(2.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(24.dp)),
+                    .border(2.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(28.dp)),
             )
         } else {
             Column(
@@ -172,7 +172,7 @@ private fun CameraScanner(nav: NavController, onProfile: (String) -> Unit) {
             if (message != null) {
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(Color.Red.copy(alpha = 0.85f))
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {

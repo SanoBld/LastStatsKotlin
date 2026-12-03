@@ -256,9 +256,9 @@ fun AppearancePage(nav: NavController) {
                                 style = text.labelSmall,
                                 color = scheme.onSurfaceVariant,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(scheme.surfaceContainerHighest)
-                                    .border(1.dp, scheme.outlineVariant, RoundedCornerShape(8.dp))
+                                    .border(1.dp, scheme.outlineVariant, RoundedCornerShape(12.dp))
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }

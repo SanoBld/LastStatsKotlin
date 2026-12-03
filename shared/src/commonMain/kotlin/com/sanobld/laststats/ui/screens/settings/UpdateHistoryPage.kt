@@ -156,7 +156,7 @@ fun UpdateHistoryPage(nav: NavController) {
 @Composable
 private fun ReleaseCard(r: UpdateInfo, isLatest: Boolean, isCurrent: Boolean, open: Boolean, onToggle: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(28.dp)
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "turn")
     Column(
         Modifier

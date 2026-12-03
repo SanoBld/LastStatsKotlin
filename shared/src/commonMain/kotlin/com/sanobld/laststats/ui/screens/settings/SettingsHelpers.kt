@@ -313,7 +313,7 @@ fun SettingsStatusCard(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .padding(start = 8.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(20.dp))
                         .background(scheme.secondaryContainer)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 )
@@ -329,9 +329,9 @@ fun RestartBanner(modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(scheme.tertiaryContainer.copy(alpha = 0.55f))
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -389,7 +389,7 @@ private fun GradientSlider(fraction: Float, colors: List<Color>, onChange: (Floa
             Modifier
                 .fillMaxWidth()
                 .height(height.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(Brush.horizontalGradient(colors)),
         )
         val knobPx = with(density) { knob.toPx() }
@@ -438,9 +438,9 @@ fun ColorPickerDialog(initial: Color, onApply: (Color) -> Unit, onDismiss: () ->
                         Modifier
                             .weight(1f)
                             .height(52.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(color)
-                            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(12.dp)),
+                            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(16.dp)),
                     )
                     Spacer(Modifier.width(10.dp))
                     OutlinedTextField(
@@ -458,7 +458,7 @@ fun ColorPickerDialog(initial: Color, onApply: (Color) -> Unit, onDismiss: () ->
                         isError = hexError,
                         supportingText = if (hexError) ({ Text(L.colorPickerInvalid) }) else null,
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -542,7 +542,7 @@ fun ExportSheet(payload: String, defaultName: String, onDismiss: () -> Unit) {
                 onValueChange = { name = it },
                 suffix = { Text(".json") },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(20.dp))
@@ -552,9 +552,9 @@ fun ExportSheet(payload: String, defaultName: String, onDismiss: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .height(220.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(scheme.surfaceContainerHighest)
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
                     .verticalScroll(rememberScrollState())
                     .padding(12.dp),
             ) {
@@ -622,9 +622,9 @@ private fun ReorderSheet(
                     Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(scheme.surfaceContainerHighest)
-                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
                         .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -705,9 +705,9 @@ fun SettingsNote(icon: ImageVector, text: String, modifier: Modifier = Modifier,
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(bg)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

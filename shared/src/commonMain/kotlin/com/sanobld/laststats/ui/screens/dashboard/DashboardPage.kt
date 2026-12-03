@@ -194,7 +194,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                 item(key = "offline") {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                            .clip(RoundedCornerShape(16.dp)).background(scheme.errorContainer).padding(12.dp),
+                            .clip(RoundedCornerShape(20.dp)).background(scheme.errorContainer).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Rounded.CloudOff, null, tint = scheme.onErrorContainer, modifier = Modifier.size(18.dp))

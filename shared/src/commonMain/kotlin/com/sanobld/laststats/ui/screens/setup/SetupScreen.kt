@@ -697,7 +697,7 @@ private fun LbStep(
                     Modifier
                         .padding(bottom = 10.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(20.dp))
                         .background(scheme.primaryContainer)
                         .padding(start = 12.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -809,7 +809,7 @@ private fun LfmStep(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(scheme.errorContainer)
             .padding(14.dp),
     ) {

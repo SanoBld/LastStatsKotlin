@@ -400,7 +400,7 @@ private fun Home(state: SearchState, vm: SearchViewModel, q: String, onOpen: (Se
         if (sugg.isNotEmpty()) {
             item { SectionTitle(tx("sr_suggestions")) }
             item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(s.surfaceContainerLow)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(s.surfaceContainerLow)) {
                     for (t in sugg) SuggestRow(t, false, { vm.submit(it) }, ::fill)
                 }
             }
@@ -416,7 +416,7 @@ private fun Home(state: SearchState, vm: SearchViewModel, q: String, onOpen: (Se
 private fun RecentCard(r: RecentItem, onClick: () -> Unit) {
     val s = MaterialTheme.colorScheme
     val img by rememberResolvedImage(r.type, r.name, r.artist, r.image)
-    Column(Modifier.width(156.dp).clip(RoundedCornerShape(16.dp)).m3Clickable(onClick = onClick, shape = RoundedCornerShape(16.dp))) {
+    Column(Modifier.width(156.dp).clip(RoundedCornerShape(20.dp)).m3Clickable(onClick = onClick, shape = RoundedCornerShape(20.dp))) {
         M3NetImage(url = img, size = 156.dp, seed = r.name + r.artist)
         Spacer(Modifier.height(8.dp))
         Text(sanitizeName(r.name), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
