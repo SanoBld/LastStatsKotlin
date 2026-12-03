@@ -58,7 +58,7 @@ data class M3Corners(val topStart: Dp, val topEnd: Dp, val bottomEnd: Dp, val bo
 }
 
 /** Corners of item [i] in a group of [n]: big outside, small between neighbours. */
-fun m3SegmentCorners(i: Int, n: Int, outer: Dp = 24.dp, inner: Dp = 6.dp): M3Corners =
+fun m3SegmentCorners(i: Int, n: Int, outer: Dp = 20.dp, inner: Dp = 5.dp): M3Corners =
     M3Corners.vertical(if (i == 0) outer else inner, if (i == n - 1) outer else inner)
 
 @Composable
@@ -244,8 +244,8 @@ fun M3SegmentTile(
     val scheme = MaterialTheme.colorScheme
     M3ShapeMorph(
         radius = m3SegmentCorners(index, count),
-        color = if (selected) scheme.primaryContainer else scheme.surfaceContainerLow,
-        modifier = modifier.padding(bottom = 2.dp),
+        color = if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh,
+        modifier = modifier.padding(bottom = 4.dp),
         content = content,
     )
 }

@@ -1,6 +1,6 @@
 package com.sanobld.laststats.desktop
 
-import androidx.compose.foundation.WindowDraggableArea
+import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures

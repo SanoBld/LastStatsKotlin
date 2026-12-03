@@ -98,8 +98,7 @@ fun SettingTile(
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = rememberHaptics()
-    val bg = if (danger) scheme.errorContainer else scheme.primaryContainer
-    val fg = if (danger) scheme.onErrorContainer else scheme.onPrimaryContainer
+    val iconTint = if (danger) scheme.error else scheme.onSurfaceVariant
     val click = if (enabled && onClick != null) ({ haptic(M3Haptic.Light); onClick() }) else null
     val longClick = if (enabled && onLongClick != null) ({ haptic(M3Haptic.Medium); onLongClick() }) else null
     val base = modifier
@@ -118,8 +117,9 @@ fun SettingTile(
             leading()
             Spacer(Modifier.width(16.dp))
         } else if (icon != null) {
-            M3CookieBadge(color = bg, size = 40.dp) {
-                Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
+            // Plain icon without badge, like Metrolist
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = iconTint, modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.width(16.dp))
         }
@@ -831,7 +831,7 @@ fun SettingExpandable(
                 onClick = { open = !open },
             )
             if (open) {
-                Box(Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, bottom = 16.dp)) { body() }
+                Box(Modifier.fillMaxWidth().padding(start = 64.dp, end = 16.dp, bottom = 16.dp)) { body() }
             }
         }
     }
