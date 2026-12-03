@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03T19:53:08Z",
+  "updated": "2026-12-03T21:06:28Z",
   "stars": 7,
   "releases": [
     {
@@ -133,7 +133,7 @@
         {
           "name": "LastStats-Setup-x64.exe",
           "size": 17247479,
-          "download_count": 1,
+          "download_count": 2,
           "browser_download_url": "https://github.com/SanoBld/LastStats/releases/download/v4.5.2/LastStats-Setup-x64.exe"
         },
         {
