@@ -72,6 +72,7 @@ private fun MainHost() {
     CompositionLocalProvider(LocalNavController provides nav) {
         com.sanobld.laststats.ui.screens.home.HomeEffects(nav)
         com.sanobld.laststats.ui.screens.detail.InstallDetailOpener(nav)
+        com.sanobld.laststats.ui.screens.achievements.InstallAchievementsOpener(nav)
         com.sanobld.laststats.ui.screens.profile.InstallProfileOpener(nav)
         com.sanobld.laststats.ui.screens.compare.InstallTasteCompareOpener(nav)
         com.sanobld.laststats.ui.screens.folders.FolderSheetHost(nav)
