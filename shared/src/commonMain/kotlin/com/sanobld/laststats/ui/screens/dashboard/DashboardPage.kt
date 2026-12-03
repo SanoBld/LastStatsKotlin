@@ -217,7 +217,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                     DiscoverSection(
                         service = service, topArtist = state.topArtist?.name.orEmpty(), country = user?.country.orEmpty(),
                         sources = discoverSources, infiniteScroll = infinite, smartOrder = smart, soloSources = solo,
-                        onOpen = { _, _, _ -> },
+                        onOpen = { type, name, artist -> com.sanobld.laststats.ui.navigation.DetailLauncher.open(type, name, artist) },
                     )
                 }
             }

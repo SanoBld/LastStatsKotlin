@@ -26,3 +26,12 @@ object FoldersLauncher {
         opener?.invoke()
     }
 }
+
+/** Opens the "add to folder" sheet for a track. The folders screens set [opener]. */
+object FolderAssignLauncher {
+    var opener: ((name: String, artist: String, image: String) -> Unit)? = null
+
+    fun open(name: String, artist: String, image: String) {
+        opener?.invoke(name, artist, image)
+    }
+}

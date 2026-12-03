@@ -33,6 +33,8 @@ data class Track(
     /** Similarity from similar lists, 0 to 1. */
     val match: Double = 0.0,
     val tags: List<String> = emptyList(),
+    val bio: String = "",
+    val published: String = "",
 ) {
     companion object {
         /** Reads recent, top, loved, search and chart tracks. */
@@ -64,6 +66,8 @@ data class Track(
                 playedAtText = o.path("date", "#text").text(),
                 match = o["match"].double(),
                 tags = o.path("toptags", "tag").asItems().map { it.asObject()?.get("name").text() }.filter { it.isNotEmpty() },
+                bio = o.path("wiki", "summary").text(),
+                published = o.path("wiki", "published").text(),
             )
         }
 

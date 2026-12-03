@@ -22,6 +22,8 @@ data class Album(
     val image: ImageSet = ImageSet.Empty,
     val tags: List<String> = emptyList(),
     val tracks: List<Track> = emptyList(),
+    val bio: String = "",
+    val published: String = "",
 ) {
     companion object {
         /** The artist is an object in top lists and a plain string in search results. */
@@ -42,6 +44,8 @@ data class Album(
                 image = ImageSet.fromJson(o["image"]),
                 tags = o.path("tags", "tag").asItems().map { it.asObject()?.get("name").text() }.filter { it.isNotEmpty() },
                 tracks = tracks,
+                bio = o.path("wiki", "summary").text(),
+                published = o.path("wiki", "published").text(),
             )
         }
 

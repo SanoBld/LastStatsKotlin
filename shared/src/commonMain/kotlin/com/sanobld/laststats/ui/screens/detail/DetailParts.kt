@@ -1,0 +1,362 @@
+package com.sanobld.laststats.ui.screens.detail
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Leaderboard
+import androidx.compose.material.icons.rounded.MusicVideo
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.SpatialAudioOff
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sanobld.laststats.AppContainer
+import com.sanobld.laststats.core.L
+import com.sanobld.laststats.core.fmtCompact
+import com.sanobld.laststats.core.tx
+import com.sanobld.laststats.data.model.Period
+import com.sanobld.laststats.ui.components.BrandIcon
+import com.sanobld.laststats.ui.components.M3Chip
+import com.sanobld.laststats.ui.components.M3Corners
+import com.sanobld.laststats.ui.components.M3NetImage
+import com.sanobld.laststats.ui.components.M3Overlay
+import com.sanobld.laststats.ui.components.M3Spinner
+import com.sanobld.laststats.ui.components.M3TonalButton
+import com.sanobld.laststats.ui.theme.m3Clickable
+
+private const val HEX = "0123456789ABCDEF"
+
+/** Percent-encodes a text for a url (UTF-8). */
+fun encodeUrl(value: String): String {
+    val sb = StringBuilder()
+    for (b in value.encodeToByteArray()) {
+        val c = b.toInt() and 0xFF
+        val ch = c.toChar()
+        if (ch.isLetterOrDigit() && c < 128 || ch == '-' || ch == '_' || ch == '.' || ch == '~') {
+            sb.append(ch)
+        } else {
+            sb.append('%').append(HEX[c shr 4]).append(HEX[c and 15])
+        }
+    }
+    return sb.toString()
+}
+
+/** The Last.fm page of an item. */
+fun lastFmUrl(type: String, name: String, artist: String): String {
+    val n = encodeUrl(name)
+    val a = encodeUrl(artist)
+    return when (type) {
+        "artists" -> "https://www.last.fm/music/$n"
+        "albums" -> "https://www.last.fm/music/$a/$n"
+        else -> "https://www.last.fm/music/$a/_/$n"
+    }
+}
+
+/** The Last.fm shoutbox page of an item. Last.fm has no API for it, so the page opens in the browser. */
+fun shoutboxUrl(type: String, name: String, artist: String): String = lastFmUrl(type, name, artist) + "/+shoutbox"
+
+@Composable
+fun DetailStatChip(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, label: String, modifier: Modifier = Modifier, highlight: Boolean = false) {
+    val s = MaterialTheme.colorScheme
+    Column(modifier.padding(vertical = 6.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.material3.Icon(icon, null, tint = if (highlight) s.primary else s.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(
+            value, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 1,
+            color = if (highlight) s.primary else s.onSurface,
+        )
+        Text(
+            label, fontSize = 11.sp, color = s.onSurfaceVariant, textAlign = TextAlign.Center,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Period chips: the person's own plays for this item change with the period. */
+@Composable
+fun PeriodRow(selected: Period, onSelect: (Period) -> Unit) {
+    androidx.compose.foundation.lazy.LazyRow(
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(Period.entries.toList(), key = { it.name }) { p ->
+            M3Chip(label = p.label, selected = p == selected, onSelected = { onSelect(p) })
+        }
+    }
+}
+
+@Composable
+fun StatsRow(model: DetailModel) {
+    val s = MaterialTheme.colorScheme
+    val cells = ArrayList<@Composable (Modifier) -> Unit>()
+    if (model.type == "artists" && model.globalListeners > 0) {
+        cells.add { m -> DetailStatChip(Icons.Rounded.People, fmtCompact(model.globalListeners), L.detailGlobalListeners, m) }
+    }
+    if (model.globalPlays > 0) {
+        cells.add { m -> DetailStatChip(Icons.Rounded.PlayCircle, fmtCompact(model.globalPlays), L.detailGlobalPlays, m) }
+    }
+    cells.add { m ->
+        if (model.loadingUser) {
+            Box(m.height(72.dp), contentAlignment = Alignment.Center) { M3Spinner(Modifier.size(20.dp), color = s.primary) }
+        } else {
+            DetailStatChip(
+                Icons.Rounded.Headphones,
+                if (model.userPlays > 0) fmtCompact(model.userPlays.toLong()) else "—",
+                L.detailUserPlays, m, highlight = true,
+            )
+        }
+    }
+    if (!model.loadingUser && model.userRank in 1..200) {
+        cells.add { m -> DetailStatChip(Icons.Rounded.Leaderboard, "#${model.userRank}", L.detailUserRank, m, highlight = true) }
+    }
+    Box(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 14.dp, bottomEnd = 32.dp, bottomStart = 14.dp))
+            .background(s.primaryContainer.copy(alpha = 0.55f)),
+    ) {
+        Row(Modifier.padding(vertical = 6.dp).height(IntrinsicSize.Min)) {
+            for ((i, c) in cells.withIndex()) {
+                c(Modifier.weight(1f))
+                if (i < cells.lastIndex) {
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(s.outlineVariant.copy(alpha = 0.5f)))
+                }
+            }
+        }
+    }
+}
+
+private class LinkDef(val label: String, val asset: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val url: String)
+
+/** Links to Last.fm (or MusicBrainz), Spotify, YouTube Music and a web search. [leading] sits before them. */
+@Composable
+fun LinksRow(model: DetailModel, leading: (@Composable () -> Unit)? = null) {
+    val state = AppContainer.instance.state
+    val lb = com.sanobld.laststats.core.DataSource.lb
+    val q = if (model.type == "artists") model.name else "${model.name} ${model.artist}"
+    val enc = encodeUrl(q)
+    val mbType = when (model.type) {
+        "artists" -> "artist"
+        "albums" -> "release_group"
+        else -> "recording"
+    }
+    val defs = ArrayList<LinkDef>()
+    defs.add(
+        if (lb) LinkDef("MusicBrainz", "musicbrainz", Icons.Rounded.Album, "https://musicbrainz.org/search?type=$mbType&query=$enc")
+        else LinkDef("Last.fm", "lastfm", Icons.Rounded.BarChart, lastFmUrl(model.type, model.name, model.artist)),
+    )
+    if (state.platformLinkEnabled("spotify")) defs.add(LinkDef("Spotify", "spotify", Icons.Rounded.SpatialAudioOff, "https://open.spotify.com/search/$enc"))
+    if (state.platformLinkEnabled("ytmusic")) defs.add(LinkDef("YT Music", "ytmusic", Icons.Rounded.MusicVideo, "https://music.youtube.com/search?q=$enc"))
+    defs.add(LinkDef("Web", "web", Icons.Rounded.Language, "https://www.google.com/search?q=${encodeUrl("$q music")}"))
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(10.dp))
+        }
+        for ((i, d) in defs.withIndex()) {
+            if (i > 0) Spacer(Modifier.width(10.dp))
+            val corners = when (i % 3) {
+                0 -> M3Corners.all(22.dp)
+                1 -> M3Corners(30.dp, 10.dp, 30.dp, 10.dp)
+                else -> M3Corners.all(30.dp)
+            }
+            M3TonalButton(
+                onClick = { M3Overlay.openUrl(d.url) },
+                modifier = Modifier.weight(1f),
+                radius = corners,
+                height = 60.dp,
+                padding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+            ) {
+                BrandIcon(d.asset, d.icon, Modifier.align(Alignment.Center), size = 26.dp, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TagsRow(tags: List<String>) {
+    FlowRow(
+        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (t in tags) M3Chip(label = t, selected = true, onSelected = null, compact = true)
+    }
+}
+
+/** A rounded card in the tone of the page, used by the bio, the lyrics and the shoutbox. */
+@Composable
+fun AccentCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val s = MaterialTheme.colorScheme
+    Column(
+        modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 14.dp, bottomEnd = 32.dp, bottomStart = 14.dp))
+            .background(s.primaryContainer.copy(alpha = 0.55f))
+            .padding(18.dp),
+    ) { content() }
+}
+
+@Composable
+fun SmallPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val s = MaterialTheme.colorScheme
+    Row(
+        Modifier.clip(RoundedCornerShape(18.dp)).background(s.primary).m3Clickable(onClick, shape = RoundedCornerShape(18.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(icon, null, tint = s.onPrimary, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = s.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+private const val BIO_PREVIEW = 280
+
+@Composable
+fun BioCard(model: DetailModel) {
+    val s = MaterialTheme.colorScheme
+    var expanded by remember(model.name) { mutableStateOf(false) }
+    val text = if (model.showTranslated && model.translated.isNotEmpty()) model.translated else model.bio
+    val url = if (model.bioFromWiki) model.wikiUrl else lastFmUrl(model.type, model.name, model.artist)
+    AccentCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                L.detailBiography, Modifier.weight(1f), fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleMedium, color = s.onPrimaryContainer,
+            )
+            M3TonalButton(
+                onClick = { M3Overlay.openUrl(url) }, color = s.primary, height = 36.dp,
+                radius = M3Corners.all(18.dp), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+            ) {
+                androidx.compose.material3.Icon(Icons.Rounded.OpenInNew, null, tint = s.onPrimary, modifier = Modifier.size(18.dp).align(Alignment.Center))
+            }
+            Spacer(Modifier.width(8.dp))
+            if (model.translating) {
+                M3Spinner(Modifier.size(28.dp), color = s.primary)
+            } else {
+                M3TonalButton(
+                    onClick = { model.toggleTranslate() }, color = s.primary, height = 36.dp,
+                    radius = M3Corners.all(18.dp), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
+                ) {
+                    Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Icon(
+                            if (model.showTranslated) Icons.Rounded.Undo else Icons.Rounded.Translate,
+                            null, tint = s.onPrimary, modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (model.showTranslated) L.detailShowOriginal else L.detailTranslate,
+                            color = s.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (!expanded && text.length > BIO_PREVIEW) text.take(BIO_PREVIEW) + "…" else text,
+            Modifier.fillMaxWidth().animateContentSize(),
+            style = MaterialTheme.typography.bodyMedium, color = s.onPrimaryContainer, lineHeight = 22.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+        if (text.length > BIO_PREVIEW) {
+            SmallPill(
+                if (expanded) L.detailBioReadLess else L.detailBioReadMore,
+                if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            ) { expanded = !expanded }
+            Spacer(Modifier.height(6.dp))
+        }
+        val source = if (model.bioFromWiki) {
+            if (model.showTranslated) tx("bio_src_wiki_orig") else tx("bio_src_wiki")
+        } else {
+            if (model.showTranslated) tx("ui_original_text_last_fm_") else tx("ui_source_last_fm")
+        }
+        Text(source, fontSize = 11.sp, color = s.onPrimaryContainer.copy(alpha = 0.7f))
+    }
+}
+
+/** One row of a list in the detail page: number, picture, two lines and a value on the right. */
+@Composable
+fun ItemTile(
+    index: Int,
+    title: String,
+    subtitle: String,
+    trailing: String,
+    imageUrl: String,
+    fraction: Float?,
+    onClick: () -> Unit,
+) {
+    val s = MaterialTheme.colorScheme
+    Row(
+        Modifier.padding(bottom = 8.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp)).background(s.surface.copy(alpha = 0.55f))
+            .m3Clickable(onClick, shape = RoundedCornerShape(20.dp))
+            .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("${index + 1}", Modifier.width(22.dp), textAlign = TextAlign.Center, color = s.primary, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+        Spacer(Modifier.width(8.dp))
+        M3NetImage(imageUrl, 48.dp, seed = title)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+            if (subtitle.isNotEmpty()) {
+                Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, color = s.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            if (fraction != null) {
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(s.primary.copy(alpha = 0.15f))) {
+                    Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).height(4.dp).clip(RoundedCornerShape(2.dp)).background(s.primary))
+                }
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(trailing, color = s.primary, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    }
+}
+
+@Composable
+fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 10.dp),
+        fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium,
+    )
+}
