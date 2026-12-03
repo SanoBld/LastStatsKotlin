@@ -8,3 +8,21 @@ object DetailLauncher {
         opener?.invoke(type, name, artist)
     }
 }
+
+/** Opens the profile sheet of a Last.fm user. The profile sheet sets [opener]. */
+object ProfileLauncher {
+    var opener: ((username: String) -> Unit)? = null
+
+    fun open(username: String) {
+        opener?.invoke(username)
+    }
+}
+
+/** Opens the folders screen. The folders screen sets [opener]. */
+object FoldersLauncher {
+    var opener: (() -> Unit)? = null
+
+    fun open() {
+        opener?.invoke()
+    }
+}
