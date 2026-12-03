@@ -8,6 +8,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +33,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -40,7 +47,9 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -50,6 +59,34 @@ import com.sanobld.laststats.core.PlatformCaps
 
 /** True when the system turned animations off or eco mode is on. */
 val LocalReducedMotion = staticCompositionLocalOf { false }
+
+/**
+ * False when the content is not on screen: a hidden tab, or a page covered by another page.
+ * Loops, videos and timers stop then, so hidden screens cost no CPU, GPU or battery.
+ */
+val LocalPageActive = compositionLocalOf { true }
+
+/**
+ * A 0..1 value that loops every [durationMs], for decorative motion.
+ * It only runs while the content is active, the app is visible and motion is allowed;
+ * otherwise no frame is asked at all (unlike an infinite transition, which ticks forever).
+ * Read it in a draw or graphicsLayer lambda, so a frame does not recompose anything.
+ */
+@Composable
+fun rememberLoop(durationMs: Int, enabled: Boolean = true): State<Float> {
+    val visible by com.sanobld.laststats.core.AppVisibility.visible.collectAsState()
+    val run = enabled && visible && LocalPageActive.current && !LocalReducedMotion.current
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(run, durationMs) {
+        if (!run) return@LaunchedEffect
+        while (true) {
+            val left = ((1f - anim.value) * durationMs).toInt().coerceAtLeast(1)
+            anim.animateTo(1f, tween(left, easing = androidx.compose.animation.core.LinearEasing))
+            anim.snapTo(0f)
+        }
+    }
+    return anim.asState()
+}
 
 /** Soft blur allowed: setting on, eco mode off. */
 val LocalBlurEnabled = staticCompositionLocalOf { true }
@@ -87,12 +124,14 @@ object M3Motion {
     const val MediumMs = 300
     const val LongMs = 450
 
-    fun <T> spatialFast(): FiniteAnimationSpec<T> = tween(SpatialFastMs, easing = SpatialFast)
-    fun <T> spatialDefault(): FiniteAnimationSpec<T> = tween(SpatialDefaultMs, easing = SpatialDefault)
-    fun <T> spatialSlow(): FiniteAnimationSpec<T> = tween(SpatialSlowMs, easing = SpatialSlow)
-    fun <T> effectsFast(): FiniteAnimationSpec<T> = tween(EffectsFastMs, easing = EffectsFast)
-    fun <T> effectsDefault(): FiniteAnimationSpec<T> = tween(EffectsDefaultMs, easing = EffectsDefault)
-    fun <T> effectsSlow(): FiniteAnimationSpec<T> = tween(EffectsSlowMs, easing = EffectsSlow)
+    // Material 3 Expressive motion scheme: springs, so a gesture that changes its mind mid-way
+    // keeps its speed instead of restarting a curve. Spatial springs bounce a little, effects never do.
+    fun <T> spatialFast(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.6f, stiffness = 800f)
+    fun <T> spatialDefault(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.8f, stiffness = 380f)
+    fun <T> spatialSlow(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.8f, stiffness = 200f)
+    fun <T> effectsFast(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = 3800f)
+    fun <T> effectsDefault(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = 1600f)
+    fun <T> effectsSlow(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = 800f)
     fun <T> emphasized(ms: Int = MediumMs): FiniteAnimationSpec<T> = tween(ms, easing = Emphasized)
 }
 
@@ -116,6 +155,17 @@ fun GraphicsLayerScope.softBlur(radiusPx: Float) {
 /** Last tapped item bounds and the root size. Used as the start of a rise transition. */
 object M3Origin {
     var rect: Rect? = null
+
+    /** When [rect] was set: an origin older than a moment belongs to another gesture. */
+    var setAtMs: Long = 0L
+
+    fun fresh(): Boolean = rect != null && kotlinx.datetime.Clock.System.now().toEpochMilliseconds() - setAtMs < 1500
+
+    /** Remembers the last finger-down point. Called from the root of the theme for every press. */
+    fun notePress(x: Float, y: Float) {
+        rect = Rect(x - 1f, y - 1f, x + 1f, y + 1f)
+        setAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+    }
     var rootWidth: Float = 0f
     var rootHeight: Float = 0f
 
@@ -148,6 +198,17 @@ object M3Transitions {
     private const val SLIDE_OUT_MS = 350
     private const val RISE_IN_MS = 480
     private const val RISE_OUT_MS = 380
+
+    // Pages pushed above the tabs (Metrolist / Material 3 Expressive pattern): the page grows out of
+    // the point that was tapped with a spatial spring and fades in with an effects spring.
+    // [origin] is taken once when the page opens, so a later tap (the back button) does not move it.
+    fun pageEnter(origin: TransformOrigin, fromItem: Boolean): EnterTransition =
+        scaleIn(spring(dampingRatio = 0.8f, stiffness = 380f), initialScale = if (fromItem) 0.82f else 0.94f, transformOrigin = origin) +
+            fadeIn(spring(dampingRatio = 1f, stiffness = 1600f))
+
+    fun pageExit(origin: TransformOrigin, fromItem: Boolean): ExitTransition =
+        scaleOut(spring(dampingRatio = 1f, stiffness = 800f), targetScale = if (fromItem) 0.86f else 0.94f, transformOrigin = origin) +
+            fadeOut(spring(dampingRatio = 1f, stiffness = 3800f))
 
     // Page to page: the new page slides in a little and fades, the old one drifts and stays solid.
     fun slideEnter(): EnterTransition =
@@ -372,10 +433,27 @@ fun M3FadeThroughStack(
                         translationX = dx
                         softBlur(sigma)
                     }
-                    .then(if (isCurrent) Modifier else Modifier.pointerInput(Unit) { })
+                    // The shown tab is always on top. Hidden tabs stay composed (they keep their state)
+                    // but a shield above them eats every touch, so their buttons never fire by mistake.
+                    .zIndex(if (isCurrent) 1f else 0f)
+                    // A hidden tab is not drawn at all (alpha 0 alone still renders it on some platforms).
+                    .drawWithContent { if (isCurrent || (i == holder.previous && progress.value < 1f)) drawContent() },
             ) {
-                content(i)
+                CompositionLocalProvider(LocalPageActive provides (isCurrent && LocalPageActive.current)) {
+                    content(i)
+                }
+                if (!isCurrent) Box(Modifier.fillMaxSize().blockPointerInput())
             }
+        }
+    }
+}
+
+/** Consumes every pointer event that reaches it: nothing under it can be tapped or scrolled. */
+fun Modifier.blockPointerInput(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            event.changes.forEach { it.consume() }
         }
     }
 }

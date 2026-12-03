@@ -67,8 +67,16 @@ class HistoryViewModel(private val service: LastFmService, private val scope: Co
         job = scope.launch { run() }
     }
 
-    private fun localDay(d: LocalDate): List<DayTrack> =
+    /** Pull to refresh: reloads the day and waits until it is there. */
+    suspend fun reload() {
+        load()
+        job?.join()
+    }
+
+    // A year can hold tens of thousands of scrobbles: filter them off the UI thread.
+    private suspend fun localDay(d: LocalDate): List<DayTrack> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         HistoryEngine.localDay(ScrobblesStore.getRecords(d.year).orEmpty(), d, tz)
+    }
 
     private suspend fun run() {
         val d = _state.value.date

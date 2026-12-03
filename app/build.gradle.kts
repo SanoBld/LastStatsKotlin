@@ -49,8 +49,11 @@ android {
         }
         release {
             signingConfig = signingConfigs.getByName("shared")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 shrinks code and resources (smaller APK, less RAM, faster start).
+            // Off until checked on a device or emulator: build with -Pr8=true to turn it on.
+            val r8 = providers.gradleProperty("r8").map { it.toBoolean() }.getOrElse(false)
+            isMinifyEnabled = r8
+            isShrinkResources = r8
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

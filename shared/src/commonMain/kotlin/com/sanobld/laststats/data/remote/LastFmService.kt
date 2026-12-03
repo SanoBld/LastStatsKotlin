@@ -94,8 +94,13 @@ class LastFmService(
             res = ApiHttp.get(url, keyLabel = keyLabel(key), timeoutMs = TIMEOUT_MS)
         }
         if (res.status == 429) throw Exception("Last.fm rate limit reached (HTTP 429)")
-        if (res.status == 403) throw KeyRejected("HTTP 403")
-        if (res.status != 200) throw Exception("HTTP ${res.status}")
+        if (res.status != 200) {
+            val err = runCatching { ApiHttp.decodeJson(res).asObject() }.getOrNull()
+            val code = err?.get("error").int(-1)
+            val msg = err?.get("message").text()
+            if (res.status == 403 || code in keyErrors) throw KeyRejected(msg.ifEmpty { "HTTP ${res.status}" })
+            throw Exception(if (msg.isEmpty()) "HTTP ${res.status}" else "$msg (HTTP ${res.status})")
+        }
         val body = ApiHttp.decodeJsonAsync(res)
         val obj = body.asObject()
         if (obj != null && obj["error"] != null) {
@@ -127,7 +132,10 @@ class LastFmService(
         } else {
             ApiHttp.get(ApiHttp.url(HOST, PATH, full), keyLabel = keyLabel(apiKey), timeoutMs = TIMEOUT_MS)
         }
-        if (res.status != 200) throw Exception("HTTP ${res.status}")
+        if (res.status != 200) {
+            val msg = runCatching { ApiHttp.decodeJson(res).asObject()?.get("message").text() }.getOrNull().orEmpty()
+            throw Exception(if (msg.isEmpty()) "HTTP ${res.status}" else "$msg (HTTP ${res.status})")
+        }
         val body = ApiHttp.decodeJsonAsync(res)
         val obj = body.asObject()
         if (obj != null && obj["error"] != null) throw Exception(obj["message"].text().ifEmpty { "Last.fm API error" })
@@ -356,7 +364,9 @@ class LastFmService(
         for ((i, item) in items.withIndex()) {
             val (n, rest) = item
             val (a, plays) = rest
-            if (n == name && (type == "artists" || a == artistName)) return ItemStats(i + 1, plays.toInt())
+            if (n.equals(name, ignoreCase = true) && (type == "artists" || a.equals(artistName, ignoreCase = true))) {
+                return ItemStats(i + 1, plays.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            }
         }
         return ItemStats(-1, 0)
     }
@@ -373,11 +383,10 @@ class LastFmService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val msg = (e.message ?: "").lowercase()
-            if (msg.contains("no user") || msg.contains("not found") || msg.contains("http 400") || msg.contains("http 403")) {
-                return searchUserFallback(query)
-            }
-            throw e
+            // user.search is unreliable (unknown method, empty answers, odd HTTP codes).
+            // Only a rate limit is worth reporting; anything else falls back to an exact lookup.
+            if ((e.message ?: "").contains("429")) throw e
+            return searchUserFallback(query)
         }
     }
 

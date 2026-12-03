@@ -25,14 +25,9 @@ import kotlin.math.sin
 @Composable
 fun M3EqualizerBars(color: Color, modifier: Modifier = Modifier, size: Dp = 14.dp) {
     val still = LocalReducedMotion.current
-    val t = rememberInfiniteTransition(label = "eq")
-    val phase by t.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
-        label = "phase",
-    )
+    val loop = com.sanobld.laststats.ui.theme.rememberLoop(1100, enabled = !still)
     Canvas(modifier.size(size)) {
+        val phase = loop.value
         val w = this.size.width
         val h = this.size.height
         val bar = w / 5f

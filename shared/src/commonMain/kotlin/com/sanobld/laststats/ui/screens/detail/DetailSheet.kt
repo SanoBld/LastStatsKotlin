@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -136,9 +137,16 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
         if (model.previewUrl != null) {
             while (true) {
                 model.pollPreview()
-                delay(200)
+                // Fast while it plays (progress ring), slow when it is idle.
+                delay(if (model.previewPlaying || model.previewBuffering) 200 else 1000)
             }
         }
+    }
+    // Another page on top, or the app hidden: the preview stops instead of playing in the background.
+    val pageActive = com.sanobld.laststats.ui.theme.LocalPageActive.current
+    val appVisible by com.sanobld.laststats.core.AppVisibility.visible.collectAsState()
+    LaunchedEffect(pageActive, appVisible) {
+        if ((!pageActive || !appVisible) && model.previewPlaying) model.togglePreview()
     }
     val image by rememberResolvedImage(type, name, model.artist, model.infoImage)
     val s = MaterialTheme.colorScheme

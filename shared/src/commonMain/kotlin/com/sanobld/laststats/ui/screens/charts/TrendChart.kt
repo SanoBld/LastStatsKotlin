@@ -194,6 +194,8 @@ fun DrawScope.drawTrend(
 ) {
     val n = v.size
     if (n == 0) return
+    // Too small to draw (first frame, size animation): coerceIn below would throw.
+    if (size.width < PAD_L + PAD_R + 30f || size.height < PAD_T + PAD_B + 10f) return
     val w = size.width - PAD_L - PAD_R
     val h = size.height - PAD_T - PAD_B
     val i0 = floor(lo).toInt().coerceIn(0, n - 1)

@@ -20,6 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import com.sanobld.laststats.AppContainer
 import com.sanobld.laststats.core.AppConstants
 import com.sanobld.laststats.core.currentHour
@@ -137,6 +140,17 @@ fun LastStatsTheme(content: @Composable () -> Unit) {
                         .onSizeChanged {
                             M3Origin.rootWidth = it.width.toFloat()
                             M3Origin.rootHeight = it.height.toFloat()
+                        }
+                        // Watches (never consumes) every press, so the next page can grow from it.
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (e.type == PointerEventType.Press) {
+                                        e.changes.firstOrNull()?.let { M3Origin.notePress(it.position.x, it.position.y) }
+                                    }
+                                }
+                            }
                         },
                     color = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface,

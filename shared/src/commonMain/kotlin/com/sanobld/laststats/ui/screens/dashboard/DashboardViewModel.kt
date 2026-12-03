@@ -112,11 +112,12 @@ class DashboardViewModel(
     }
 
     /** Pull to refresh and the retry button. */
-    fun refresh() = load(initial = false)
+    /** Returns the loading job, so pull to refresh can spin until the data is there. */
+    fun refresh(): Job = load(initial = false)
 
-    private fun load(initial: Boolean) {
+    private fun load(initial: Boolean): Job {
         loadJob?.cancel()
-        loadJob = scope.launch {
+        return scope.launch {
             val hadData = _state.value.user != null
             _state.update { it.copy(loading = !hadData, refreshing = hadData && !initial, error = null) }
             var failed = false
@@ -162,7 +163,7 @@ class DashboardViewModel(
             }
             _state.update { it.copy(loading = false, refreshing = false, offline = failed) }
             loadExtras()
-        }
+        }.also { loadJob = it }
     }
 
     /** Friends and the week, month and year highlights. Failures leave the old values. */
@@ -204,6 +205,8 @@ class DashboardViewModel(
         pollJob = scope.launch {
             while (isActive) {
                 delay(20_000)
+                // Hidden app: no network call until it is shown again.
+                com.sanobld.laststats.core.AppVisibility.awaitVisible()
                 val r = runCatching { service.getRecentTracks(limit = 10).tracks }.getOrNull() ?: continue
                 if (r.isEmpty()) continue
                 _state.update { it.copy(recent = r, nowPlaying = r.firstOrNull { x -> x.nowPlaying }) }

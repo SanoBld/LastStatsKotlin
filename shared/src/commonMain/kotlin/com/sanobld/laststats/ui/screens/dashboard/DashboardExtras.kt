@@ -1,5 +1,7 @@
 package com.sanobld.laststats.ui.screens.dashboard
 
+import androidx.compose.ui.draw.drawBehind
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.LinearEasing
@@ -216,9 +218,8 @@ private fun AmbientHeader(url: String) {
     val scheme = MaterialTheme.colorScheme
     val eco by AppContainer.instance.state.ecoModeActive.collectFlowAsState()
     val still = eco || LocalReducedMotion.current
-    val turn = rememberInfiniteTransition(label = "ambient")
-    val t by turn.animateFloat(0f, 1f, infiniteRepeatable(tween(36_000, easing = LinearEasing), RepeatMode.Restart), label = "t")
-    val time = if (still) 0f else t
+    // Read inside graphicsLayer only: the loop redraws the layers without recomposing the header.
+    val loop = com.sanobld.laststats.ui.theme.rememberLoop(36_000, enabled = !still)
     Box(Modifier.fillMaxSize().clipToBounds()) {
         Box(Modifier.fillMaxSize().blur(26.dp)) {
             data class Layer(val k: Float, val scale: Float, val dx: Float, val dy: Float, val rot: Float, val phase: Float, val opacity: Float)
@@ -231,6 +232,7 @@ private fun AmbientHeader(url: String) {
                 HeaderPicture(
                     url,
                     Modifier.fillMaxSize().graphicsLayer {
+                        val time = loop.value
                         val a = (2.0 * kotlin.math.PI * (time * l.k + l.phase)).toFloat()
                         translationX = kotlin.math.sin(a) * l.dx
                         translationY = kotlin.math.cos(a * 0.8f) * l.dy
@@ -244,17 +246,21 @@ private fun AmbientHeader(url: String) {
             }
         }
         // Slow colour wash from the theme
+        val wash = scheme.primary.copy(alpha = 0.22f)
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.radialGradient(
-                    listOf(scheme.primary.copy(alpha = 0.22f), Color.Transparent),
-                    center = androidx.compose.ui.geometry.Offset(
-                        400f + kotlin.math.cos(time * 4f * kotlin.math.PI.toFloat()) * 300f,
-                        200f + kotlin.math.sin(time * 4f * kotlin.math.PI.toFloat()) * 120f,
+            Modifier.fillMaxSize().drawBehind {
+                val time = loop.value
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(wash, Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(
+                            400f + kotlin.math.cos(time * 4f * kotlin.math.PI.toFloat()) * 300f,
+                            200f + kotlin.math.sin(time * 4f * kotlin.math.PI.toFloat()) * 120f,
+                        ),
+                        radius = 700f,
                     ),
-                    radius = 700f,
-                ),
-            ),
+                )
+            },
         )
     }
 }

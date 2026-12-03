@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.settings
 
+import com.sanobld.laststats.core.launchSafely
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -257,7 +258,7 @@ fun ApiPage(nav: NavController) {
                             merge = v
                         },
                         onClearImages = {
-                            scope.launch {
+                            scope.launchSafely {
                                 StorageManager.clearImages()
                                 ImageService.clearAll()
                                 M3Overlay.toast(tx("api_img_cleared"))

@@ -37,6 +37,15 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "com.sanobld.laststats.desktop.MainKt"
+        // Lower idle memory: G1 hands unused heap back to the system and shares equal strings
+        // (song and artist names repeat a lot in the scrobble history).
+        jvmArgs += listOf(
+            "-XX:+UseG1GC",
+            "-XX:+UseStringDeduplication",
+            "-XX:MinHeapFreeRatio=10",
+            "-XX:MaxHeapFreeRatio=30",
+            "-XX:G1PeriodicGCInterval=60000",
+        )
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm)

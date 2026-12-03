@@ -299,7 +299,7 @@ fun GenreChart(tags: List<TagWeight>) {
     val top = tags.take(7)
     val n = top.size
     val total = tags.sumOf { it.count }
-    val cur = sel?.let { top[it] } ?: top.first()
+    val cur = sel?.let { top.getOrNull(it) } ?: top.first()
     val p = rememberReveal(1000)
     val m = rememberTextMeasurer()
     val labels = top.map { if (it.name.length > 14) it.name.take(13) + "…" else it.name }

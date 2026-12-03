@@ -263,7 +263,7 @@ fun AddTracksToFolderPage(folderId: String, nav: NavController) {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { M3Loader() }
                 tracks.isEmpty() -> Text(L.commonNoResults, Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center, color = s.onSurfaceVariant)
                 else -> LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
-                    items(tracks, key = { FavoritesFoldersStore.itemKey(it.name, it.artist) + it.playedAt }) { t ->
+                    items(tracks.distinctBy { FavoritesFoldersStore.itemKey(it.name, it.artist) + it.playedAt }, key = { FavoritesFoldersStore.itemKey(it.name, it.artist) + it.playedAt }) { t ->
                         val key = FavoritesFoldersStore.itemKey(t.name, t.artist)
                         val inFolder = (assign[key] ?: emptyList()).contains(folderId)
                         TrackRow(

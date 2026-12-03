@@ -224,6 +224,11 @@ fun CachePage(nav: NavController) {
                     clearing = true
                     try {
                         p.action()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        // A locked or missing file must not crash the app: say it and keep going.
+                        com.sanobld.laststats.ui.components.M3Overlay.toast(e.message ?: e.toString())
                     } finally {
                         reload()
                         clearing = false

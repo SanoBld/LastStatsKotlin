@@ -51,9 +51,18 @@ val DialogShape = RoundedCornerShape(28.dp)
  * Changing the amplitude is animated by the callers (the press effect).
  */
 data class CookieShape(val lobes: Int = 8, val amplitude: Float = 0.07f) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Generic(cookiePath(size, lobes, amplitude))
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        // A Material 3 Expressive cookie (rounded star). Almost no amplitude stays a plain circle.
+        if (amplitude < 0.004f) return Outline.Generic(cookiePath(size, lobes, 0f))
+        val inner = (1f - amplitude * 2.8f).coerceIn(0.5f, 0.99f)
+        val polygon = cookieCache.getOrPut(lobes * 1000 + (inner * 1000).toInt()) { MaterialShapes.cookie(lobes, inner) }
+        val path = Path()
+        appendCubics(path, polygon.cubics, size)
+        return Outline.Generic(path)
+    }
 }
+
+private val cookieCache = HashMap<Int, androidx.graphics.shapes.RoundedPolygon>()
 
 fun cookiePath(size: Size, lobes: Int, amplitude: Float): Path {
     val cx = size.width / 2f
@@ -72,7 +81,7 @@ fun cookiePath(size: Size, lobes: Int, amplitude: Float): Path {
     return path
 }
 
-val FabShape = CookieShape(lobes = 8, amplitude = 0.05f)
+val FabShape = CookieShape(lobes = 9, amplitude = 0.07f)
 
 // ── Buttons: pill at rest, softer square while pressed ───────────────────────
 
@@ -102,7 +111,7 @@ val RoundButtonShape: Shape = CircleShape
 
 // ── Shapes for images ────────────────────────────────────────────────────────
 
-const val ImageShapeCount = 8
+const val ImageShapeCount = 12
 
 /** Same text always gives the same shape. */
 fun shapeIndexFor(seed: String): Int {
@@ -111,30 +120,34 @@ fun shapeIndexFor(seed: String): Int {
     return h % ImageShapeCount
 }
 
-/** Material You shapes whose corners follow the size of the box. */
+/**
+ * The Material 3 Expressive shapes used for covers and avatars.
+ * The first eight keep the look of the old indexes (saved settings stay close to what was chosen).
+ */
+private val imagePolygons: List<androidx.graphics.shapes.RoundedPolygon> by lazy {
+    listOf(
+        MaterialShapes.Cookie9,
+        MaterialShapes.Circle,
+        MaterialShapes.Cookie4,
+        MaterialShapes.Arch,
+        MaterialShapes.Cookie12,
+        MaterialShapes.Square,
+        MaterialShapes.Clover4,
+        MaterialShapes.Oval,
+        MaterialShapes.Sunny,
+        MaterialShapes.Pentagon,
+        MaterialShapes.Cookie6,
+        MaterialShapes.Gem,
+    )
+}
+
+/** Material You shapes whose curves follow the size of the box. */
 data class ImageShape(val index: Int) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val s = min(size.width, size.height)
-        val full = Rect(Offset.Zero, size)
-        fun rounded(tl: Float, tr: Float, br: Float, bl: Float): Outline = Outline.Rounded(
-            RoundRect(
-                full,
-                topLeft = CornerRadius(tl, tl),
-                topRight = CornerRadius(tr, tr),
-                bottomRight = CornerRadius(br, br),
-                bottomLeft = CornerRadius(bl, bl),
-            ),
-        )
-        return when (((index % ImageShapeCount) + ImageShapeCount) % ImageShapeCount) {
-            0 -> Outline.Generic(cookiePath(size, 8, 0.07f))
-            1 -> rounded(s / 2, s / 2, s / 2, s / 2)
-            2 -> Outline.Generic(cookiePath(size, 4, 0.2f))
-            3 -> rounded(s / 2, s / 2, s * 0.14f, s * 0.14f)
-            4 -> Outline.Generic(cookiePath(size, 12, 0.07f))
-            5 -> rounded(s * 0.36f, s * 0.36f, s * 0.36f, s * 0.36f)
-            6 -> rounded(s * 0.5f, s * 0.14f, s * 0.5f, s * 0.14f)
-            else -> Outline.Generic(cookiePath(size, 2, 0.2f))
-        }
+        val i = ((index % ImageShapeCount) + ImageShapeCount) % ImageShapeCount
+        val path = Path()
+        appendCubics(path, imagePolygons[i].cubics, size)
+        return Outline.Generic(path)
     }
 }
 

@@ -107,11 +107,20 @@ private class ProfileData(
 private data class Quad(val info: UserProfile?, val artists: List<Artist>, val albums: List<Album>, val recent: List<Track>)
 
 private suspend fun loadProfile(service: LastFmService, user: String): ProfileData? = try {
+    // Only the user info is required. A private history (Last.fm error 17) or one failing list
+    // must not hide the whole profile: those parts are just left empty.
+    suspend fun <T> part(default: T, block: suspend () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        default
+    }
     val (info, artists, albums, recent) = kotlinx.coroutines.coroutineScope {
         val i = async { service.getUserInfo(user) }
-        val a = async { service.getTopArtists(Period.Overall, 6, user = user) }
-        val b = async { service.getTopAlbums(Period.Overall, 6, user = user) }
-        val c = async { service.getRecentTracks(limit = 8, user = user).tracks }
+        val a = async { part(emptyList()) { service.getTopArtists(Period.Overall, 6, user = user) } }
+        val b = async { part(emptyList()) { service.getTopAlbums(Period.Overall, 6, user = user) } }
+        val c = async { part(emptyList()) { service.getRecentTracks(limit = 8, user = user).tracks } }
         Quad(i.await(), a.await(), b.await(), c.await())
     }
     val np = recent.firstOrNull()?.takeIf { it.nowPlaying }
@@ -187,8 +196,9 @@ fun ProfilePage(username: String, nav: NavController) {
     var data by remember(username) { mutableStateOf<ProfileData?>(null) }
     var loading by remember(username) { mutableStateOf(true) }
     var starred by remember(username) { mutableStateOf(FriendsRepository.isFavorite(username)) }
+    var attempt by remember(username) { mutableStateOf(0) }
     val syncing by AppContainer.instance.friendsLibrary.syncing.collectFlowAsState()
-    LaunchedEffect(username, service) {
+    LaunchedEffect(username, service, attempt) {
         loading = true
         data = loadProfile(service, username)
         loading = false
@@ -234,7 +244,11 @@ fun ProfilePage(username: String, nav: NavController) {
             if (loading) {
                 Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) { M3Loader() }
             } else if (info == null) {
-                M3EmptyState(Icons.Rounded.GraphicEq, "$username · ${L.recapNoData}")
+                Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    M3EmptyState(Icons.Rounded.GraphicEq, "$username · ${L.recapNoData}")
+                    Spacer(Modifier.height(8.dp))
+                    com.sanobld.laststats.ui.components.M3LabelButton(label = L.commonRetry, onClick = { attempt++ })
+                }
             } else {
                 Header(info, username, starred) {
                     starred = !starred

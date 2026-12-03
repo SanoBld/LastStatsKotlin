@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.settings
 
+import com.sanobld.laststats.core.launchSafely
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -375,7 +376,7 @@ fun AccountPage(nav: NavController, username: String, keysOnly: Boolean = false)
                         colors = ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError),
                         onClick = {
                             removeIndex = null
-                            scope.launch {
+                            scope.launchSafely {
                                 val wasActive = ri == activeIndex
                                 manager.remove(ri)
                                 val remaining = manager.getAll()
@@ -402,7 +403,7 @@ fun AccountPage(nav: NavController, username: String, keysOnly: Boolean = false)
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError),
                     onClick = {
                         logoutDialog = false
-                        scope.launch { logoutAll(settings) }
+                        scope.launchSafely { logoutAll(settings) }
                     },
                 ) { Text(L.settingsLogoutConfirm) }
             },

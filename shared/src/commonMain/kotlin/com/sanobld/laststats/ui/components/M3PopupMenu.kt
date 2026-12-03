@@ -153,7 +153,7 @@ internal fun M3MenuLayer() {
         val width = (winW - 24f * d).coerceIn(180f * d, 260f * d)
         val groups = current.groups
         val count = groups.sumOf { it.size }
-        val maxH = winH - topInset - bottomInset - 48f * d
+        val maxH = max(0f, winH - topInset - bottomInset - 48f * d)
         val wanted = (count * ItemHeight.value + (count - groups.size) * 2f + (groups.size - 1) * 8f + 12f) * d
         val height = wanted.coerceIn(0f, maxH)
 

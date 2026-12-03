@@ -376,7 +376,7 @@ private fun Home(state: SearchState, vm: SearchViewModel, q: String, onOpen: (Se
                 item { SectionTitle(tx("sr_from_recent"), onClear = { vm.clearRecentItems() }) }
                 item {
                     LazyRow(Modifier.fillMaxWidth().height(220.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items(state.recentItems, key = { it.type + it.name + it.artist }) { r -> RecentCard(r) { 
+                        items(state.recentItems.distinctBy { it.type + it.name + it.artist }, key = { it.type + it.name + it.artist }) { r -> RecentCard(r) { 
                             val cat = when (r.type) { "artists" -> SearchTab.ARTISTS; "albums" -> SearchTab.ALBUMS; else -> SearchTab.TRACKS }
                             onOpen(SearchHit(cat, r.name, r.artist, r.image))
                         } }
@@ -385,7 +385,7 @@ private fun Home(state: SearchState, vm: SearchViewModel, q: String, onOpen: (Se
             }
             if (state.recents.isNotEmpty()) {
                 item { SectionTitle(tx("sr_recent"), onClear = { vm.clearRecents() }) }
-                items(state.recents, key = { "rec_$it" }) { r -> SuggestRow(r, true, { vm.submit(it) }, ::fill) }
+                items(state.recents.distinct(), key = { "rec_$it" }) { r -> SuggestRow(r, true, { vm.submit(it) }, ::fill) }
             }
         }
         return

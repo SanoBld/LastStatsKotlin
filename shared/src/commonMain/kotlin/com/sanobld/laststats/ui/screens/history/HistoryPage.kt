@@ -165,11 +165,13 @@ fun HistoryPage() {
         if (hasData) {
             Text(L.dayLabel(state.date), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
-            val pills = listOf(
-                Icons.Rounded.Headphones to L.historyScrobbles(state.tracks.size),
-                Icons.Rounded.Mic to L.historyArtistsCount(HistoryEngine.uniqueArtists(state.tracks, known)),
-                Icons.Rounded.Album to L.historyAlbumsCount(HistoryEngine.uniqueAlbums(state.tracks)),
-            )
+            val pills = remember(state.tracks, known) {
+                listOf(
+                    Icons.Rounded.Headphones to L.historyScrobbles(state.tracks.size),
+                    Icons.Rounded.Mic to L.historyArtistsCount(HistoryEngine.uniqueArtists(state.tracks, known)),
+                    Icons.Rounded.Album to L.historyAlbumsCount(HistoryEngine.uniqueAlbums(state.tracks)),
+                )
+            }
             LazyRow(Modifier.fillMaxWidth().height(32.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(pills) { (ic, label) ->
                     Row(Modifier.clip(RoundedCornerShape(28.dp)).background(s.primary).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -209,10 +211,12 @@ fun HistoryPage() {
                     Spacer(Modifier.height(12.dp))
                     Text(L.historyNoTracks, style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant)
                 }
-                else -> when (tab) {
-                    0 -> ChronView(state.tracks)
-                    1 -> ListView(state.tracks)
-                    else -> StatsView(state.tracks)
+                else -> M3Refresh(onRefresh = { vm.reload() }) {
+                    when (tab) {
+                        0 -> ChronView(state.tracks)
+                        1 -> ListView(state.tracks)
+                        else -> StatsView(state.tracks)
+                    }
                 }
             }
         }
@@ -285,7 +289,7 @@ private fun TrackCard(t: DayTrack, showTime: Boolean, showAlbumLine: Boolean) {
 private fun ChronView(tracks: List<DayTrack>) {
     val s = MaterialTheme.colorScheme
     val groups = remember(tracks) { HistoryEngine.byHour(tracks) }
-    M3Refresh(onRefresh = {}) {
+    run {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             groups.forEachIndexed { gi, (hour, list) ->
                 item(key = "h_$hour") {

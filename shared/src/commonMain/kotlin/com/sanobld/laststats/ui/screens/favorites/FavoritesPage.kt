@@ -157,7 +157,7 @@ fun FavoritesPage(nav: NavController) {
                     M3EmptyState(Icons.Rounded.FavoriteBorder, L.favEmpty)
                 } else {
                     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                        items(shown, key = { lovedKey(it.artist, it.name) }) { t ->
+                        items(shown.distinctBy { lovedKey(it.artist, it.name) }, key = { lovedKey(it.artist, it.name) }) { t ->
                             val key = lovedKey(t.artist, t.name)
                             val selecting = selected.isNotEmpty()
                             val picked = selected.contains(key)

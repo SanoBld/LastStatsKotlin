@@ -309,45 +309,21 @@ fun SkeletonList(
     }
 }
 
-// ── Loading indicator: a soft shape that turns and morphs ────────────────────
+// ── Loading indicator: Material 3 Expressive (shapes that morph while they turn) ──
 
-private const val LOADER_STEPS = 140
-
-// Only the soft rounded shapes of the app: squircle and oval.
-private val loaderShapeIds = intArrayOf(5, 7)
-private val loaderRadiiCache = HashMap<Int, FloatArray>()
-
-/** Samples a shape into one radius per angle, so two shapes can be blended point by point. */
-private fun loaderRadii(index: Int): FloatArray = loaderRadiiCache.getOrPut(index) {
-    val side = 100f
-    val path = ImageShape(index).createOutline(Size(side, side), LayoutDirection.Ltr, Density(1f)).asPath()
-    val measure = PathMeasure()
-    measure.setPath(path, false)
-    val length = measure.length
-    val bins = FloatArray(LOADER_STEPS)
-    var d = 0f
-    val twoPi = (PI * 2).toFloat()
-    while (d < length) {
-        val p = measure.getPosition(d) - Offset(side / 2, side / 2)
-        var a = atan2(p.y, p.x)
-        if (a < 0) a += twoPi
-        val k = floor(a / twoPi * LOADER_STEPS).toInt() % LOADER_STEPS
-        val dist = p.getDistance()
-        if (dist > bins[k]) bins[k] = dist
-        d += 0.4f
-    }
-    for (k in 0 until LOADER_STEPS) {
-        if (bins[k] == 0f) bins[k] = bins[(k + LOADER_STEPS - 1) % LOADER_STEPS]
-    }
-    var mx = 0f
-    for (v in bins) mx = max(mx, v)
-    if (mx <= 0f) mx = 1f
-    FloatArray(LOADER_STEPS) { bins[it] / mx }
+/** Morphs between the shapes of the loader, built once. */
+private val loaderMorphs: List<androidx.graphics.shapes.Morph> by lazy {
+    val seq = com.sanobld.laststats.ui.theme.MaterialShapes.LoaderSequence
+    seq.indices.map { androidx.graphics.shapes.Morph(seq[it], seq[(it + 1) % seq.size]) }
 }
 
+/** One morph step, as in the Material 3 loading indicator. */
+private const val LOADER_STEP_MS = 650
+
 /**
- * The loader of the whole app. [color] null draws the shape in a round container;
- * a colour draws only the shape (for buttons). [progress] drives the turn from outside (pull to refresh).
+ * The loader of the whole app: the Material 3 Expressive loading indicator.
+ * [color] null draws the shape in a round container; a colour draws only the shape (for buttons).
+ * [progress] drives it from outside (pull to refresh).
  */
 @Composable
 fun M3LoadingIndicator(
@@ -358,45 +334,31 @@ fun M3LoadingIndicator(
 ) {
     val scheme = MaterialTheme.colorScheme
     val reduced = LocalReducedMotion.current
-    val turn = rememberInfiniteTransition(label = "loader")
-    val auto by turn.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart),
-        label = "t",
-    )
+    val steps = loaderMorphs.size
+    val loop = com.sanobld.laststats.ui.theme.rememberLoop(LOADER_STEP_MS * steps, enabled = progress == null)
     val container = if (color == null) scheme.primaryContainer else null
-    val shapeColor = color ?: scheme.primary
+    val shapeColor = color ?: if (container != null) scheme.onPrimaryContainer else scheme.primary
     val description = tx("a11y_loading")
+    val path = remember { Path() }
     Canvas(modifier.size(size).semantics { contentDescription = description }) {
+        val side = min(this.size.width, this.size.height)
         val c = Offset(this.size.width / 2f, this.size.height / 2f)
-        val r = min(this.size.width, this.size.height) / 2f
-        if (container != null) drawCircle(container, r, c)
-        val t = progress?.invoke() ?: if (reduced) 0f else auto
-        val n = loaderShapeIds.size
-        val f = t * n
-        val i = floor(f).toInt() % n
+        if (container != null) drawCircle(container, side / 2f, c)
+        val f = progress?.let { it() * steps } ?: if (reduced) 0f else loop.value * steps
+        val i = ((floor(f).toInt() % steps) + steps) % steps
         val local = f - floor(f)
-        // Hold the shape for a moment, then morph into the next one.
-        val m = if (local < 0.35f) 0f else M3Motion.EaseInOutCubic.transform((local - 0.35f) / 0.65f)
-        val rad = r * (if (container == null) 0.95f else 0.58f)
-        val ra = loaderRadii(loaderShapeIds[i])
-        val rb = loaderRadii(loaderShapeIds[(i + 1) % n])
-        val path = Path()
-        for (k in 0 until LOADER_STEPS) {
-            val th = k.toFloat() / LOADER_STEPS * (PI * 2).toFloat()
-            val rs = ra[k] * (1 - m) + rb[k] * m
-            val x = cos(th) * rad * rs
-            val y = sin(th) * rad * rs
-            if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
-        withTransform({
-            translate(c.x, c.y)
-            rotate(t * 360f, Offset.Zero)
-        }) {
-            drawPath(path, shapeColor)
-        }
+        // Each step: hold a moment, then a springy morph (a little overshoot) into the next shape.
+        val m = if (local < 0.3f) 0f else M3Motion.SpatialDefault.transform((local - 0.3f) / 0.7f)
+        // A quarter turn with every morph plus a slow constant spin. Continuous at every step
+        // and over the whole loop (7 steps: 630° + 90° = two full turns).
+        val rotation = floor(f) * 90f + m * 90f + f * (90f / steps)
+        val shapeSide = side * (if (container != null) 0.79f else 1f) * 0.9f
+        path.reset()
+        com.sanobld.laststats.ui.theme.appendCubics(
+            path, loaderMorphs[i].asCubics(m), Size(shapeSide, shapeSide), rotation,
+            Offset(c.x - shapeSide / 2f, c.y - shapeSide / 2f),
+        )
+        drawPath(path, shapeColor)
     }
 }
 

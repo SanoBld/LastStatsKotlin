@@ -218,7 +218,13 @@ fun TagsRow(tags: List<String>) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (t in tags) M3Chip(label = t, selected = true, onSelected = null, compact = true)
+        // A tag opens its Last.fm page (top artists and tracks of that genre).
+        for (t in tags) {
+            M3Chip(
+                label = t, selected = true, compact = true,
+                onSelected = { M3Overlay.openUrl("https://www.last.fm/tag/" + encodeUrl(t.lowercase())) },
+            )
+        }
     }
 }
 

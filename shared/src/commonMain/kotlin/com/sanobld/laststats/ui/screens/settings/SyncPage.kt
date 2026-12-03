@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.settings
 
+import com.sanobld.laststats.core.launchSafely
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
@@ -189,7 +190,7 @@ fun SyncPage(nav: NavController) {
                                             onClick = {
                                                 val svc = service()
                                                 if (svc != null && !ScrobblesRepository.isRunning) {
-                                                    scope.launch {
+                                                    scope.launchSafely {
                                                         if (ScrobblesRepository.isFirstLoad) ScrobblesRepository.loadAll(svc)
                                                         else ScrobblesRepository.syncNew(svc)
                                                     }

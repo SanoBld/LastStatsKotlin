@@ -183,7 +183,7 @@ private fun MarkdownTable(
 @Composable
 private fun MarkdownImage(url: String) {
     var open by remember { mutableStateOf(false) }
-    when (val state = rememberNetImage(url)) {
+    when (val state = rememberNetImage(url, 1200)) {
         is NetImageState.Ready -> {
             val bmp = state.bitmap
             val ratio = if (bmp.height > 0) bmp.width.toFloat() / bmp.height else 1.5f

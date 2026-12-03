@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.charts
 
+import com.sanobld.laststats.core.launchSafely
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -188,8 +189,8 @@ private fun ChartsContent(state: ChartsState, vm: ChartsViewModel, service: Last
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = maxWidth >= 840.dp
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 48.dp)) {
-                    HistoryBanner(state) { scope.launch { ScrobblesRepository.loadAll(service) } }
-                    val sections = chartSections(state, wide, today) { scope.launch { ScrobblesRepository.loadAll(service) } }
+                    HistoryBanner(state) { scope.launchSafely { ScrobblesRepository.loadAll(service) } }
+                    val sections = chartSections(state, wide, today) { scope.launchSafely { ScrobblesRepository.loadAll(service) } }
                     var held: Section? = null
                     for (sec in sections) {
                         if (wide && sec.pairable) {

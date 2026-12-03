@@ -195,20 +195,14 @@ fun M3SpinShape(
     val n = if (mode.startsWith("shape:")) mode.substring(6).toIntOrNull() ?: 4 else 4
     val inner = size * 0.74f
     val big = size * 1.45f
-    val turn = rememberInfiniteTransition(label = "spin")
-    val angle by turn.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(10_000, easing = LinearEasing), RepeatMode.Restart),
-        label = "angle",
-    )
+    val loop = com.sanobld.laststats.ui.theme.rememberLoop(10_000)
     val base = remember(n) { ImageShape(n) }
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .size(inner)
                 .graphicsLayer {
-                    shape = RotatedShape(base, angle)
+                    shape = RotatedShape(base, loop.value * 360f)
                     clip = true
                 },
             contentAlignment = Alignment.Center,

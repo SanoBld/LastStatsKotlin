@@ -114,7 +114,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        com.sanobld.laststats.core.AppVisibility.set(true)
+    }
+
     override fun onStop() {
+        com.sanobld.laststats.core.AppVisibility.set(false)
         AndroidSystem.applyPendingIcon()
         super.onStop()
     }

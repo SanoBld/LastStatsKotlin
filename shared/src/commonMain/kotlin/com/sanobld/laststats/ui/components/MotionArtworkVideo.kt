@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,6 +101,8 @@ fun MotionArtworkVideo(url: String, modifier: Modifier = Modifier, onFailed: (()
     var ytLen by remember(url) { mutableStateOf(12) }
     var isYt by remember(url) { mutableStateOf(false) }
     val focused = LocalWindowInfo.current.isWindowFocused
+    val pageActive = com.sanobld.laststats.ui.theme.LocalPageActive.current
+    val appVisible by com.sanobld.laststats.core.AppVisibility.visible.collectAsState()
 
     LaunchedEffect(url) {
         if (!player.supported) {
@@ -149,10 +152,11 @@ fun MotionArtworkVideo(url: String, modifier: Modifier = Modifier, onFailed: (()
         }
     }
 
-    // No decoding when the window is in the background: saves battery, CPU and video memory
-    LaunchedEffect(focused, ready) {
+    // No decoding when the window is in the background, the app hidden, or the page covered or in a
+    // hidden tab: saves battery, CPU and video memory.
+    LaunchedEffect(focused, ready, pageActive, appVisible) {
         if (ready) {
-            if (focused) player.play() else player.pause()
+            if (focused && pageActive && appVisible) player.play() else player.pause()
         }
     }
 

@@ -24,6 +24,8 @@ data class Artist(
     val match: Double = 0.0,
     val bio: String = "",
     val tags: List<String> = emptyList(),
+    /** The person's own plays (artist.getInfo with a username). */
+    val userPlayCount: Long = 0,
 ) {
     companion object {
         /** Works for top lists, search results, similar artists and artist.getInfo. */
@@ -41,6 +43,7 @@ data class Artist(
                 match = o["match"].double(),
                 bio = o.path("bio", "summary").text(),
                 tags = tags,
+                userPlayCount = o.path("stats", "userplaycount").long(),
             )
         }
 

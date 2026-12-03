@@ -123,7 +123,7 @@ private fun levelColor(s: ColorScheme, level: Int): Color =
 fun GhCalendar(data: Map<String, Int>, start: LocalDate, end: LocalDate) {
     val s = MaterialTheme.colorScheme
     var year by remember { mutableStateOf<Int?>(null) }
-    val years = remember(start, end) { (end.year downTo start.year).toList() }
+    val years = remember(start, end) { (end.year downTo minOf(start.year, end.year)).toList() }
     val selected = year ?: years.first()
     val (rs, re) = remember(year, start, end) {
         if (years.size == 1) start to end

@@ -32,6 +32,14 @@ import com.sanobld.laststats.data.local.collectAsState
 import com.sanobld.laststats.ui.screens.onboarding.OnboardingFlow
 import com.sanobld.laststats.ui.screens.setup.SetupScreen
 import com.sanobld.laststats.ui.theme.M3Transitions
+import com.sanobld.laststats.ui.theme.M3Origin
+import com.sanobld.laststats.ui.theme.LocalReducedMotion
+import com.sanobld.laststats.ui.theme.blockPointerInput
+import com.sanobld.laststats.ui.theme.LocalPageActive
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.ui.graphics.TransformOrigin
 
 /**
  * Root of the screens.
@@ -77,12 +85,18 @@ private fun MainHost() {
         com.sanobld.laststats.ui.screens.compare.InstallTasteCompareOpener(nav)
         com.sanobld.laststats.ui.screens.folders.FolderSheetHost(nav)
         Box(Modifier.fillMaxSize()) {
-            AdaptiveScaffold(
-                selectedIndex = nav.selectedTab,
-                onSelect = { nav.selectTab(it) },
-                onEscape = { nav.pop() },
-            ) { index ->
-                TabContent(AppTab.entries[index])
+            // Under an opaque page the tabs are neither drawn nor animated (saves GPU and battery).
+            val covered = nav.coverIndex >= 0
+            Box(Modifier.fillMaxSize().drawWithContent { if (!covered) drawContent() }) {
+                CompositionLocalProvider(LocalPageActive provides !covered) {
+                    AdaptiveScaffold(
+                        selectedIndex = nav.selectedTab,
+                        onSelect = { nav.selectTab(it) },
+                        onEscape = { nav.pop() },
+                    ) { index ->
+                        TabContent(AppTab.entries[index])
+                    }
+                }
             }
             PageStack(nav)
         }
@@ -97,20 +111,34 @@ private fun MainHost() {
  */
 @Composable
 private fun PageStack(nav: NavController) {
-    for (entry in nav.stack) {
+    val reduced = LocalReducedMotion.current
+    val cover = nav.coverIndex
+    for ((index, entry) in nav.stack.withIndex()) {
         key(entry.id) {
+            val hidden = index < cover
             val visible = remember { MutableTransitionState(false) }
             visible.targetState = !entry.closing
+            // Where the page grows from: the tap that opened it, fixed for the life of the page.
+            val fromItem = remember { M3Origin.fresh() }
+            val origin = remember { if (fromItem) M3Origin.transformOrigin() else TransformOrigin.Center }
             AnimatedVisibility(
                 visibleState = visible,
-                enter = M3Transitions.slideEnter(),
-                exit = M3Transitions.slidePopExit(),
+                enter = if (reduced) fadeIn() else M3Transitions.pageEnter(origin, fromItem),
+                exit = if (reduced) fadeOut() else M3Transitions.pageExit(origin, fromItem),
             ) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                    entry.route.content(nav)
+                Surface(
+                    Modifier.fillMaxSize().drawWithContent { if (!hidden) drawContent() },
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    CompositionLocalProvider(LocalPageActive provides (!hidden && !entry.closing)) {
+                        entry.route.content(nav)
+                    }
                 }
+                // A closing page no longer takes taps (no double action while it leaves).
+                if (entry.closing) Box(Modifier.fillMaxSize().blockPointerInput())
             }
             LaunchedEffect(visible.isIdle, visible.currentState) {
+                entry.settled = visible.isIdle && visible.currentState
                 if (visible.isIdle && !visible.currentState) nav.remove(entry.id)
             }
         }

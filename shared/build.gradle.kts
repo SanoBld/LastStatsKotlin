@@ -75,6 +75,8 @@ kotlin {
                 api(libs.kotlinx.coroutines.core)
                 api(libs.kotlinx.datetime)
                 api(libs.material.kolor)
+                // Material 3 Expressive shapes (RoundedPolygon, Morph), the same engine as MaterialShapes.
+                implementation(libs.androidx.graphics.shapes)
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.androidx.datastore.preferences)
                 implementation(libs.okio)

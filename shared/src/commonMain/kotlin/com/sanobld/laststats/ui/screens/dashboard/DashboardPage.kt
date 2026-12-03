@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.dashboard
 
+import com.sanobld.laststats.core.launchSafely
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,6 +84,8 @@ import com.sanobld.laststats.ui.components.M3LabelButton
 import com.sanobld.laststats.ui.components.M3NetImage
 import com.sanobld.laststats.ui.components.M3PressCard
 import com.sanobld.laststats.ui.components.M3Refresh
+import com.sanobld.laststats.ui.components.showTrackMenu
+import com.sanobld.laststats.ui.theme.m3Clickable
 import com.sanobld.laststats.ui.components.SkeletonLayout
 import com.sanobld.laststats.ui.components.SkeletonList
 import kotlinx.datetime.Clock
@@ -119,8 +123,8 @@ fun DashboardPage() {
     ) { phase ->
         when (phase) {
             0 -> SkeletonList(layout = SkeletonLayout.Charts, header = true)
-            1 -> DashboardError(message = state.error.orEmpty(), onRetry = vm::refresh)
-            else -> DashboardContent(state, vm.service, onRefresh = { vm.refresh() }, onNewsSeen = vm::markNewsSeen)
+            1 -> DashboardError(message = state.error.orEmpty(), onRetry = { vm.refresh() })
+            else -> DashboardContent(state, vm.service, onRefresh = { vm.refresh().join() }, onNewsSeen = vm::markNewsSeen)
         }
     }
 }
@@ -135,7 +139,7 @@ private fun DashboardError(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun DashboardContent(state: DashboardState, service: LastFmService, onRefresh: () -> Unit, onNewsSeen: (Collection<String>) -> Unit) {
+private fun DashboardContent(state: DashboardState, service: LastFmService, onRefresh: suspend () -> Unit, onNewsSeen: (Collection<String>) -> Unit) {
     val nav = currentNav()
     val update by HomeUpdate.info.collectFlowAsState()
     val showBadge by AppContainer.instance.settings.collectAsState(Prefs.showNewsBadge)
@@ -232,8 +236,10 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                     if (state.recent.isEmpty()) {
                         item(key = "recent_empty") { M3EmptyState(Icons.Rounded.Equalizer, tx("dash_recent")) }
                     } else {
-                        items(state.recent.take(10), key = { "r_" + it.name + it.artist + it.playedAt + it.nowPlaying }) { t ->
-                            RecentRow(t.name, t.artist, t.image.real, t.nowPlaying, fmtTrackDateLocal(t.playedAt, t.playedAtText))
+                        itemsIndexed(state.recent.take(10), key = { i, it -> "r_${i}_" + it.name + it.artist + it.playedAt }) { _, t ->
+                            RecentRow(t.name, t.artist, t.image.real, t.nowPlaying, fmtTrackDateLocal(t.playedAt, t.playedAtText)) {
+                                com.sanobld.laststats.ui.navigation.DetailLauncher.open("tracks", t.name, t.artist)
+                            }
                         }
                     }
                 }
@@ -292,7 +298,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                     "achievements" -> AchievementsLauncher.open()
                     "qrscan" -> nav.openQrScanner { ProfileLauncher.open(it) }
                     "connections" -> nav.push("connections") { n -> ConnectionsPage(n, uname) }
-                    "refresh" -> onRefresh()
+                    "refresh" -> menuScope.launch { onRefresh() }
                     "reset" -> showReset = true
                     "settings" -> nav.selectTab(AppTab.Settings)
                     "my_profile", "profile" -> ProfileLauncher.open(uname)
@@ -304,7 +310,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
         ResetCacheDialog(
             onConfirm = {
                 showReset = false
-                menuScope.launch {
+                menuScope.launchSafely {
                     StorageManager.clearAllCaches()
                     onRefresh()
                 }
@@ -378,7 +384,11 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun NowPlayingCard(t: com.sanobld.laststats.data.model.Track) {
     val scheme = MaterialTheme.colorScheme
-    M3PressCard(Modifier.padding(horizontal = 16.dp), color = scheme.primaryContainer, padding = 12.dp) {
+    M3PressCard(
+        Modifier.padding(horizontal = 16.dp), color = scheme.primaryContainer, padding = 12.dp,
+        onLongClick = { showTrackMenu(name = t.name, artist = t.artist) },
+        onClick = { com.sanobld.laststats.ui.navigation.DetailLauncher.open("tracks", t.name, t.artist) },
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             M3NetImage(url = t.image.real, size = 64.dp, seed = t.name + t.artist)
             Spacer(Modifier.width(12.dp))
@@ -407,15 +417,20 @@ private fun StatGrid(cards: List<StatCardData>) {
 
 @Composable
 private fun HighlightStrip(state: DashboardState) {
-    val items = buildList {
-        add(Triple(L.dashWeekLabel, state.week.artist?.name, state.week.track?.name))
-        add(Triple(L.dashMonthLabel, state.month.artist?.name, state.month.track?.name))
-        add(Triple(L.dashYearLabel, state.year.artist?.name, state.year.track?.name))
-    }.filter { it.second != null || it.third != null }
+    val items = listOf(L.dashWeekLabel to state.week, L.dashMonthLabel to state.month, L.dashYearLabel to state.year)
+        .filter { it.second.artist != null || it.second.track != null }
     LazyRow(Modifier.padding(top = 16.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(items) { (label, artist, track) ->
+        items(items) { (label, top) ->
             val scheme = MaterialTheme.colorScheme
-            M3PressCard(Modifier.width(220.dp), color = scheme.secondaryContainer, radius = 24.dp, padding = 14.dp) {
+            val artist = top.artist?.name
+            val track = top.track?.name
+            val open: () -> Unit = {
+                val a = top.artist
+                val t = top.track
+                if (a != null) com.sanobld.laststats.ui.navigation.DetailLauncher.open("artists", a.name, "")
+                else if (t != null) com.sanobld.laststats.ui.navigation.DetailLauncher.open("tracks", t.name, t.artist)
+            }
+            M3PressCard(Modifier.width(220.dp), color = scheme.secondaryContainer, radius = 24.dp, padding = 14.dp, onClick = open) {
                 Column {
                     Text(label, style = MaterialTheme.typography.labelLarge, color = scheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
                     if (artist != null) Text(L.dashTopArtistLabel + ": " + artist, style = MaterialTheme.typography.bodySmall, color = scheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -427,9 +442,14 @@ private fun HighlightStrip(state: DashboardState) {
 }
 
 @Composable
-private fun RecentRow(name: String, artist: String, image: String, playing: Boolean, date: String) {
+private fun RecentRow(name: String, artist: String, image: String, playing: Boolean, date: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)
+            .m3Clickable(onClick = onClick, onLongClick = { showTrackMenu(name = name, artist = artist) }, shape = RoundedCornerShape(20.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         M3NetImage(url = image, size = 48.dp, seed = name + artist)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

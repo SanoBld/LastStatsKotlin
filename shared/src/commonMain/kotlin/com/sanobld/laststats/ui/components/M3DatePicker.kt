@@ -135,8 +135,9 @@ private fun M3CalendarDialog(
     val scheme = MaterialTheme.colorScheme
     val buzz = rememberHaptics()
     val months = remember { tx("yr_months_full").split(",") }
-    val firstM = monthIndex(first)
+    // A first date after the last one (clock or account date off) must not crash the dialog.
     val lastM = monthIndex(last)
+    val firstM = minOf(monthIndex(first), lastM)
     var start by remember { mutableStateOf(initialStart) }
     var end by remember { mutableStateOf(initialEnd) }
     var month by remember { mutableStateOf(monthIndex(initialStart ?: last).coerceIn(firstM, lastM)) }

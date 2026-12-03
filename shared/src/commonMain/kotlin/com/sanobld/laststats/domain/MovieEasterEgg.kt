@@ -82,7 +82,8 @@ object MovieEasterEgg {
     fun emojiFor(title: String, artist: String, album: String = ""): String? {
         val t = normTitle(title)
         val ar = normArtist(artist)
-        val al = normTitle(album)
+        // Album keeps its bracket text: "(Original Motion Picture Soundtrack)" is what tells a soundtrack.
+        val al = normArtist(album.replace("œ", "oe"))
 
         val soundtrack = al.contains("soundtrack") || al.contains("motionpicture") ||
             al.contains("score") || al.contains("ost") || al.contains("musicfrom")

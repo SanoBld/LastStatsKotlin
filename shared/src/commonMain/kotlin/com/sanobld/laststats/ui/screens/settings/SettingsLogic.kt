@@ -12,8 +12,16 @@ object SettingsLogic {
     fun fold(s: String): String {
         val b = StringBuilder()
         for (c in s.lowercase()) {
-            val i = FROM.indexOf(c)
-            b.append(if (i >= 0) TO[i] else c)
+            when (c) {
+                // Ligatures fold to two letters ("cœur" -> "coeur").
+                'œ' -> b.append("oe")
+                'æ' -> b.append("ae")
+                'ß' -> b.append("ss")
+                else -> {
+                    val i = FROM.indexOf(c)
+                    b.append(if (i >= 0) TO[i] else c)
+                }
+            }
         }
         return b.toString()
     }

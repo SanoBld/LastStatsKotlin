@@ -26,6 +26,10 @@ fun main() {
             undecorated = isFramelessOs,
         ) {
             window.minimumSize = java.awt.Dimension(420, 640)
+            // A minimized window counts as hidden: polling and background refreshes pause.
+            androidx.compose.runtime.LaunchedEffect(windowState.isMinimized) {
+                com.sanobld.laststats.core.AppVisibility.set(!windowState.isMinimized)
+            }
             App(
                 frame = { content ->
                     if (isFramelessOs) {

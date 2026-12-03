@@ -127,6 +127,7 @@ class DetailModel(
                         globalPlays = a.playCount
                         globalListeners = a.listeners
                         infoImage = a.image.real
+                        infoUserPlays = a.userPlayCount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                     }
                     if (tags.isEmpty()) tags = service.getArtistTopTags(name).take(6).map { it.name }
                 }
@@ -285,15 +286,21 @@ class DetailModel(
     /** Looks for a 30 second preview on Deezer. */
     private suspend fun fetchPreview() {
         try {
-            val url = ApiHttp.url("api.deezer.com", "/search", mapOf("q" to "$name $startArtist", "limit" to "5"))
-            val res = ApiHttp.get(url, timeoutMs = 6_000)
-            if (res.status == 200) {
-                for (t in parseJson(res.text).path("data").asItems()) {
-                    val link = t.path("preview").text()
-                    if (link.isNotEmpty()) {
-                        previewUrl = link
-                        break
-                    }
+            // Strict search first (artist and title fields), then a plain one. Only a result whose artist
+            // and title match is played: never a different song that merely has a preview.
+            val queries = listOf("artist:\"$startArtist\" track:\"$name\"", "$name $startArtist")
+            for (q in queries) {
+                val url = ApiHttp.url("api.deezer.com", "/search", mapOf("q" to q, "limit" to "10"))
+                val res = ApiHttp.get(url, timeoutMs = 6_000)
+                if (res.status != 200) continue
+                val link = parseJson(res.text).path("data").asItems().firstOrNull { t ->
+                    t.path("preview").text().isNotEmpty() &&
+                        previewMatches(t.path("artist", "name").text(), startArtist) &&
+                        previewMatches(t.path("title").text(), name)
+                }?.path("preview").text()
+                if (!link.isNullOrEmpty()) {
+                    previewUrl = link
+                    break
                 }
             }
         } catch (e: CancellationException) {
@@ -302,6 +309,17 @@ class DetailModel(
             // No preview: the play button stays hidden.
         }
         previewLoading = false
+    }
+
+    private fun previewKey(s: String): String =
+        s.lowercase().substringBefore(" (").substringBefore(" - ").substringBefore(" feat").filter { it.isLetterOrDigit() }
+
+    /** Loose match: case, accents of punctuation, "(Remastered)" or "feat." tails do not matter. */
+    private fun previewMatches(found: String, wanted: String): Boolean {
+        val a = previewKey(found)
+        val b = previewKey(wanted)
+        if (a.isEmpty() || b.isEmpty()) return false
+        return a == b || a.contains(b) || b.contains(a)
     }
 
     fun togglePreview() {

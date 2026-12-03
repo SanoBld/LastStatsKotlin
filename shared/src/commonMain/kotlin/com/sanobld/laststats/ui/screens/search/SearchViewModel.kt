@@ -130,7 +130,12 @@ class SearchViewModel(
 
     private class Fetched(val hits: List<SearchHit>, val raw: Int)
 
-    private suspend fun fetch(tab: Int, q: String, limit: Int, p: Int): Fetched = when (tab) {
+    private suspend fun fetch(tab: Int, q: String, limit: Int, p: Int): Fetched = fetchRaw(tab, q, limit, p).let { f ->
+        // Last.fm often sends the same item twice: a list must never hold two equal keys.
+        Fetched(f.hits.distinctBy { it.key }, f.raw)
+    }
+
+    private suspend fun fetchRaw(tab: Int, q: String, limit: Int, p: Int): Fetched = when (tab) {
         SearchTab.PROFILES -> service.searchUsers(q, limit, p).let { l -> Fetched(l.map { SearchHit(tab, it.name, "", it.image.real, plays = it.playCount) }, l.size) }
         SearchTab.ARTISTS -> service.searchArtists(q, limit, p).let { l -> Fetched(LibraryMerge.dedupeArtists(l).map { SearchHit(tab, it.name, "", it.image.real, listeners = it.listeners) }, l.size) }
         SearchTab.ALBUMS -> service.searchAlbums(q, limit, p).let { l -> Fetched(LibraryMerge.dedupeAlbums(l).map { SearchHit(tab, it.name, it.artist, it.image.real) }, l.size) }
@@ -141,13 +146,28 @@ class SearchViewModel(
         if (q.isEmpty()) return
         searchJob?.cancel()
         searchJob = scope.launch {
-            _state.update { it.copy(searching = true, error = null) }
+            _state.update { it.copy(searching = true, error = null, loadingMore = false) }
             val tab = _state.value.tab
             try {
                 ensureKnown()
                 if (tab == SearchTab.ALL) {
                     val cats = listOf(SearchTab.PROFILES to 6, SearchTab.ARTISTS to 10, SearchTab.ALBUMS to 10, SearchTab.TRACKS to 10)
-                    val res = cats.map { (c, n) -> async { fetch(c, q, n, 1) } }.awaitAll()
+                    // Each category on its own: one failing source must not hide the others.
+                    var firstError: Exception? = null
+                    val res = cats.map { (c, n) ->
+                        async {
+                            try {
+                                fetch(c, q, n, 1)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                if (firstError == null) firstError = e
+                                Fetched(emptyList(), 0)
+                            }
+                        }
+                    }.awaitAll()
+                    val err = firstError
+                    if (err != null && res.all { it.hits.isEmpty() }) throw err
                     _state.update {
                         it.copy(all = cats.map { c -> c.first }.zip(res.map { f -> f.hits }).toMap(), results = emptyList(), searching = false)
                     }
@@ -183,11 +203,14 @@ class SearchViewModel(
                 val combined = SearchEngine.mergeUnique(cur.results, res.hits)
                 val grew = combined.size > cur.results.size
                 page = next
-                _state.update { it.copy(results = combined, hasMore = grew && res.raw >= size, loadingMore = false) }
+                _state.update { it.copy(results = combined, hasMore = grew && res.raw >= size) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _state.update { it.copy(loadingMore = false, hasMore = false) }
+                _state.update { it.copy(hasMore = false) }
+            } finally {
+                // Also when the query changed or the job was cancelled: never stay stuck on "loading".
+                _state.update { it.copy(loadingMore = false) }
             }
         }
     }

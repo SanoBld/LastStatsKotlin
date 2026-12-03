@@ -45,7 +45,9 @@ fun M3Marquee(
         } else {
             val progress = remember(text) { Animatable(0f) }
             val speedPx = 30f * density.density
-            LaunchedEffect(text, over) {
+            val active = com.sanobld.laststats.ui.theme.LocalPageActive.current
+            LaunchedEffect(text, over, active) {
+                if (!active) return@LaunchedEffect
                 val scrollMs = (over / speedPx * 1000f).toInt().coerceAtLeast(300)
                 while (true) {
                     progress.snapTo(0f)

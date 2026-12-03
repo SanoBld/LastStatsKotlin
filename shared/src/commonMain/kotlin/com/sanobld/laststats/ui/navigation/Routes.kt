@@ -66,6 +66,9 @@ class NavController(startTab: Int = 0) {
     @Stable
     class Entry(val id: Long, val route: PageRoute) {
         var closing by mutableStateOf(false)
+
+        /** True once the page has fully entered (opaque, covering everything below it). */
+        var settled by mutableStateOf(false)
     }
 
     private val _stack = mutableStateListOf<Entry>()
@@ -79,6 +82,9 @@ class NavController(startTab: Int = 0) {
 
     /** True when at least one page sits above the tabs and is not already closing. */
     val canPop: Boolean get() = _stack.any { !it.closing }
+
+    /** Index in [stack] of the highest page that fully covers what is below, or -1. */
+    val coverIndex: Int get() = _stack.indexOfLast { it.settled && !it.closing }
 
     fun push(key: String, content: @Composable (NavController) -> Unit) {
         val top = _stack.lastOrNull { !it.closing }
