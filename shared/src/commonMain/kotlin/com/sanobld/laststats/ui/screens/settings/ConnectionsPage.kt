@@ -1,1 +1,207 @@
 package com.sanobld.laststats.ui.screens.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.sanobld.laststats.core.DataSource
+import com.sanobld.laststats.core.tx
+import com.sanobld.laststats.data.remote.MotionArtworkService
+import com.sanobld.laststats.data.remote.SpotifyCanvasService
+import com.sanobld.laststats.ui.components.BrandIcon
+import com.sanobld.laststats.ui.components.M3Overlay
+import com.sanobld.laststats.ui.components.M3TonalButton
+import com.sanobld.laststats.ui.navigation.NavController
+import kotlinx.coroutines.launch
+
+private enum class BtnStyle { Filled, Tonal, Outlined }
+
+/** One card per linked service, with its status and a big button for each action. */
+@Composable
+fun ConnectionsPage(nav: NavController, username: String) {
+    val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    var spOn by remember { mutableStateOf(SpotifyCanvasService.isConnected()) }
+    val body = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant)
+    val small = MaterialTheme.typography.bodySmall
+
+    fun openAccount(keysOnly: Boolean) {
+        nav.push(if (keysOnly) "settings_account_keys" else "settings_account_manage") {
+            AccountPage(it, username, keysOnly)
+        }
+    }
+
+    SettingsPageFrame(nav, tx("conn_btn_t")) {
+        if (DataSource.lb) {
+            ServiceCard(
+                logo = { BrandIcon("assets/icons/listenbrainz.svg", Icons.Rounded.Favorite, size = 28.dp, color = scheme.onPrimaryContainer) },
+                title = "ListenBrainz",
+                status = "@$username",
+                connected = true,
+                description = { Text(tx("conn_lb_desc"), style = body) },
+                actions = {
+                    ActionButton(BtnStyle.Filled, Icons.Rounded.Key, tx("acct_lb_token")) { openAccount(true) }
+                    ActionButton(BtnStyle.Tonal, Icons.Rounded.ManageAccounts, tx("conn_manage")) { openAccount(false) }
+                },
+            )
+        } else {
+            ServiceCard(
+                logo = { BrandIcon("assets/icons/lastfm.svg", Icons.Rounded.BarChart, size = 28.dp, color = scheme.onPrimaryContainer) },
+                title = "Last.fm",
+                status = "@$username",
+                connected = true,
+                description = { Text(tx("conn_lfm_desc"), style = body) },
+                actions = {
+                    ActionButton(BtnStyle.Filled, Icons.Rounded.Key, "${tx("conn_keys")} (${tx("rec")})") { openAccount(true) }
+                    ActionButton(BtnStyle.Tonal, Icons.Rounded.ManageAccounts, tx("conn_manage")) { openAccount(false) }
+                },
+            )
+        }
+
+        ServiceCard(
+            logo = { BrandIcon("assets/icons/spotify.svg", Icons.Rounded.GraphicEq, size = 28.dp, color = scheme.onPrimaryContainer) },
+            title = "Spotify",
+            status = tx(if (spOn) "sp_on" else "sp_off"),
+            connected = spOn,
+            description = {
+                Column {
+                    Text(tx("conn_sp_desc"), style = body)
+                    Spacer(Modifier.height(6.dp))
+                    Text(tx("sp_risk_note"), style = small, color = scheme.error)
+                    Spacer(Modifier.height(6.dp))
+                    Text(tx("sp_perf_note"), style = small, color = scheme.error)
+                    Spacer(Modifier.height(6.dp))
+                    Text(tx("conn_q_note"), style = small, color = scheme.onSurfaceVariant)
+                }
+            },
+            actions = {
+                ActionButton(
+                    style = if (spOn) BtnStyle.Outlined else BtnStyle.Filled,
+                    icon = if (spOn) Icons.Rounded.Logout else Icons.Rounded.Login,
+                    label = tx(if (spOn) "conn_disconnect" else "conn_connect"),
+                ) {
+                    if (spOn) {
+                        scope.launch {
+                            SpotifyCanvasService.disconnect()
+                            // Forget the video links looked up so far (they may hold old failures).
+                            MotionArtworkService.clearMemory()
+                            spOn = false
+                            M3Overlay.toast(tx("sp_off_s"))
+                        }
+                    } else {
+                        nav.openSpotifyLogin { ok ->
+                            if (ok) scope.launch { MotionArtworkService.clearMemory() }
+                            spOn = ok
+                        }
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ActionButton(style: BtnStyle, icon: ImageVector, label: String, onClick: () -> Unit) {
+    val sc = MaterialTheme.colorScheme
+    val (bg, fg) = when (style) {
+        BtnStyle.Filled -> sc.primary to sc.onPrimary
+        BtnStyle.Tonal -> sc.secondaryContainer to sc.onSecondaryContainer
+        BtnStyle.Outlined -> sc.surfaceContainerHighest to sc.onSurface
+    }
+    M3TonalButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        color = bg,
+        width = null,
+        height = 52.dp,
+    ) {
+        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, color = fg, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun ServiceCard(
+    logo: @Composable () -> Unit,
+    title: String,
+    status: String,
+    connected: Boolean,
+    description: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(scheme.surfaceContainerHighest)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).background(scheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) { logo() }
+            Spacer(Modifier.width(14.dp))
+            Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (connected) scheme.primaryContainer else scheme.surfaceContainerHigh)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(if (connected) scheme.primary else scheme.outline))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    status,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (connected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        description()
+        Spacer(Modifier.height(16.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { actions() }
+    }
+}
