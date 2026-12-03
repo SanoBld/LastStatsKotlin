@@ -308,10 +308,11 @@ private fun NowPlayingCard(t: com.sanobld.laststats.data.model.Track) {
 
 @Composable
 private fun StatGrid(cards: List<StatCardData>) {
+    val nav = com.sanobld.laststats.ui.navigation.currentNav()
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         cards.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { c -> DashStatCard(c, Modifier.weight(1f)) }
+                row.forEach { c -> DashStatCard(c, Modifier.weight(1f), onClick = openTarget(c.target, nav)) }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
@@ -359,7 +360,7 @@ private fun FriendsRow(friends: List<FriendEntry>) {
     val scheme = MaterialTheme.colorScheme
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(friends, key = { it.username }) { f ->
-            M3PressCard(Modifier.width(170.dp), radius = 24.dp, padding = 12.dp) {
+            M3PressCard(Modifier.width(170.dp), radius = 24.dp, padding = 12.dp, onClick = { com.sanobld.laststats.ui.navigation.ProfileLauncher.open(f.username) }) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(36.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
@@ -380,4 +381,13 @@ private fun FriendsRow(friends: List<FriendEntry>) {
             }
         }
     }
+}
+
+/** The tap action of a stat card: the detail page of the item, or the favourites page. */
+private fun openTarget(target: StatTarget?, nav: com.sanobld.laststats.ui.navigation.NavController): (() -> Unit)? = when (target) {
+    null -> null
+    is StatTarget.Artist -> ({ com.sanobld.laststats.ui.navigation.DetailLauncher.open("artists", target.name, "") })
+    is StatTarget.Album -> ({ com.sanobld.laststats.ui.navigation.DetailLauncher.open("albums", target.name, target.artist) })
+    is StatTarget.Track -> ({ com.sanobld.laststats.ui.navigation.DetailLauncher.open("tracks", target.name, target.artist) })
+    StatTarget.Favorites -> ({ nav.push("favorites") { com.sanobld.laststats.ui.screens.favorites.FavoritesPage(it) } })
 }

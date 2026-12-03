@@ -23,7 +23,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Photo
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
@@ -68,7 +70,9 @@ import com.sanobld.laststats.data.local.collectAsState
 import com.sanobld.laststats.data.remote.LastFmService
 import com.sanobld.laststats.domain.AchievementsEngine
 import com.sanobld.laststats.system.AppShare
+import com.sanobld.laststats.ui.components.M3ActionRow
 import com.sanobld.laststats.ui.components.M3Corners
+import com.sanobld.laststats.ui.components.M3PillButton
 import com.sanobld.laststats.ui.components.M3TonalButton
 import com.sanobld.laststats.ui.components.MotionArtworkVideo
 import com.sanobld.laststats.ui.components.NetImageState
@@ -100,7 +104,7 @@ private fun typeLabel(type: String): String = when (type) {
 
 /** The picture of the page, cropped to fill. Shows [fallback] while loading or when it fails. */
 @Composable
-private fun FillImage(url: String, maxPx: Int, modifier: Modifier, fallback: @Composable () -> Unit) {
+internal fun FillImage(url: String, maxPx: Int, modifier: Modifier, fallback: @Composable () -> Unit) {
     val state = rememberNetImage(url, maxPx)
     if (state is NetImageState.Ready) {
         Image(state.bitmap, null, modifier, contentScale = ContentScale.Crop)
@@ -110,7 +114,7 @@ private fun FillImage(url: String, maxPx: Int, modifier: Modifier, fallback: @Co
 }
 
 @Composable
-private fun GradientFallback(modifier: Modifier = Modifier) {
+internal fun GradientFallback(modifier: Modifier = Modifier) {
     val s = MaterialTheme.colorScheme
     Box(modifier.background(Brush.verticalGradient(listOf(s.primaryContainer, s.tertiaryContainer.copy(alpha = 0.6f)))))
 }
@@ -127,6 +131,15 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
     val service = remember(username, apiKey, secret, sessionKey) { LastFmService(apiKey, username, secret, sessionKey) }
     val model = remember(type, name, artist, service) { DetailModel(type, name, artist, service, scope) }
     LaunchedEffect(model) { model.start() }
+    DisposableEffect(model) { onDispose { model.releasePreview() } }
+    LaunchedEffect(model.previewUrl) {
+        if (model.previewUrl != null) {
+            while (true) {
+                model.pollPreview()
+                delay(200)
+            }
+        }
+    }
     val image by rememberResolvedImage(type, name, model.artist, model.infoImage)
     val s = MaterialTheme.colorScheme
     val favorites = AppContainer.instance.state.favoritesEnabled
@@ -193,7 +206,24 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
             Spacer(Modifier.height(30.dp))
             PeriodRow(model.period) { model.changePeriod(it) }
             StatsRow(model)
-            LinksRow(model, leading = if (type == "tracks" && favorites) ({ LoveButton(model, image) }) else null)
+            val hasPlay = type == "tracks" && (model.previewUrl != null || model.previewLoading)
+            LinksRow(model, leading = if (type == "tracks" && favorites && !hasPlay) ({ LoveButton(model, image) }) else null)
+            if (hasPlay) {
+                M3ActionRow(
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    circle = if (favorites) ({ LoveButton(model, image) }) else null,
+                    pill = {
+                        M3PillButton(
+                            icon = if (model.previewPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            busy = model.previewLoading || model.previewBuffering,
+                            active = model.previewPlaying,
+                            progress = model.previewFraction,
+                            onTap = { model.togglePreview() },
+                            tooltip = tx("ui_play_preview"),
+                        )
+                    },
+                )
+            }
             if (model.tags.isNotEmpty()) TagsRow(model.tags)
             if (model.bio.isNotEmpty()) BioCard(model)
             when (type) {

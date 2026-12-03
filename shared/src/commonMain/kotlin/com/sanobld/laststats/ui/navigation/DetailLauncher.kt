@@ -35,3 +35,21 @@ object FolderAssignLauncher {
         opener?.invoke(name, artist, image)
     }
 }
+
+/** Opens the taste compatibility screen against a user. The compare screen sets [opener]. */
+object TasteCompareLauncher {
+    var opener: ((username: String) -> Unit)? = null
+
+    fun open(username: String) {
+        opener?.invoke(username)
+    }
+}
+
+/** Opens the achievements page. [username] is empty for the own account. The achievements page sets [opener]. */
+object AchievementsLauncher {
+    var opener: ((username: String) -> Unit)? = null
+
+    fun open(username: String = "") {
+        opener?.invoke(username)
+    }
+}

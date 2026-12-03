@@ -5,6 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.sanobld.laststats.AppContainer
 import com.sanobld.laststats.core.LocaleManager
+import com.sanobld.laststats.core.PreviewPlayer
+import com.sanobld.laststats.core.asItems
+import com.sanobld.laststats.core.createPreviewPlayer
+import com.sanobld.laststats.core.parseJson
+import com.sanobld.laststats.core.path
+import com.sanobld.laststats.core.text
+import com.sanobld.laststats.data.remote.ApiHttp
 import com.sanobld.laststats.core.sanitizeName
 import com.sanobld.laststats.data.model.Album
 import com.sanobld.laststats.data.model.Period
@@ -82,6 +89,15 @@ class DetailModel(
 
     var loveBusy by mutableStateOf(false)
 
+    var previewUrl by mutableStateOf<String?>(null)
+    var previewLoading by mutableStateOf(false)
+    var previewPlaying by mutableStateOf(false)
+    var previewFraction by mutableStateOf(0f)
+    var previewBuffering by mutableStateOf(false)
+    private var player: PreviewPlayer? = null
+    private var started = false
+    private var userPaused = false
+
     private var userJob: Job? = null
 
     fun start() {
@@ -94,7 +110,9 @@ class DetailModel(
             scope.launch { recentSongs = ArtistTracksService.recent(name, 10) }
         }
         if (type == "tracks") {
+            previewLoading = true
             scope.launch { loadLyrics() }
+            scope.launch { fetchPreview() }
         }
     }
 
@@ -262,5 +280,70 @@ class DetailModel(
             loveBusy = false
             done(ok)
         }
+    }
+
+    /** Looks for a 30 second preview on Deezer. */
+    private suspend fun fetchPreview() {
+        try {
+            val url = ApiHttp.url("api.deezer.com", "/search", mapOf("q" to "$name $startArtist", "limit" to "5"))
+            val res = ApiHttp.get(url, timeoutMs = 6_000)
+            if (res.status == 200) {
+                for (t in parseJson(res.text).path("data").asItems()) {
+                    val link = t.path("preview").text()
+                    if (link.isNotEmpty()) {
+                        previewUrl = link
+                        break
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // No preview: the play button stays hidden.
+        }
+        previewLoading = false
+    }
+
+    fun togglePreview() {
+        val url = previewUrl ?: return
+        val p = player ?: createPreviewPlayer().also { player = it }
+        if (started && !p.ended && !userPaused) {
+            p.pause()
+            userPaused = true
+        } else if (started && !p.ended) {
+            p.resume()
+            userPaused = false
+        } else {
+            p.load(url)
+            started = true
+            userPaused = false
+        }
+        previewPlaying = !userPaused
+    }
+
+    /** Called about five times a second while the page is open: copies the player state into the UI state. */
+    fun pollPreview() {
+        val p = player ?: return
+        val d = p.durationMs
+        previewFraction = if (d > 0) (p.positionMs.toFloat() / d).coerceIn(0f, 1f) else 0f
+        previewBuffering = started && !userPaused && !p.isPlaying && !p.ended
+        previewPlaying = started && !userPaused && !p.ended
+        if (p.ended) previewFraction = 0f
+        if (p.failed) {
+            p.release()
+            player = null
+            started = false
+            previewUrl = null
+            previewPlaying = false
+            previewBuffering = false
+        }
+    }
+
+    fun releasePreview() {
+        player?.release()
+        player = null
+        started = false
+        previewPlaying = false
+        previewBuffering = false
     }
 }

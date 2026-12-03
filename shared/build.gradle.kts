@@ -108,6 +108,7 @@ kotlin {
             dependencies {
                 api(libs.kotlinx.coroutines.swing)
                 implementation(libs.ktor.client.okhttp)
+                implementation(libs.jlayer)
             }
         }
     }
