@@ -117,9 +117,9 @@ private fun PageStack(nav: NavController) {
 internal fun TabContent(tab: AppTab) {
     when (tab) {
         AppTab.Dashboard -> com.sanobld.laststats.ui.screens.dashboard.DashboardPage()
+        AppTab.Charts -> com.sanobld.laststats.ui.screens.charts.ChartsPage()
         AppTab.Search,
         AppTab.Rankings,
-        AppTab.Charts,
         AppTab.History,
         AppTab.Settings,
         -> TabPending(tab)

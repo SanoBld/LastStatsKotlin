@@ -1,0 +1,257 @@
+package com.sanobld.laststats.ui.screens.charts
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sanobld.laststats.core.L
+import com.sanobld.laststats.core.fmtFull
+import com.sanobld.laststats.core.tx
+import com.sanobld.laststats.domain.ChartsEngine
+import com.sanobld.laststats.ui.theme.m3Clickable
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.todayIn
+import kotlin.math.sqrt
+import kotlinx.datetime.Clock
+
+@Composable
+private fun StreakTile(icon: String, label: String, value: String, unit: String, color: Color, modifier: Modifier) {
+    val s = MaterialTheme.colorScheme
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(color.copy(alpha = 0.12f)).padding(14.dp)) {
+        Text(icon, fontSize = 20.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value, fontSize = 32.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, color = color)
+            Spacer(Modifier.width(3.dp))
+            Text(unit, Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = color.copy(alpha = 0.75f))
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(label, fontSize = 10.sp, style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant)
+    }
+}
+
+/** Current and best daily streak, from the calendar map. */
+@Composable
+fun StreakCard(data: Map<String, Int>) {
+    val s = MaterialTheme.colorScheme
+    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+    val str = remember(data) { ChartsEngine.streaks(data, today) }
+    val ratio = if (str.best > 0) (str.current.toFloat() / str.best).coerceIn(0f, 1f) else 0f
+    val dim = s.onSurfaceVariant.copy(alpha = 0.5f)
+    Column(Modifier.fillMaxWidth().chartCard(s, null).padding(18.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            StreakTile("🔥", tx("ui_current_streak"), "${str.current}", tx("ui_d"), s.primary, Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            StreakTile("🏆", tx("ui_best_streak"), "${str.best}", tx("ui_d"), s.tertiary, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("0", fontSize = 9.sp, color = dim)
+            Box(Modifier.weight(1f).padding(horizontal = 10.dp).height(7.dp).clip(RoundedCornerShape(4.dp)).background(s.surfaceContainerHigh)) {
+                Box(
+                    Modifier.fillMaxWidth(ratio).height(7.dp).clip(RoundedCornerShape(4.dp))
+                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(s.primary.copy(alpha = 0.55f), s.primary))),
+                )
+            }
+            Text("${str.best}${tx("ui_d")}", fontSize = 9.sp, color = dim)
+        }
+        if (str.bestStart.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(tx("ui_best_streak_started_on", mapOf("bestStart" to str.bestStart)), fontSize = 9.sp, color = s.onSurfaceVariant.copy(alpha = 0.55f))
+        }
+    }
+}
+
+@Composable
+private fun YearPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val s = MaterialTheme.colorScheme
+    val bg by animateColorAsState(if (selected) s.primary else s.surfaceContainerHigh, tween(220))
+    Box(
+        Modifier.width(72.dp).height(36.dp).clip(RoundedCornerShape(18.dp)).background(bg)
+            .m3Clickable(onClick = onClick, shape = RoundedCornerShape(18.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (selected) s.onPrimary else s.onSurfaceVariant)
+    }
+}
+
+private fun dayKey(d: LocalDate): String = "${d.year}-${d.monthNumber.toString().padStart(2, '0')}-${d.dayOfMonth.toString().padStart(2, '0')}"
+
+private fun levelColor(s: ColorScheme, level: Int): Color =
+    if (level == 0) s.surfaceContainerHigh else lerp(s.primaryContainer, s.primary, 0.2f + 0.8f * (level - 1) / 3f)
+
+/** Day-by-day heatmap like a code contribution graph. Several years get a year picker. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun GhCalendar(data: Map<String, Int>, start: LocalDate, end: LocalDate) {
+    val s = MaterialTheme.colorScheme
+    var year by remember { mutableStateOf<Int?>(null) }
+    val years = remember(start, end) { (end.year downTo start.year).toList() }
+    val selected = year ?: years.first()
+    val (rs, re) = remember(year, start, end) {
+        if (years.size == 1) start to end
+        else if (selected == years.first()) {
+            var a = end.minus(364, DateTimeUnit.DAY)
+            if (a < start) a = start
+            a to end
+        } else {
+            var a = LocalDate(selected, 1, 1)
+            var b = LocalDate(selected, 12, 31)
+            if (a < start) a = start
+            if (b > end) b = end
+            a to b
+        }
+    }
+    var total = 0
+    var maxVal = 0
+    var d = rs
+    while (d <= re) {
+        val v = data[dayKey(d)] ?: 0
+        total += v
+        if (v > maxVal) maxVal = v
+        d = d.plus(1, DateTimeUnit.DAY)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val showYears = years.size > 1
+        val wide = maxWidth >= 720.dp && showYears
+        val selectorW = if (wide) 96.dp else 0.dp
+        val inner = maxWidth - selectorW - (if (wide) 12.dp else 0.dp) - 28.dp
+        val chips: @Composable () -> Unit = {
+            for (y in years) YearPill("$y", y == selected) { year = if (y == years.first()) null else y }
+        }
+        Column(Modifier.fillMaxWidth()) {
+            Text("${fmtFull(total)} ${L.dashScrobbles}", Modifier.padding(start = 2.dp, bottom = 10.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            if (showYears && !wide) {
+                Row(Modifier.padding(bottom = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+            }
+            val card: @Composable (Modifier) -> Unit = { mod ->
+                Column(mod.chartCard(s, null).padding(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 12.dp)) {
+                    HeatGrid(data, rs, re, maxVal, inner)
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                        Text(tx("ui_less"), fontSize = 10.sp, color = s.onSurfaceVariant)
+                        Spacer(Modifier.width(5.dp))
+                        for (i in 0 until 5) {
+                            Box(Modifier.padding(end = 3.dp).size(11.dp).clip(RoundedCornerShape(3.dp)).background(levelColor(s, i)))
+                        }
+                        Spacer(Modifier.width(2.dp))
+                        Text(tx("ui_more"), fontSize = 10.sp, color = s.onSurfaceVariant)
+                    }
+                }
+            }
+            if (wide) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    card(Modifier.weight(1f))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.width(selectorW), verticalArrangement = Arrangement.spacedBy(6.dp)) { chips() }
+                }
+            } else {
+                card(Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+private val GAP = 3.dp
+private val MIN_CELL = 10.dp
+private val MAX_CELL = 18.dp
+private val LABEL_W = 30.dp
+
+@Composable
+private fun HeatGrid(data: Map<String, Int>, rs: LocalDate, re: LocalDate, maxVal: Int, inner: Dp) {
+    val s = MaterialTheme.colorScheme
+    val sunday = rs.dayOfWeek.ordinal.let { (it + 1) % 7 }
+    val gridStart = rs.minus(sunday, DateTimeUnit.DAY)
+    val days = (re.toEpochDays() - gridStart.toEpochDays()).toInt() + 1
+    val weeks = (days + 6) / 7
+    val avail = inner - LABEL_W
+    val cell = ((avail - GAP * (weeks - 1)) / weeks).coerceIn(MIN_CELL, MAX_CELL)
+    val step = cell + GAP
+    val months = HashMap<Int, String>()
+    for (col in 0 until weeks) {
+        for (row in 0 until 7) {
+            val d = gridStart.plus(col * 7 + row, DateTimeUnit.DAY)
+            if (d.dayOfMonth == 1 && d >= rs && d <= re) months[col] = L.months.getOrElse(d.monthNumber) { "" }
+        }
+    }
+    if (!months.containsKey(0) && !months.containsKey(1) && !months.containsKey(2)) months[0] = L.months.getOrElse(rs.monthNumber) { "" }
+    val wd = L.weekdaysShort
+    val scroll = rememberScrollState()
+    LaunchedEffect(weeks) { scroll.scrollTo(scroll.maxValue) }
+    LaunchedEffect(scroll.maxValue) { if (scroll.value == 0) scroll.scrollTo(scroll.maxValue) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Column(Modifier.width(LABEL_W)) {
+            Spacer(Modifier.height(20.dp))
+            for (row in 0 until 7) {
+                val text = when (row) { 1 -> wd.getOrElse(0) { "" }; 3 -> wd.getOrElse(2) { "" }; 5 -> wd.getOrElse(4) { "" }; else -> "" }
+                Box(Modifier.height(step), contentAlignment = Alignment.CenterStart) { Text(text, maxLines = 1, fontSize = 11.sp, color = s.onSurfaceVariant) }
+            }
+        }
+        Box(Modifier.weight(1f).horizontalScroll(scroll)) {
+            Column(Modifier.width(step * weeks - GAP)) {
+                Box(Modifier.height(20.dp).fillMaxWidth()) {
+                    for ((col, name) in months) {
+                        Text(name, Modifier.offset(x = step * col), maxLines = 1, softWrap = false, fontSize = 11.sp, color = s.onSurfaceVariant)
+                    }
+                }
+                Row {
+                    for (col in 0 until weeks) {
+                        Column(Modifier.padding(end = if (col == weeks - 1) 0.dp else GAP)) {
+                            for (row in 0 until 7) {
+                                val d = gridStart.plus(col * 7 + row, DateTimeUnit.DAY)
+                                if (d < rs || d > re) {
+                                    Spacer(Modifier.size(width = cell, height = cell + GAP))
+                                } else {
+                                    val count = data[dayKey(d)] ?: 0
+                                    var level = 0
+                                    if (count > 0 && maxVal > 0) {
+                                        val r = sqrt(count.toDouble() / maxVal)
+                                        level = if (r > 0.75) 4 else if (r > 0.5) 3 else if (r > 0.25) 2 else 1
+                                    }
+                                    Box(Modifier.padding(bottom = GAP).size(cell).clip(RoundedCornerShape(3.dp)).background(levelColor(s, level)))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
