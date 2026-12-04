@@ -3,7 +3,7 @@ package com.sanobld.laststats.core
 object AppConstants {
     const val APP_NAME = "LastStats"
     const val DEFAULT_LOCALE = "fr"
-    const val DEFAULT_ACCENT_ARGB = 0xFF7C3AEDL
+    const val DEFAULT_ACCENT_ARGB = 0xFF6750A4L
 
     const val REPO_OWNER = "SanoBld"
     const val REPO_NAME = "LastStats"

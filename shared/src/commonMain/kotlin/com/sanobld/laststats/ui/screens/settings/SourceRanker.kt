@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.settings
 
+import com.sanobld.laststats.ui.components.ExpressiveSwitch
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -126,10 +127,10 @@ fun SourceRanker(
                         fontWeight = FontWeight.SemiBold,
                         color = if (isOn) scheme.onSurface else scheme.onSurfaceVariant,
                     )
-                    Switch(
+                    ExpressiveSwitch(
                         checked = isOn,
                         onCheckedChange = { v ->
-                            if (!v && on.size <= 1) return@Switch
+                            if (!v && on.size <= 1) return@ExpressiveSwitch
                             if (v) on.add(id) else on.remove(id)
                             emit()
                         },

@@ -47,6 +47,8 @@ val generateBuildKeys = tasks.register("generateBuildKeys") {
 kotlin {
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
+        // kotlinx-datetime 0.7 (needed by Material 3 1.9) moved Instant/Clock to kotlin.time.
+        optIn.add("kotlin.time.ExperimentalTime")
     }
 
     androidTarget {
@@ -68,7 +70,7 @@ kotlin {
             dependencies {
                 api(compose.runtime)
                 api(compose.foundation)
-                api(compose.material3)
+                api(libs.compose.material3)
                 api(compose.ui)
                 api(compose.components.resources)
                 api(compose.materialIconsExtended)

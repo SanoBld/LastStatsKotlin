@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.settings
 
+import com.sanobld.laststats.ui.components.ExpressiveSwitch
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -109,8 +110,8 @@ fun SettingTile(
     } else base
     Row(
         clickable
-            .heightIn(min = 64.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = 72.dp)
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
@@ -126,8 +127,7 @@ fun SettingTile(
         Column(Modifier.weight(1f)) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodyLarge,
                 color = if (danger) scheme.error else scheme.onSurface,
             )
             if (subtitleContent != null) {
@@ -137,7 +137,7 @@ fun SettingTile(
                 Spacer(Modifier.size(2.dp))
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                 )
             }
@@ -196,11 +196,10 @@ fun SettingSwitchRow(
         subtitle = subtitle,
         enabled = onChanged != null,
         trailing = {
-            Switch(
+            ExpressiveSwitch(
                 checked = value,
-                onCheckedChange = if (onChanged == null) null else ({ v -> haptic(M3Haptic.Selection); onChanged(v) }),
+                onCheckedChange = onChanged,
                 enabled = onChanged != null,
-                thumbContent = if (value) ({ Icon(Icons.Rounded.Check, null, Modifier.size(16.dp)) }) else null,
             )
         },
         onClick = if (onChanged == null) null else ({ onChanged(!value) }),

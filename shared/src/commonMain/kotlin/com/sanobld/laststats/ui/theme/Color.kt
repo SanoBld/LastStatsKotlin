@@ -15,7 +15,7 @@ import com.materialkolor.scheme.SchemeNeutral
 import com.materialkolor.scheme.SchemeTonalSpot
 import com.materialkolor.scheme.SchemeVibrant
 
-val DefaultAccent = Color(0xFF7C3AED)
+val DefaultAccent = Color(0xFF6750A4)
 
 /** Named accents shown in the pickers, in display order. */
 val AccentSwatches: Map<String, Color> = linkedMapOf(
@@ -237,9 +237,26 @@ fun applyColorHarmony(s: ColorScheme, harmony: String, dark: Boolean): ColorSche
     else -> monochromeAccents(s, dark)
 }
 
-/** Builds the app colour scheme for a seed and a harmony style. */
+/**
+ * Builds the app colour scheme for a seed and a harmony style, the way Metrolist does it:
+ * material-color-utilities with the 2025 Material 3 Expressive colour spec.
+ */
 fun buildAppScheme(seed: Color, dark: Boolean, harmony: String): ColorScheme {
-    val base = neutralizeIfGraySeed(schemeOf(dynamicSchemeFor(seed, dark, harmony), dark), seed)
+    val style = when (harmony) {
+        "vivid" -> com.materialkolor.PaletteStyle.Vibrant
+        "soft" -> com.materialkolor.PaletteStyle.Neutral
+        "expressive" -> com.materialkolor.PaletteStyle.Expressive
+        else -> com.materialkolor.PaletteStyle.TonalSpot
+    }
+    val generated = runCatching {
+        com.materialkolor.dynamicColorScheme(
+            seedColor = seed,
+            isDark = dark,
+            style = style,
+            specVersion = com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.SPEC_2025,
+        )
+    }.getOrElse { schemeOf(dynamicSchemeFor(seed, dark, harmony), dark) }
+    val base = neutralizeIfGraySeed(generated, seed)
     return applyColorHarmony(base, harmony, dark)
 }
 
@@ -257,18 +274,19 @@ fun harmonizeErrorColors(s: ColorScheme): ColorScheme {
 fun buildSystemScheme(system: ColorScheme, harmony: String, dark: Boolean): ColorScheme =
     applyColorHarmony(neutralizeIfGraySchemeItself(harmonizeErrorColors(system)), harmony, dark)
 
-/** Pure black surfaces for OLED screens. */
+/** Pure black surfaces for OLED screens (Metrolist "pure black"). */
 fun applyOled(dark: ColorScheme, harmony: String): ColorScheme {
     val oled = dark.copy(
         background = Color.Black,
         surface = Color.Black,
         surfaceDim = Color.Black,
-        surfaceBright = Color(0xFF1C1C1C),
+        surfaceBright = Color.Black,
+        surfaceVariant = Color.Black,
         surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = Color(0xFF080808),
-        surfaceContainer = Color(0xFF0D0D0D),
-        surfaceContainerHigh = Color(0xFF141414),
-        surfaceContainerHighest = Color(0xFF1C1C1C),
+        surfaceContainerLow = Color.Black,
+        surfaceContainer = Color.Black,
+        surfaceContainerHigh = Color.Black,
+        surfaceContainerHighest = Color.Black,
     )
     return if (harmony == "tinted") tintNeutrals(oled, true) else oled
 }

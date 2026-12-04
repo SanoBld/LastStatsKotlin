@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.setup
 
+import com.sanobld.laststats.ui.components.ExpressiveSwitch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -649,7 +650,7 @@ private fun SwitchRow(checked: Boolean, onChange: (Boolean) -> Unit, label: Stri
     ) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = null)
+        ExpressiveSwitch(checked = checked, onCheckedChange = null)
     }
 }
 

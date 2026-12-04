@@ -311,20 +311,12 @@ fun SkeletonList(
 
 // ── Loading indicator: Material 3 Expressive (shapes that morph while they turn) ──
 
-/** Morphs between the shapes of the loader, built once. */
-private val loaderMorphs: List<androidx.graphics.shapes.Morph> by lazy {
-    val seq = com.sanobld.laststats.ui.theme.MaterialShapes.LoaderSequence
-    seq.indices.map { androidx.graphics.shapes.Morph(seq[it], seq[(it + 1) % seq.size]) }
-}
-
-/** One morph step, as in the Material 3 loading indicator. */
-private const val LOADER_STEP_MS = 650
-
 /**
  * The loader of the whole app: the Material 3 Expressive loading indicator.
  * [color] null draws the shape in a round container; a colour draws only the shape (for buttons).
  * [progress] drives it from outside (pull to refresh).
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun M3LoadingIndicator(
     modifier: Modifier = Modifier,
@@ -333,32 +325,18 @@ fun M3LoadingIndicator(
     progress: (() -> Float)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val reduced = LocalReducedMotion.current
-    val steps = loaderMorphs.size
-    val loop = com.sanobld.laststats.ui.theme.rememberLoop(LOADER_STEP_MS * steps, enabled = progress == null)
-    val container = if (color == null) scheme.primaryContainer else null
-    val shapeColor = color ?: if (container != null) scheme.onPrimaryContainer else scheme.primary
     val description = tx("a11y_loading")
-    val path = remember { Path() }
-    Canvas(modifier.size(size).semantics { contentDescription = description }) {
-        val side = min(this.size.width, this.size.height)
-        val c = Offset(this.size.width / 2f, this.size.height / 2f)
-        if (container != null) drawCircle(container, side / 2f, c)
-        val f = progress?.let { it() * steps } ?: if (reduced) 0f else loop.value * steps
-        val i = ((floor(f).toInt() % steps) + steps) % steps
-        val local = f - floor(f)
-        // Each step: hold a moment, then a springy morph (a little overshoot) into the next shape.
-        val m = if (local < 0.3f) 0f else M3Motion.SpatialDefault.transform((local - 0.3f) / 0.7f)
-        // A quarter turn with every morph plus a slow constant spin. Continuous at every step
-        // and over the whole loop (7 steps: 630° + 90° = two full turns).
-        val rotation = floor(f) * 90f + m * 90f + f * (90f / steps)
-        val shapeSide = side * (if (container != null) 0.79f else 1f) * 0.9f
-        path.reset()
-        com.sanobld.laststats.ui.theme.appendCubics(
-            path, loaderMorphs[i].asCubics(m), Size(shapeSide, shapeSide), rotation,
-            Offset(c.x - shapeSide / 2f, c.y - shapeSide / 2f),
+    val m = modifier.size(size).semantics { contentDescription = description }
+    when {
+        color == null && progress == null -> androidx.compose.material3.ContainedLoadingIndicator(
+            modifier = m, containerColor = scheme.primaryContainer, indicatorColor = scheme.onPrimaryContainer,
         )
-        drawPath(path, shapeColor)
+        color == null -> androidx.compose.material3.ContainedLoadingIndicator(
+            progress = progress!!, modifier = m,
+            containerColor = scheme.primaryContainer, indicatorColor = scheme.onPrimaryContainer,
+        )
+        progress == null -> androidx.compose.material3.LoadingIndicator(modifier = m, color = color)
+        else -> androidx.compose.material3.LoadingIndicator(progress = progress, modifier = m, color = color)
     }
 }
 
@@ -458,116 +436,40 @@ fun M3LinearProgress(
     }
 }
 
-/**
- * Pull to refresh with the app's own loader. Pull down at the top: the loader fades in and turns a little
- * more with every bit you pull. Let go past the mark: it spins while [onRefresh] runs, then fades out.
- */
+/** Pull to refresh: Material 3 PullToRefreshBox with the expressive loading indicator, as in Metrolist. */
 @Composable
 fun M3Refresh(
     onRefresh: suspend () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val density = LocalDensity.current
-    val trigger = with(density) { 80.dp.toPx() }
-    val maxPull = trigger * 1.6f
-    val reduced = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
-    var pull by remember { mutableFloatStateOf(0f) }
     var refreshing by remember { mutableStateOf(false) }
-    val visible = remember { Animatable(0f) }
-    val spin = remember { Animatable(0f) }
-
-    fun setPull(v: Float) {
-        pull = v
-        if (v > 6f) {
-            scope.launch { if (visible.value < 1f) visible.animateTo(1f, tween(220)) }
-            scope.launch { spin.snapTo((v / trigger * 0.75f).coerceIn(0f, 1f)) }
-        } else if (visible.value > 0f) {
-            scope.launch { visible.animateTo(0f, tween(220)) }
-        }
-    }
-
-    fun release() {
-        pull = 0f
-        scope.launch { visible.animateTo(0f, tween(220)) }
-    }
-
-    fun run() {
-        refreshing = true
-        pull = trigger
-        scope.launch {
-            val spinner = launch {
-                if (!reduced) {
-                    while (true) {
-                        spin.snapTo(0f)
-                        spin.animateTo(1f, tween(3600, easing = LinearEasing))
+    val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            if (!refreshing) {
+                refreshing = true
+                scope.launch {
+                    try {
+                        onRefresh()
+                    } finally {
+                        refreshing = false
                     }
                 }
             }
-            try {
-                onRefresh()
-            } finally {
-                visible.animateTo(0f, tween(220))
-                spinner.cancel()
-                pull = 0f
-                refreshing = false
-            }
-        }
-    }
-
-    val connection = remember(trigger, maxPull) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                // Pushing back up while pulled: use the movement to shrink the pull first.
-                if (!refreshing && source == NestedScrollSource.UserInput && pull > 0f && available.y < 0f) {
-                    val used = max(available.y, -pull)
-                    setPull(pull + used)
-                    return Offset(0f, used)
-                }
-                return Offset.Zero
-            }
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                // The list is at the top and the finger keeps pulling down.
-                if (!refreshing && source == NestedScrollSource.UserInput && available.y > 0f) {
-                    setPull((pull + available.y * 0.6f).coerceIn(0f, maxPull))
-                    return Offset(0f, available.y)
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                if (!refreshing && pull > 0f) {
-                    if (pull >= trigger) run() else release()
-                    return available
-                }
-                return Velocity.Zero
-            }
-        }
-    }
-
-    Box(modifier.nestedScroll(connection)) {
+        },
+        state = state,
+        modifier = modifier,
+        indicator = {
+            RefreshIndicator(
+                state = state,
+                isRefreshing = refreshing,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding(),
+            )
+        },
+    ) {
         content()
-        val v = M3Motion.EaseOut.transform(visible.value.coerceIn(0f, 1f))
-        if (v > 0f) {
-            Box(
-                Modifier
-                    .statusBarsPadding()
-                    .padding(top = 8.dp)
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = v
-                        val dy = if (refreshing) 28.dp.toPx() else (pull * 0.6f).coerceIn(0f, 56.dp.toPx())
-                        translationY = dy - 20.dp.toPx()
-                        val sc = 0.5f + 0.5f * v
-                        scaleX = sc
-                        scaleY = sc
-                    },
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                M3LoadingIndicator(size = 36.dp, progress = { spin.value })
-            }
-        }
     }
 }

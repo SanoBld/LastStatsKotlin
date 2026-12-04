@@ -256,7 +256,7 @@ fun SettingsSection(label: String, modifier: Modifier = Modifier, content: Setti
             style = MaterialTheme.typography.titleSmall,
             color = scheme.primary,
             fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 32.dp, bottom = 12.dp),
         )
         scope.rows.forEachIndexed { i, r ->
             M3SegmentTile(index = i, count = scope.rows.size) { r() }

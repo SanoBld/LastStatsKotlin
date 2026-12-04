@@ -112,7 +112,7 @@ fun Modifier.m3Clickable(
     onLongClick: (() -> Unit)? = null,
     shape: Shape = RoundedCornerShape(PressRadius),
     enabled: Boolean = true,
-    bounce: Boolean = true,
+    bounce: Boolean = false,
     bounceScale: Float = BOUNCE_SCALE,
     captureOrigin: Boolean = false,
     role: Role? = null,
@@ -126,7 +126,7 @@ fun Modifier.m3Clickable(
         animationSpec = M3Motion.spatialFast(),
         label = "bounce",
     )
-    val indication = rememberPressIndication()
+    val indication = androidx.compose.material3.ripple()
     val bounds = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
     this
         .graphicsLayer {

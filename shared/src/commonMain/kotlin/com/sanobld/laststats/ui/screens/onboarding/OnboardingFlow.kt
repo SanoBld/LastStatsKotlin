@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.onboarding
 
+import com.sanobld.laststats.ui.components.ExpressiveSwitch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -431,7 +432,7 @@ private fun OnbSwitch(
             }
         }
         Spacer(Modifier.size(12.dp))
-        Switch(checked = value, onCheckedChange = null)
+        ExpressiveSwitch(checked = value, onCheckedChange = null)
     }
 }
 

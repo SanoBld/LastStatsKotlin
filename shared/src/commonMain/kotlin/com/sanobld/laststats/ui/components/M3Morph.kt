@@ -30,6 +30,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -241,18 +243,27 @@ fun M3SegmentTile(
     selected: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    // Metrolist settings rows: 20/5 dp group corners, a pressed row rounds all its corners.
+    var pressed by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
-    M3ShapeMorph(
-        radius = m3SegmentCorners(index, count),
-        color = if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh,
-        modifier = modifier.padding(bottom = 4.dp),
+    val color by animateColorAsState(
+        if (selected) scheme.primaryContainer else scheme.settingsRowContainerColor(pressed),
+        motionEffects<Color>(), label = "tile",
+    )
+    val shape = segmentedGroupShape(index == 0, index == count - 1, pressed)
+    Box(
+        modifier
+            .padding(bottom = 4.dp)
+            .clip(shape)
+            .background(color)
+            .observePress { pressed = it },
         content = content,
     )
 }
 
 // ── Chip ─────────────────────────────────────────────────────────────────────
 
-/** Animated chip. Chosen: pill and primary colour. Not chosen: soft square. */
+/** Filter chip: Metrolist's ExpressiveFilterChip (a Material 3 Expressive toggle button). */
 @Composable
 fun M3Chip(
     label: String,
@@ -262,42 +273,32 @@ fun M3Chip(
     icon: ImageVector? = null,
     compact: Boolean = false,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val fg by animateColorAsState(
-        if (selected) scheme.onPrimary else scheme.onSurfaceVariant, motionEffects<Color>(), label = "fg",
-    )
-    M3MorphSurface(
-        rest = M3Corners.all(if (selected) 20.dp else 10.dp),
-        pressed = M3Corners.all(8.dp),
-        restScale = if (selected) 1f else 0.98f,
-        height = if (compact) 32.dp else 40.dp,
-        color = if (selected) scheme.primary else scheme.primaryContainer.copy(alpha = 0.55f),
-        padding = PaddingValues(horizontal = if (compact) 12.dp else 16.dp),
+    val haptic = rememberHaptics()
+    ExpressiveFilterChip(
+        selected = selected,
+        onClick = { haptic(M3Haptic.Selection); onSelected?.invoke(!selected) },
+        enabled = onSelected != null,
         modifier = modifier,
-        onClick = if (onSelected == null) null else ({ onSelected(!selected) }),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        label = {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
             }
             Text(
                 label,
-                color = fg,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
+        },
+    )
 }
 
 // ── Segmented button ─────────────────────────────────────────────────────────
 
 class M3Segment<T>(val value: T, val label: String? = null, val icon: ImageVector? = null)
 
-/** Segments side by side. The chosen one is a full pill, the others are round outside and square inside. */
+/** Segments side by side: Metrolist's SegmentedToggle (connected Material 3 Expressive toggle buttons). */
 @Composable
 fun <T> M3SegmentedButton(
     segments: List<M3Segment<T>>,
@@ -305,49 +306,14 @@ fun <T> M3SegmentedButton(
     onSelectionChanged: ((Set<T>) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val n = segments.size
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        segments.forEachIndexed { i, s ->
-            val sel = s.value in selected
-            val fg by animateColorAsState(
-                if (sel) scheme.onPrimary else scheme.onSurfaceVariant, motionEffects<Color>(), label = "fg",
-            )
-            val rest = if (sel) {
-                M3Corners.all(24.dp)
-            } else {
-                M3Corners.horizontal(if (i == 0) 24.dp else 8.dp, if (i == n - 1) 24.dp else 8.dp)
-            }
-            M3MorphSurface(
-                rest = rest,
-                pressed = M3Corners.all(12.dp),
-                pressedScale = 0.96f,
-                height = 48.dp,
-                color = if (sel) scheme.primary else scheme.surfaceContainerHigh,
-                padding = PaddingValues(horizontal = 8.dp),
-                haptic = if (sel) null else M3Haptic.Selection,
-                modifier = Modifier.weight(1f),
-                onClick = if (onSelectionChanged == null) null else ({ onSelectionChanged(setOf(s.value)) }),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    if (s.icon != null) {
-                        Icon(s.icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
-                        if (s.label != null) Spacer(Modifier.width(6.dp))
-                    }
-                    if (s.label != null) {
-                        Text(
-                            s.label,
-                            color = fg,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    SegmentedToggle(
+        selectedIndex = segments.indexOfFirst { it.value in selected },
+        labels = segments.map { it.label },
+        icons = segments.map { it.icon },
+        enabled = onSelectionChanged != null,
+        modifier = modifier,
+        onSelected = { i -> onSelectionChanged?.invoke(setOf(segments[i].value)) },
+    )
 }
 
 /** Tab switch built from the segmented button. Pages follow [selectedIndex]. */

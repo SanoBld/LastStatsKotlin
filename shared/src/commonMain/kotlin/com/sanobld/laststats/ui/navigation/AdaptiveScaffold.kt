@@ -35,8 +35,8 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -145,6 +145,7 @@ fun AdaptiveScaffold(
 
 // ── Phone: bottom bar ────────────────────────────────────────────────────────
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NarrowLayout(
     selectedIndex: Int,
@@ -156,11 +157,11 @@ private fun NarrowLayout(
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            NavigationBar {
+            ShortNavigationBar {
                 for (i in 0 until AppTab.NARROW_COUNT) {
                     val tab = AppTab.entries[i]
                     val selected = i == selectedIndex
-                    NavigationBarItem(
+                    ShortNavigationBarItem(
                         selected = selected,
                         onClick = { onSelect(i) },
                         icon = {
@@ -174,7 +175,6 @@ private fun NarrowLayout(
                         } else {
                             null
                         },
-                        alwaysShowLabel = showLabels,
                     )
                 }
             }

@@ -84,9 +84,9 @@ private fun resolveColorScheme(dark: Boolean): ColorScheme {
     }
 }
 
-/** Slow fade when the colours change (500 ms, ease in out). */
+/** Colours change with the motion scheme's effects spring (as in Metrolist). */
 @Composable
-private fun animatedScheme(target: ColorScheme): ColorScheme {
+private fun animatedScheme(target: ColorScheme, spec: androidx.compose.animation.core.FiniteAnimationSpec<Float>): ColorScheme {
     var from by remember { mutableStateOf(target) }
     var to by remember { mutableStateOf(target) }
     val progress = remember { Animatable(1f) }
@@ -95,11 +95,12 @@ private fun animatedScheme(target: ColorScheme): ColorScheme {
         from = lerpScheme(from, to, progress.value)
         to = target
         progress.snapTo(0f)
-        progress.animateTo(1f, tween(500, easing = M3Motion.EaseInOut))
+        progress.animateTo(1f, spec)
     }
     return lerpScheme(from, to, progress.value)
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LastStatsTheme(content: @Composable () -> Unit) {
     val container = AppContainer.instance
@@ -115,15 +116,22 @@ fun LastStatsTheme(content: @Composable () -> Unit) {
     val systemAnimsOff by rememberSystemAnimationsDisabled()
 
     val dark = isDarkFor(mode, isSystemInDarkTheme())
-    val scheme = animatedScheme(resolveColorScheme(dark))
+    val motionScheme = remember { androidx.compose.material3.MotionScheme.expressive() }
+    val scheme = animatedScheme(resolveColorScheme(dark), motionScheme.defaultEffectsSpec())
     val typography = remember(fontKey, customFamily) {
         appTypography(FontCatalog.familyFor(fontKey, customFamily))
     }
     val reduced = systemAnimsOff || eco
     val blurOn = blurSetting && !eco
 
-    MaterialTheme(colorScheme = scheme, typography = typography, shapes = AppShapes) {
-        val indication = rememberPressIndication()
+    // Material 3 Expressive, as Metrolist: expressive motion scheme (springs) for every component.
+    androidx.compose.material3.MaterialExpressiveTheme(
+        colorScheme = scheme,
+        typography = typography,
+        shapes = AppShapes,
+        motionScheme = motionScheme,
+    ) {
+        val indication = androidx.compose.material3.ripple()
         CompositionLocalProvider(
             LocalIsDarkTheme provides dark,
             LocalReducedMotion provides reduced,
