@@ -70,10 +70,15 @@ fun PageScaffold(
             } else {
                 LargeFlexibleTopAppBar(
                     title = {
+                        // Long titles ("Music compatibility", "Achievements" in some languages) were cut:
+                        // they take a smaller size and may use two lines
+                        val long = title.length > 14
                         Text(
                             title,
-                            maxLines = 1,
+                            maxLines = if (long) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
+                            style = if (long) MaterialTheme.typography.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            else androidx.compose.material3.LocalTextStyle.current,
                             modifier = Modifier.semantics { heading() },
                         )
                     },

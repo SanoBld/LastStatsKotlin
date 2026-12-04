@@ -37,6 +37,11 @@ object DataCache {
         "loved" to 60,
         "friends" to 5,
         "search" to 10,
+        // Last.fm answers cached by LastFmService
+        "lfm_fast" to 5,
+        "lfm_mid" to 15,
+        "lfm_chart" to 180,
+        "lfm_slow" to 720,
     )
     private const val DEFAULT_TTL_MINUTES = 30
 

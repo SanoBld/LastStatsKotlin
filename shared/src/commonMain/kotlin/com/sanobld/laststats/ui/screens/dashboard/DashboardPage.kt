@@ -1,6 +1,8 @@
 package com.sanobld.laststats.ui.screens.dashboard
 
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import com.sanobld.laststats.core.launchSafely
@@ -359,14 +361,32 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
         HeaderBackground(headerUrl, state.nowPlaying)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)))))
         if (yearRecapSeason()) {
+            // Bubble that pops in with a bounce (Metrolist style) from January 1st, midnight
+            val pop = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(350)
+                pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 380f))
+            }
+            val wiggle = com.sanobld.laststats.ui.theme.rememberLoop(2400)
             Row(
-                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp).clip(RoundedCornerShape(50))
-                    .background(scheme.primaryContainer.copy(alpha = 0.85f)).clickable(onClick = onYearRecap).padding(horizontal = 12.dp, vertical = 7.dp),
+                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
+                    .graphicsLayer {
+                        val k = pop.value
+                        scaleX = k
+                        scaleY = k
+                        alpha = k.coerceIn(0f, 1f)
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)
+                        rotationZ = kotlin.math.sin(wiggle.value * 2f * kotlin.math.PI.toFloat()) * 2.5f
+                    }
+                    .shadow(6.dp, RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(50))
+                    .background(scheme.primary).clickable(onClick = onYearRecap).padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Celebration, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Celebration, null, tint = scheme.onPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(tx("yr_title"), color = scheme.onPrimaryContainer, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                val y = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year - 1
+                Text(tx("yr_bubble", mapOf("year" to "$y")), color = scheme.onPrimary, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
         if (bell) {
@@ -390,13 +410,16 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
         // Room on the right for the bell, so a long greeting never runs under it
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = if (bell) 68.dp else 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             val avatar = user?.image?.real.orEmpty()
-            Box(
-                Modifier.size(64.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.3f))
-                    .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape).clickable(onClick = onAvatar),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (avatar.isNotEmpty()) Box(Modifier.fillMaxSize().clip(CircleShape)) { M3NetImage(url = avatar, size = 64.dp, modifier = Modifier.fillMaxSize()) }
-                else Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(28.dp))
+            // The profile picture in the same Material You shape as every other picture
+            Box(Modifier.m3Clickable(onAvatar, shape = CircleShape)) {
+                M3NetImage(
+                    url = avatar, size = 64.dp, seed = bigName,
+                    fallback = {
+                        Box(Modifier.fillMaxSize().background(scheme.primary.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                        }
+                    },
+                )
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -492,18 +515,22 @@ private fun FriendsRow(friends: List<FriendEntry>) {
             ) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(60.dp)) {
-                        Box(
-                            Modifier.fillMaxSize().clip(CircleShape)
-                                .background(if (listening) scheme.onPrimary.copy(alpha = 0.2f) else scheme.primary.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (f.avatarUrl.isNotEmpty()) M3NetImage(url = f.avatarUrl, size = 60.dp, modifier = Modifier.fillMaxSize())
-                            else Text(
-                                f.username.take(1).uppercase().ifEmpty { "?" },
-                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
-                                color = if (listening) scheme.onPrimary else scheme.primary,
-                            )
-                        }
+                        // Just the picture in its Material You shape (no circle behind it)
+                        M3NetImage(
+                            url = f.avatarUrl, size = 60.dp, seed = f.username,
+                            fallback = {
+                                Box(
+                                    Modifier.fillMaxSize().background(if (listening) scheme.onPrimary.copy(alpha = 0.2f) else scheme.primary.copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        f.username.take(1).uppercase().ifEmpty { "?" },
+                                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
+                                        color = if (listening) scheme.onPrimary else scheme.primary,
+                                    )
+                                }
+                            },
+                        )
                         Box(
                             Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape)
                                 .background(if (listening) scheme.primary else scheme.surfaceContainerHigh)

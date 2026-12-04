@@ -27,7 +27,10 @@ fun ArtistSections(model: DetailModel) {
         val shown = if (hasPopular && hasRecent) tab else if (hasPopular) 0 else 1
         SectionHeader(L.detailTopTracks)
         if (hasPopular && hasRecent) {
-            M3TabSwitch(listOf(tx("art_popular"), tx("art_recent")), tab, { tab = it })
+            M3TabSwitch(
+                listOf(tx("art_popular"), tx("art_recent")), tab, { tab = it },
+                icons = listOf(androidx.compose.material.icons.Icons.Rounded.Whatshot, androidx.compose.material.icons.Icons.Rounded.History),
+            )
         }
         com.sanobld.laststats.ui.theme.M3Switcher(shown, Modifier.padding(horizontal = 16.dp)) { shownTab ->
         Column {

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.luminance
+import com.sanobld.laststats.ui.theme.toShape
 import com.sanobld.laststats.ui.theme.softBlur
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.animateContentSize
@@ -349,15 +350,15 @@ fun DetailViewerPage(model: DetailModel, image: String, nav: NavController) {
             val glow by androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0f, androidx.compose.animation.core.tween(300), label = "glow")
             val pulse = com.sanobld.laststats.ui.theme.rememberLoop(2800, enabled = playing)
             if (glow > 0.01f) {
+                // Radial light instead of a blur effect (the blur crashed some phones while playing)
                 Box(
-                    Modifier.size(w * 0.9f, h * 0.9f).graphicsLayer {
+                    Modifier.size(w * 1.25f, h * 1.25f).graphicsLayer {
                         val k = 1f - kotlin.math.abs(pulse.value * 2f - 1f)
                         val sc = 0.85f + 0.15f * k
                         scaleX = sc
                         scaleY = sc
                         alpha = glow
-                        softBlur(40f * density)
-                    }.background(s.primary.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape),
+                    }.background(Brush.radialGradient(listOf(s.primary.copy(alpha = 0.45f), Color.Transparent))),
                 )
             }
             // Taps on the card do not reach the background (which closes the page).
@@ -560,11 +561,18 @@ private fun ViewerPlayButton(model: DetailModel) {
     )
     val spin = com.sanobld.laststats.ui.theme.rememberLoop(9000, enabled = playing)
     Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+        // Official M3 cookie turning while it plays; no per-frame shape morph (lighter, no crash)
+        val cookie = remember { com.sanobld.laststats.ui.theme.MaterialShapes.Cookie9.toShape() }
         Box(
             Modifier.size(76.dp)
-                .graphicsLayer { rotationZ = spin.value * 360f }
-                .shadow(14.dp, com.sanobld.laststats.ui.theme.CookieShape(8, amp / 2.8f))
-                .background(s.primaryContainer, com.sanobld.laststats.ui.theme.CookieShape(8, amp / 2.8f))
+                .graphicsLayer {
+                    rotationZ = spin.value * 360f
+                    val k = 1f + amp * 0.3f
+                    scaleX = k
+                    scaleY = k
+                }
+                .shadow(14.dp, cookie)
+                .background(s.primaryContainer, cookie)
                 .m3Clickable({ if (!model.previewLoading) model.togglePreview() }, shape = androidx.compose.foundation.shape.CircleShape),
         )
         if (model.previewLoading || model.previewBuffering) {
@@ -579,10 +587,11 @@ private fun ViewerPlayButton(model: DetailModel) {
 
 @Composable
 private fun DetailShare(model: DetailModel, image: String, onDone: () -> Unit) {
+    val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
     val layer = rememberGraphicsLayer()
     val width = 360.dp
     LaunchedEffect(Unit) {
-        delay(1500)
+        shareWait.awaitReady()
         try {
             val bmp: ImageBitmap = layer.toImageBitmap()
             AppShare.shareBytes("laststats_${model.name.take(24).replace(' ', '_')}.png", encodePng(bmp), mime = "image/png")
@@ -598,6 +607,7 @@ private fun DetailShare(model: DetailModel, image: String, onDone: () -> Unit) {
                 drawLayer(layer)
             },
         ) {
+ com.sanobld.laststats.ui.components.ShareContent(shareWait) {
             ShareCardFrame(
                 width = width, title = model.name, badge = typeLabel(model.type),
                 footer = if (model.type == "artists") "" else model.artist,
@@ -614,6 +624,7 @@ private fun DetailShare(model: DetailModel, image: String, onDone: () -> Unit) {
                 }
             }
         }
+}
     }
 }
 
@@ -623,7 +634,7 @@ private fun DetailShare(model: DetailModel, image: String, onDone: () -> Unit) {
  * The shape (pill, squircle, leaf or arch) depends on the title, as in the original app.
  */
 @Composable
-private fun TitleBubble(title: String, artist: String) {
+internal fun TitleBubble(title: String, artist: String) {
     val s = MaterialTheme.colorScheme
     val h = 52.dp
     val shape = remember(title) {

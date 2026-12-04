@@ -1,5 +1,11 @@
 package com.sanobld.laststats.ui.screens.recap
 
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Headphones
+import com.sanobld.laststats.ui.theme.toShape
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -170,37 +176,21 @@ fun RecapStoryPage(initialPeriod: Int, nav: NavController) {
             ),
         )
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            // Story style progress segments
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp)) {
-                for (i in 0 until 3) {
-                    val h by animateDpAsState(if (i == period) 8.dp else 4.dp, label = "seg")
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { period = i }
-                            .padding(vertical = 6.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .padding(horizontal = 3.dp)
-                                .fillMaxWidth()
-                                .height(h)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(if (i == period) scheme.primary else scheme.primary.copy(alpha = 0.25f)),
-                        )
-                    }
-                }
-            }
-            // Close, period name and share
-            Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Close and share, then the period as an M3 Expressive button group (the selected one grows)
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalIconButton(onClick = { nav.pop() }) { Icon(Icons.Rounded.Close, null) }
-                Spacer(Modifier.width(8.dp))
-                Text(labels[period], style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
                 FilledTonalIconButton(onClick = { sharing = true }, enabled = d != null && d.count > 0 && !sharing) {
                     if (sharing) M3Spinner(Modifier.size(20.dp), color = scheme.onSurface)
-                    else Icon(Icons.Rounded.IosShare, L.commonShare, tint = scheme.onSurface)
+                    else Icon(Icons.Rounded.IosShare, L.commonShare)
                 }
             }
+            com.sanobld.laststats.ui.components.M3TabSwitch(
+                labels = labels,
+                selectedIndex = period,
+                onSelect = { period = it },
+                icons = listOf(Icons.Rounded.Today, Icons.Rounded.DateRange, Icons.Rounded.CalendarMonth),
+            )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     st.loading && d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { M3Loader() }
@@ -221,12 +211,6 @@ fun RecapStoryPage(initialPeriod: Int, nav: NavController) {
                         StoryBody(shown, p, c, { category = it })
                     }
                 }
-            }
-            // Previous and next period
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp)) {
-                NavButton(Icons.Rounded.ChevronLeft, period > 0) { period -= 1 }
-                Spacer(Modifier.weight(1f))
-                NavButton(Icons.Rounded.ChevronRight, period < 2) { period += 1 }
             }
         }
     }
@@ -284,7 +268,17 @@ private fun StoryBody(d: RecapData, period: Int, category: Int, onCategory: (Int
             .padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp),
     ) {
         FadeInUp {
-            Text("${d.count}", color = scheme.onSurface, fontSize = 64.sp, fontWeight = FontWeight.Black, lineHeight = 64.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val cookie = remember { com.sanobld.laststats.ui.theme.MaterialShapes.Cookie9.toShape() }
+                val spin = com.sanobld.laststats.ui.theme.rememberLoop(24000)
+                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = spin.value * 360f }.clip(cookie).background(scheme.primaryContainer))
+                    Icon(Icons.Rounded.Headphones, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                val shown by androidx.compose.animation.core.animateIntAsState(d.count, tween(900, easing = com.sanobld.laststats.ui.theme.M3Motion.EmphasizedDecelerate), label = "count")
+                Text("$shown", color = scheme.onSurface, fontSize = 60.sp, fontWeight = FontWeight.Black, lineHeight = 60.sp)
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(L.recapScrobbles, color = scheme.onSurfaceVariant, fontSize = 14.sp)
@@ -310,11 +304,13 @@ private fun StoryBody(d: RecapData, period: Int, category: Int, onCategory: (Int
         Spacer(Modifier.height(22.dp))
         if (d.bars.isNotEmpty()) BarChart(d)
         Spacer(Modifier.height(26.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            M3Chip(L.recapArtists, category == 0, { onCategory(0) })
-            M3Chip(L.recapTracks, category == 1, { onCategory(1) })
-            if (period != 0) M3Chip(L.recapTopAlbum, category == 2, { onCategory(2) })
-        }
+        com.sanobld.laststats.ui.components.M3TabSwitch(
+            labels = if (period != 0) listOf(L.recapArtists, L.recapTracks, L.recapTopAlbum) else listOf(L.recapArtists, L.recapTracks),
+            selectedIndex = category,
+            onSelect = onCategory,
+            icons = listOf(Icons.Rounded.Mic, Icons.Rounded.MusicNote, Icons.Rounded.Album),
+            padding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+        )
         Spacer(Modifier.height(18.dp))
         if (podium.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
@@ -341,8 +337,11 @@ private fun oneDecimal(v: Double): String {
 private fun StatChip(label: String, value: String, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier.clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainerHigh).padding(vertical = 12.dp),
+        modifier.height(76.dp).clip(RoundedCornerShape(24.dp)).background(scheme.secondaryContainer.copy(alpha = 0.6f))
+            .then(com.sanobld.laststats.ui.components.oledEdge(scheme.surfaceContainerHigh, RoundedCornerShape(24.dp)))
+            .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(value, color = scheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(2.dp))
@@ -356,11 +355,17 @@ private fun BarChart(d: RecapData) {
     Row(Modifier.fillMaxWidth().height(90.dp), verticalAlignment = Alignment.Bottom) {
         for (i in d.bars.indices) {
             val v = d.bars[i].toFloat()
-            val h by animateDpAsState((6f + v * 58f).dp, tween(300), label = "bar")
+            var grown by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { grown = true }
+            val h by animateDpAsState(
+                if (grown) (8f + v * 58f).dp else 8.dp,
+                androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 260f), label = "bar",
+            )
+            val best = v >= 0.999f
             Column(Modifier.weight(1f).padding(horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Box(
-                    Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(4.dp))
-                        .background(scheme.primary.copy(alpha = 0.35f + v * 0.55f)),
+                    Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(50))
+                        .background(if (best) scheme.tertiary else scheme.primary.copy(alpha = 0.35f + v * 0.55f)),
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(d.barLabels.getOrElse(i) { "" }, color = scheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
@@ -503,10 +508,11 @@ private fun TopList(items: List<RankedEntry>, type: String) {
 /** Draws the clean share card once, then sends it as a PNG. */
 @Composable
 private fun ShareRecap(d: RecapData, periodLabel: String, username: String, period: Int, onDone: () -> Unit) {
+    val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
     val layer = rememberGraphicsLayer()
     LaunchedEffect(Unit) {
         // Wait for the covers to be drawn.
-        delay(1500)
+        shareWait.awaitReady()
         try {
             val bmp = layer.toImageBitmap()
             AppShare.shareBytes("laststats_recap_${username}_$period.png", encodePng(bmp))
@@ -521,7 +527,9 @@ private fun ShareRecap(d: RecapData, periodLabel: String, username: String, peri
                 layer.record { this@drawWithContent.drawContent() }
                 drawLayer(layer)
             },
-        ) { ShareCard(d, periodLabel, username, period) }
+        ) {
+ com.sanobld.laststats.ui.components.ShareContent(shareWait) { ShareCard(d, periodLabel, username, period) }
+}
     }
 }
 

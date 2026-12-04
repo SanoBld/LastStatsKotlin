@@ -220,9 +220,10 @@ fun ProfilePage(username: String, nav: NavController) {
 
     BoxWithConstraints(Modifier.fillMaxSize().background(s.surface)) {
         val maxW: Dp = maxWidth
-        val imgH: Dp = if (maxWidth > 700.dp) 220.dp else maxHeight * 0.30f
+        // Same hero as the artist, album and track pages
+        val imgH: Dp = if (maxWidth > 700.dp) 300.dp else maxHeight * 0.40f
         Box(
-            Modifier.fillMaxWidth().height(imgH + 140.dp)
+            Modifier.fillMaxWidth().height(imgH + 200.dp)
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -347,29 +348,34 @@ fun ProfilePage(username: String, nav: NavController) {
 @Composable
 private fun Header(info: UserProfile, username: String, starred: Boolean, onStar: () -> Unit) {
     val s = MaterialTheme.colorScheme
-    Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {
-        M3ShapedBox(Modifier.size(96.dp), seed = username) {
-            M3NetImage(info.image.real, 96.dp, seed = username)
+    // Same layout as the artist, album and track pages: type pill, title bubble, then the details
+    Column(Modifier.padding(horizontal = 20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.clip(RoundedCornerShape(20.dp)).background(s.primary).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                Text(tx("prof_badge"), color = s.onPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            M3TonalButton(
+                onClick = onStar, width = 44.dp, height = 44.dp, radius = M3Corners.all(22.dp),
+                padding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                color = if (starred) s.primary else s.secondaryContainer,
+            ) {
+                Icon(
+                    if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, null,
+                    tint = if (starred) s.onPrimary else s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(22.dp),
+                )
+            }
         }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                info.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            if (info.realName.isNotEmpty()) Text("@${info.name}", color = s.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-            if (info.country.isNotEmpty() && info.country != "None") Meta(Icons.Rounded.LocationOn, info.country)
-            if (info.registeredAt > 0) Meta(Icons.Rounded.CalendarMonth, L.memberSince(fmtDateDmy(info.registeredAt * 1000)))
-        }
-        M3TonalButton(
-            onClick = onStar, width = 44.dp, height = 44.dp, radius = M3Corners.all(22.dp),
-            padding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-            color = if (starred) s.primary else s.secondaryContainer,
-        ) {
-            Icon(
-                if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, null,
-                tint = if (starred) s.onPrimary else s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(22.dp),
-            )
+        Spacer(Modifier.height(10.dp))
+        com.sanobld.laststats.ui.screens.detail.TitleBubble(info.displayName, if (info.realName.isNotEmpty()) "@${info.name}" else "")
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            M3NetImage(info.image.real, 72.dp, seed = username)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                if (info.country.isNotEmpty() && info.country != "None") Meta(Icons.Rounded.LocationOn, info.country)
+                if (info.registeredAt > 0) Meta(Icons.Rounded.CalendarMonth, L.memberSince(fmtDateDmy(info.registeredAt * 1000)))
+            }
         }
     }
 }

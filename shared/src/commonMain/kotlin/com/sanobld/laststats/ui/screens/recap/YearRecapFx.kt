@@ -88,6 +88,9 @@ internal class YrNav(val current: () -> Int, val next: (Int) -> Unit)
 
 internal val LocalYrNav = staticCompositionLocalOf { YrNav({ 0 }, {}) }
 
+/** Plays a song now, but only when the slide asking is the one on screen. */
+internal val LocalYrPlay = staticCompositionLocalOf<(PvReq?) -> Unit> { {} }
+
 /** Index of the slide being built, given by the page around each slide. */
 internal val LocalYrIndex = staticCompositionLocalOf { -1 }
 

@@ -96,6 +96,8 @@ fun FoldersGridPage(nav: NavController) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(folders, key = { it.id }) { f ->
+                        // Rows slide to their new place when the list changes (Metrolist animateItem)
+                        Box(Modifier.animateItem()) {
                         val anchor = remember { M3MenuAnchor() }
                         val count = assign.values.count { f.id in it }
                         val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 12.dp, bottomEnd = 28.dp, bottomStart = 12.dp)
@@ -113,6 +115,7 @@ fun FoldersGridPage(nav: NavController) {
                             Text("$count", color = s.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                     }
+}
                 }
             }
         }
@@ -264,6 +267,8 @@ fun AddTracksToFolderPage(folderId: String, nav: NavController) {
                 tracks.isEmpty() -> Text(L.commonNoResults, Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center, color = s.onSurfaceVariant)
                 else -> LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
                     items(tracks.distinctBy { FavoritesFoldersStore.itemKey(it.name, it.artist) + it.playedAt }, key = { FavoritesFoldersStore.itemKey(it.name, it.artist) + it.playedAt }) { t ->
+                        // Rows slide to their new place when the list changes (Metrolist animateItem)
+                        Box(Modifier.animateItem()) {
                         val key = FavoritesFoldersStore.itemKey(t.name, t.artist)
                         val inFolder = (assign[key] ?: emptyList()).contains(folderId)
                         TrackRow(
@@ -279,6 +284,7 @@ fun AddTracksToFolderPage(folderId: String, nav: NavController) {
                             },
                         )
                     }
+}
                 }
             }
         }

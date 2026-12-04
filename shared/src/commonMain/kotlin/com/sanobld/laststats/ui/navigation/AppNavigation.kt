@@ -109,7 +109,7 @@ private fun MainHost() {
 /**
  * Pages pushed above the tabs, with the motion of the original app:
  *  - rise (detail pages): grows from the tapped item, corners flatten, sharpens from a blur;
- *  - slide (other pages): comes in from the right.
+ *  - other pages: grow from where they were opened with a springy overshoot (Metrolist).
  * The page below drifts (slide) or shrinks a little (rise) and dims. A popped page plays its
  * exit and only then leaves the stack. Reduced motion: a plain fade.
  */
@@ -184,7 +184,7 @@ private fun Modifier.pageMotion(
         alpha = if (entry.rise) {
             com.sanobld.laststats.ui.theme.interval(raw, 0f, 0.4f)
         } else {
-            com.sanobld.laststats.ui.theme.interval(raw, 0.3f, 0.75f)
+            com.sanobld.laststats.ui.theme.interval(raw, 0.12f, 0.55f)
         }
         if (above != null && !above.rise) {
             alpha *= 1f - com.sanobld.laststats.ui.theme.interval(above.raw.value.coerceIn(0f, 1f), 0f, 0.35f)
@@ -201,7 +201,19 @@ private fun Modifier.pageMotion(
                 clip = true
             }
         } else {
-            translationX = (0.28f * (1f - t) - 0.12f * u) * size.width
+            // Metrolist's expressive navigation: the page grows from where it was opened (or the
+            // centre) with a light springy overshoot, and shrinks back there when it closes.
+            val k = if (entry.closing) t else ExpressiveOvershoot.transform(raw)
+            val from = if (startScale < 0.9f) 0.8f else 0.9f
+            val sc = (from + (1f - from) * k) * (1f - 0.04f * u)
+            scaleX = sc
+            scaleY = sc
+            transformOrigin = origin
+            val r = 28f * (1f - t).coerceIn(0f, 1f) * density
+            if (r > 0.5f) {
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(r)
+                clip = true
+            }
         }
         if (blurOn) softBlur((if (entry.rise) 8f else 6f) * density * (1f - t))
     }
@@ -213,12 +225,18 @@ private fun Modifier.pageMotion(
         }
     }
 
+/** Springy curve of Material 3 Expressive (a small overshoot, then it settles). */
+private val ExpressiveOvershoot = androidx.compose.animation.core.CubicBezierEasing(0.3f, 1.3f, 0.5f, 1f)
+
 /** The tabs under the first page: they drift to the left and dim while it opens (slide style). */
 private fun Modifier.tabsMotion(nav: NavController, reduced: Boolean): Modifier = this
     .graphicsLayer {
         if (reduced) return@graphicsLayer
         val first = nav.stack.firstOrNull() ?: return@graphicsLayer
-        translationX = -0.12f * first.eased() * size.width
+        // Metrolist style: the tabs shrink back a little instead of sliding away
+        val sc = 1f - 0.04f * first.eased()
+        scaleX = sc
+        scaleY = sc
         // Shared axis: the tabs fade out while a sliding page comes in (no overlap).
         if (!first.rise) alpha = 1f - com.sanobld.laststats.ui.theme.interval(first.raw.value.coerceIn(0f, 1f), 0f, 0.35f)
     }

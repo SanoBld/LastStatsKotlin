@@ -1,5 +1,6 @@
 package com.sanobld.laststats.data.remote
 
+import com.sanobld.laststats.data.local.DataCache
 import com.sanobld.laststats.core.DataSource
 import com.sanobld.laststats.core.LocaleManager
 import com.sanobld.laststats.core.asItems
@@ -17,6 +18,7 @@ import com.sanobld.laststats.data.model.Track
 import com.sanobld.laststats.data.model.UserProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -75,6 +77,25 @@ class LastFmService(
 
     private suspend fun call(params: Map<String, String>): JsonElement {
         if (DataSource.lb && !LfmInLb.active()) return LbRouting.call(params, username)
+        // Answers are kept for a while (memory + disk): opening a page again shows its data at once
+        // instead of downloading it again. A failed download falls back to the last answer.
+        val bucket = LfmCache.bucketOf(params["method"].orEmpty()) ?: return callRaw(params)
+        // Very long lists (history downloads) are not worth keeping twice
+        if ((params["limit"]?.toIntOrNull() ?: 0) > 200) return callRaw(params)
+        val key = LfmCache.key(bucket, params)
+        if (!LfmCache.bypass()) DataCache.get(key)?.let { return it }
+        return try {
+            val fresh = LfmCache.shared(key) { callRaw(params) }
+            DataCache.set(key, fresh)
+            fresh
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            DataCache.getStale(key) ?: throw e
+        }
+    }
+
+    private suspend fun callRaw(params: Map<String, String>): JsonElement {
         try {
             return get(params, apiKey)
         } catch (e: KeyRejected) {
@@ -418,4 +439,50 @@ class LastFmService(
             call(mapOf("method" to "track.search", "track" to query, "limit" to "$limit", "page" to "$page"))
                 .path("results", "trackmatches", "track"),
         )
+}
+
+
+/** Which Last.fm answers are cached, and for how long (see the "lfm_" prefixes in DataCache). */
+object LfmCache {
+    /** Until this time (ms) answers are downloaded again: set by pull to refresh. */
+    private var bypassUntil = 0L
+
+    private fun nowMs() = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+
+    /** Pull to refresh: the next few seconds of calls skip the cache. */
+    fun refreshNow() {
+        bypassUntil = nowMs() + 6_000
+    }
+
+    fun bypass(): Boolean = nowMs() < bypassUntil
+
+    private val inFlight = HashMap<String, kotlinx.coroutines.Deferred<JsonElement>>()
+    private val lock = kotlinx.coroutines.sync.Mutex()
+
+    /** Null: never cached (recent and now playing tracks, login, favourites). */
+    fun bucketOf(method: String): String? = when {
+        method.startsWith("auth.") || method == "user.getRecentTracks" || method.startsWith("track.love") ||
+            method.startsWith("track.unlove") || method.startsWith("track.scrobble") || method.startsWith("track.updateNowPlaying") -> null
+        method.startsWith("artist.") || method.startsWith("album.") || method.startsWith("track.") || method.startsWith("tag.") -> "lfm_slow"
+        method.startsWith("chart.") || method.startsWith("geo.") -> "lfm_chart"
+        method == "user.getFriends" || method == "user.getLovedTracks" || method == "user.getInfo" -> "lfm_fast"
+        else -> "lfm_mid"
+    }
+
+    fun key(bucket: String, params: Map<String, String>): String =
+        bucket + "|" + params.entries.filter { it.key != "api_key" }.sortedBy { it.key }.joinToString("&") { "${it.key}=${it.value}" }.lowercase()
+
+    /** Two pages asking for the same thing at the same time share one download. */
+    suspend fun shared(key: String, block: suspend () -> JsonElement): JsonElement {
+        val job = lock.withLock {
+            inFlight[key] ?: kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).async(start = kotlinx.coroutines.CoroutineStart.LAZY) { block() }
+                .also { inFlight[key] = it }
+        }
+        return try {
+            job.await()
+        } finally {
+            lock.withLock { if (inFlight[key] === job) inFlight.remove(key) }
+        }
+    }
+
 }

@@ -197,6 +197,12 @@ private fun fromRec(r: TasteRec): DiscoverItem {
     return DiscoverItem(r.name, sub, r.image.real, r.type, r.artist, r.playCount.toLong())
 }
 
+/** Keeps the first entry of each artist, so one artist cannot fill a whole list. */
+private fun onePerArtist(list: List<DiscoverItem>): List<DiscoverItem> {
+    val seen = HashSet<String>()
+    return list.filter { seen.add(it.artist.lowercase().ifEmpty { it.name.lowercase() }) }
+}
+
 private suspend fun fetchSource(service: LastFmService, source: String, country: String): List<DiscoverItem> {
     if (source.startsWith("g") && source.contains('_')) {
         val (entity, type) = when (source.substring(0, 2)) {
@@ -205,8 +211,26 @@ private suspend fun fetchSource(service: LastFmService, source: String, country:
             else -> "albums" to "albums"
         }
         val range = source.substring(3)
-        return ListenBrainzService.sitewide(entity, range, FETCH_LIMIT)
+        // This week's tracks and artists: the Last.fm global chart (it moves every week).
+        // ListenBrainz sitewide stats are led by a few very active listeners, so the same band
+        // filled every list: at most one entry per artist now.
+        if (range == "week" && type != "albums") {
+            val lfm = try {
+                if (type == "tracks") {
+                    service.getChartTopTracks(FETCH_LIMIT).map { DiscoverItem(it.name, it.artist, it.image.real, "tracks", it.artist, it.playCount.toLong()) }
+                } else {
+                    service.getChartTopArtists(FETCH_LIMIT).map { DiscoverItem(it.name, "", it.image.real, "artists", it.name, it.playCount.toLong()) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (lfm.isNotEmpty()) return onePerArtist(lfm)
+        }
+        val raw = ListenBrainzService.sitewide(entity, range, FETCH_LIMIT * 3)
             .map { DiscoverItem(it.name, it.artist, it.imageUrl, type, it.artist, it.listens) }
+        return if (type == "artists") raw.take(FETCH_LIMIT) else onePerArtist(raw).take(FETCH_LIMIT)
     }
     val engine = TasteEngine(service)
     return when (source) {

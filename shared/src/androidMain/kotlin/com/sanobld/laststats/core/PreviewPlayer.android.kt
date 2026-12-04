@@ -14,10 +14,19 @@ private class ExoPreviewPlayer : PreviewPlayer {
     private var hasEnded = false
 
     override fun load(url: String) {
-        exo?.release()
+        runCatching { exo?.release() }
+        exo = null
         hasFailed = false
         hasEnded = false
+        // Always on the main looper: a player touched from two threads crashed the app
+        val player = runCatching { build(url) }.getOrNull()
+        if (player == null) hasFailed = true
+        exo = player
+    }
+
+    private fun build(url: String): ExoPlayer {
         val player = ExoPlayer.Builder(AndroidPlatform.app)
+            .setLooper(android.os.Looper.getMainLooper())
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true,
@@ -35,25 +44,25 @@ private class ExoPreviewPlayer : PreviewPlayer {
         player.setMediaItem(MediaItem.fromUri(url))
         player.prepare()
         player.playWhenReady = true
-        exo = player
+        return player
     }
 
     override fun pause() {
-        exo?.playWhenReady = false
+        runCatching { exo?.playWhenReady = false }
     }
 
     override fun resume() {
-        exo?.playWhenReady = true
+        runCatching { exo?.playWhenReady = true }
     }
 
-    override val positionMs: Long get() = exo?.currentPosition ?: 0L
-    override val durationMs: Long get() = exo?.duration?.takeIf { it > 0 } ?: 0L
-    override val isPlaying: Boolean get() = exo?.isPlaying ?: false
+    override val positionMs: Long get() = runCatching { exo?.currentPosition }.getOrNull() ?: 0L
+    override val durationMs: Long get() = runCatching { exo?.duration }.getOrNull()?.takeIf { it > 0 } ?: 0L
+    override val isPlaying: Boolean get() = runCatching { exo?.isPlaying }.getOrNull() ?: false
     override val ended: Boolean get() = hasEnded
     override val failed: Boolean get() = hasFailed
 
     override fun release() {
-        exo?.release()
+        runCatching { exo?.release() }
         exo = null
     }
 }

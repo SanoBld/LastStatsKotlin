@@ -88,6 +88,9 @@ import kotlin.math.sin
 /** Packs opened during this visit of the year recap, so going back does not seal them again. */
 internal object YrPackMemory {
     val opened = mutableStateMapOf<String, Boolean>()
+
+    /** Index of the item shown big, per pack. */
+    val picked = mutableStateMapOf<String, Int>()
 }
 
 private val EaseOutCubicP = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)
@@ -133,6 +136,8 @@ internal fun YrPack(
     label: String,
     items: List<RankedEntry>,
     stats: (RankedEntry) -> List<Pair<String, String>>,
+    onReveal: () -> Unit = {},
+    onPick: (RankedEntry) -> Unit = {},
 ) {
     val s = MaterialTheme.colorScheme
     val pulse = LocalYrPulse.current
@@ -147,9 +152,10 @@ internal fun YrPack(
 
     val t = remember(key) { Animatable(if (startOpen) 1f else 0f) }
     val swap = remember(key) { Animatable(1f) }
-    var sel by remember(key) { mutableIntStateOf(0) }
-    var prevSel by remember(key) { mutableIntStateOf(0) }
-    var order by remember(key) { mutableStateOf((1 until n).toList()) }
+    val startSel = (YrPackMemory.picked[key] ?: 0).coerceIn(0, max(0, n - 1))
+    var sel by remember(key) { mutableIntStateOf(startSel) }
+    var prevSel by remember(key) { mutableIntStateOf(startSel) }
+    var order by remember(key) { mutableStateOf((0 until n).filter { it != startSel }) }
     var prevOrder by remember(key) { mutableStateOf(order) }
     var cutA by remember(key) { mutableFloatStateOf(-1f) }
     var cutB by remember(key) { mutableFloatStateOf(-1f) }
@@ -168,6 +174,9 @@ internal fun YrPack(
             if (!revealed && v >= (FLIP_A + FLIP_B) / 2) {
                 revealed = true
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                // #1 turned: its song starts and confetti falls (as in the original app)
+                com.sanobld.laststats.ui.components.showM3Confetti()
+                onReveal()
             }
             if (v >= 1f) YrPackMemory.opened[key] = true
         }
@@ -188,7 +197,9 @@ internal fun YrPack(
         prevOrder = order
         order = order.toMutableList().also { it[slot] = sel }
         sel = j
+        YrPackMemory.picked[key] = j
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onPick(items[j])
         scope.launch {
             if (reduced) swap.snapTo(1f) else {
                 swap.snapTo(0f)

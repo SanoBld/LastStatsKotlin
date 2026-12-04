@@ -450,6 +450,8 @@ fun M3Refresh(
         isRefreshing = refreshing,
         onRefresh = {
             if (!refreshing) {
+                // Pulled: download fresh data instead of the cached answers
+                com.sanobld.laststats.data.remote.LfmCache.refreshNow()
                 refreshing = true
                 scope.launch {
                     try {

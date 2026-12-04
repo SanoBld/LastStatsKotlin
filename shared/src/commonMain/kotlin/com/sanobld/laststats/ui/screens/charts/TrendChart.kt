@@ -120,7 +120,10 @@ fun TrendChart(monthly: Map<String, Int>) {
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             M3SegmentedButton(
-                segments = listOf(M3Segment(false, tx("cx_by_month")), M3Segment(true, tx("cx_cumulative"))),
+                segments = listOf(
+                    M3Segment(false, tx("cx_by_month"), androidx.compose.material.icons.Icons.Rounded.BarChart),
+                    M3Segment(true, tx("cx_cumulative"), androidx.compose.material.icons.Icons.Rounded.StackedLineChart),
+                ),
                 selected = setOf(cumul),
                 onSelectionChanged = { cumul = it.first(); sel = null },
                 modifier = Modifier.weight(1f),
@@ -235,12 +238,12 @@ fun DrawScope.drawTrend(
         drawPath(fill, Brush.verticalGradient(listOf(line.copy(alpha = 0.38f), accent.copy(alpha = 0.02f)), startY = PAD_T, endY = PAD_T + h))
         drawPath(
             path, Brush.horizontalGradient(listOf(line, accent), startX = PAD_L, endX = PAD_L + w),
-            style = Stroke(width = 3.5f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
         if (span <= 24f) {
             for (i in i0..i1) {
-                drawCircle(surface, 4f, pts[i])
-                drawCircle(line, 2.5f, pts[i])
+                drawCircle(surface, 4.5.dp.toPx(), pts[i])
+                drawCircle(line, 3.dp.toPx(), pts[i])
             }
         }
     }

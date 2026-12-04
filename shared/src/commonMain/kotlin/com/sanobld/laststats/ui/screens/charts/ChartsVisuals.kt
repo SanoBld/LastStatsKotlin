@@ -359,12 +359,12 @@ private fun DrawScope.drawRadar(
     for (i in 1 until n) poly.lineTo(pts[i].x, pts[i].y)
     poly.close()
     drawPath(poly, fill)
-    drawPath(poly, line, style = Stroke(3f, join = StrokeJoin.Round))
+    drawPath(poly, line, style = Stroke(2.5.dp.toPx(), join = StrokeJoin.Round))
     for (i in pts.indices) {
         if (i == sel) {
             drawCircle(dot.copy(alpha = 0.25f), 11f, pts[i])
             drawCircle(dot, 7f, pts[i])
-            drawLine(line, c, pt(i, r), strokeWidth = 2f)
+            drawLine(line, c, pt(i, r), strokeWidth = 1.5.dp.toPx())
         } else {
             drawCircle(dot, 4.5f, pts[i])
         }
@@ -449,7 +449,17 @@ fun IntensityChart(data: Map<String, Int>) {
     val pct = (counts[cur] * 100.0 / active).roundToInt()
     val p = rememberReveal(800)
     Column(Modifier.fillMaxWidth().chartCard(s, s.primaryContainer).padding(16.dp)) {
-        PeakChip("$active ${tx("cx_days")}", s.primaryContainer, s.onPrimaryContainer)
+        // Active days, and the record day (its date and plays), also in the shared picture
+        val record = data.maxByOrNull { it.value }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PeakChip("$active ${tx("cx_days")}", s.primaryContainer, s.onPrimaryContainer)
+            if (record != null && record.value > 0) {
+                PeakChip(
+                    tx("cx_record_day", mapOf("n" to "${record.value}", "d" to dmy(record.key))),
+                    s.tertiaryContainer, s.onTertiaryContainer,
+                )
+            }
+        }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth().height(150.dp), verticalAlignment = Alignment.Bottom) {
             for (i in 0 until 5) {

@@ -56,6 +56,18 @@
 - Sign in with Last.fm: only your username is needed, the app uses its built-in API key
 - What's new: when the news cannot be loaded, a message and a Retry button are shown
 - Year recap rebuilt like the original app: "Ready for your year?" screen with a "Let's go" button, the year in dancing shapes, teasers that move on by themselves, suspense before the total (rolling digits) and before your music status, a "What links you" slide with your music twin, vertical swipes, a spinning disc for the song that plays, a ⋮ menu (share, background) and Material shapes floating on the edges
+- Year recap: the song is chosen like in the original app and never repeats (the top artist, track and album cards no longer play the same song); a sealed pack keeps the previous song until its #1 card turns, then the card's song starts with confetti; tapping another card plays its song
+- Year recap: the background choice (full screen, band, none) now applies to every slide; the year recap opens from December 1st; on January 1st at midnight a bubble pops on the Dashboard
+- Colour styles: Metrolist's palettes added (Dynamic, Expressive, Rainbow, Fruit salad, Content, Grey) next to the original ones, in a bubble menu with a preview of each palette; settings choices open in the same bouncy bubble menu
+- App icon: the two Nothing icons (black and white, with the red dot) are back; Nothing fonts (Ndot 57, Ndot 55, NType 82) are back in the font list
+- Buttons groups everywhere (rankings, day/week/month recap, compatibility, artist page): the chosen one grows with its label, the others shrink to their icon
+- Achievements redone in Material 3 Expressive: categories in a grid of equal cards that pop in, wavy progress lines that fill with a spring, a header card on each category page
+- Pages open like Metrolist: they grow from where they were tapped with a light springy overshoot and shrink back there; the page below shrinks a little instead of sliding away
+- Lists (rankings, favourites, folders): rows slide to their new place when the list changes
+- Day, week and month recaps restyled in Material 3 Expressive (button groups, rolling count, spring bars)
+- Charts: thicker trend line; days intensity shows the record day (also in the shared picture)
+- Profile pages look like the artist, album and track pages
+- FAQ: new questions (year recap, colours, 3D card) and answers updated for this version
 - Year recap card packs redone like the original: shiny sealed pack ("LASTSTATS 2025", "Collectible cards N°1–5"), cut along the top with a finger, cards #5 to #2 dealt face down and turned, #1 trembles then flips (Legendary, Epic, Rare)
 
 - Bottom bar: the classic navigation bar is back (refreshed: tinted bar, pill indicator, small pop on the selected icon); the floating tab bar is now an option in Appearance > Navigation bar
@@ -80,6 +92,14 @@
 - History: tabs no longer cut their labels on small screens (only the selected one keeps its label), and the list no longer slides over the header
 - Dashboard: removed the "This week / This month" cards; the greeting no longer runs under the bell, and the bell has a real badge
 - API page: smaller top bar and connected buttons instead of the old underlined tabs
+- Year recap crashed when tapping the year (two scroll areas inside each other): the years now open in a bubble menu
+- 3D card: smooth tilt (one smoothing loop, filtered sensor, slow re-centring), the finger leans it from where it is, a drag no longer flips it, a holographic foil follows the tilt; playing a preview no longer crashes (safer player and glow)
+- Dashboard: the profile picture and friends' pictures use their Material You shape only (no circle); stat cards all have the same height; global trends no longer show the same artist everywhere (one entry per artist, weekly Last.fm chart)
+- Black (OLED) theme: dark cards get a thin outline so their edges show
+- Long page titles (Achievements, Music compatibility) are no longer cut
+- Pictures already loaded at another size show at once instead of reloading
+- Shares (artist/album/track, recaps, year recap, charts, achievements): the picture is taken once every cover has loaded, with animations already finished (no more grey placeholders or half-drawn charts)
+- Data cache: Last.fm answers are kept (5 min for your profile and friends, 15 min for your tops, 3 h for charts, 12 h for artist/album/track pages), so opening a page again is instant; two pages asking the same thing share one download; offline or on error the last answer is shown; pull to refresh always downloads fresh data
 
 ## v4.6.0
 

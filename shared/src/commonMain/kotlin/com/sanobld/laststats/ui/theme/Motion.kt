@@ -601,3 +601,27 @@ fun M3BlurText(
         }
     }
 }
+
+/**
+ * Pops in with a small bounce (scale from 85 % with a soft spring), like Metrolist's bubbles.
+ * [key] replays the bounce when it changes.
+ */
+@Composable
+fun M3PopIn(modifier: Modifier = Modifier, key: Any? = Unit, delayMs: Int = 0, content: @Composable () -> Unit) {
+    val reduced = LocalReducedMotion.current
+    val k = remember(key) { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(key) {
+        if (reduced) return@LaunchedEffect
+        if (delayMs > 0) kotlinx.coroutines.delay(delayMs.toLong())
+        k.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 420f))
+    }
+    Box(
+        modifier.graphicsLayer {
+            val v = k.value
+            alpha = v.coerceIn(0f, 1f)
+            val sc = 0.85f + 0.15f * v
+            scaleX = sc
+            scaleY = sc
+        },
+    ) { content() }
+}

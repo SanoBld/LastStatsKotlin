@@ -81,7 +81,9 @@ import com.sanobld.laststats.ui.theme.colorToHex
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val HarmonyKeys = listOf("mono", "tinted", "classic", "vivid", "soft")
+// Original app styles + Metrolist palette styles (same ones merged: Tonal spot = Classic,
+// Vibrant = Vivid, Neutral = Soft)
+private val HarmonyKeys = listOf("dynamic", "classic", "vivid", "expressive", "rainbow", "fruit", "content", "mono", "tinted", "soft", "gray")
 
 private fun onColor(c: Color): Color = if (c.luminance() < 0.5f) Color.White else Color.Black
 
@@ -219,23 +221,36 @@ fun AppearancePage(nav: NavController) {
         }
 
         SettingsSection(tx("ap_harmony_title")) {
-            for (key in HarmonyKeys) {
-                row {
-                    val prev = buildAppScheme(accentColor, isDarkNow, key)
-                    val ring = scheme.onPrimaryContainer.copy(alpha = 0.3f)
-                    val sel = harmony == key
+            row {
+                // One row; the styles open in a bubble menu with a little bounce (Metrolist style),
+                // each with a preview of its colours
+                var open by remember { mutableStateOf(false) }
+                Box {
+                    val cur = buildAppScheme(accentColor, isDarkNow, harmony)
                     SettingTile(
-                        title = tx("ap_harmony_$key"),
-                        subtitle = tx("ap_harmony_${key}_sub"),
-                        leading = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                for (c in listOf(prev.primary, prev.tertiary, prev.secondaryContainer)) {
-                                    Box(Modifier.size(10.dp).clip(CircleShape).background(c).border(0.75.dp, ring, CircleShape))
-                                }
-                            }
+                        title = tx("ap_harmony_title"),
+                        subtitle = tx("ap_harmony_${harmony}_sub"),
+                        leading = { PaletteDots(cur) },
+                        trailing = {
+                            Text(
+                                tx("ap_harmony_$harmony"),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSecondaryContainer,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.secondaryContainer)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
                         },
-                        trailing = if (sel) ({ Icon(Icons.Rounded.CheckCircle, null, tint = scheme.primary) }) else null,
-                        onClick = { if (!sel) settings.put(Prefs.colorHarmony, key) },
+                        onClick = { open = true },
+                    )
+                    com.sanobld.laststats.ui.components.M3BubbleMenu(
+                        expanded = open,
+                        onDismiss = { open = false },
+                        options = HarmonyKeys,
+                        selected = harmony,
+                        onSelect = { settings.put(Prefs.colorHarmony, it) },
+                        label = { tx("ap_harmony_$it") },
+                        icon = { key -> PaletteDots(buildAppScheme(accentColor, isDarkNow, key)) },
                     )
                 }
             }
@@ -528,5 +543,16 @@ private fun HexRow(color: Color, dot: androidx.compose.ui.unit.Dp, onEdit: () ->
         )
         Spacer(Modifier.width(8.dp))
         TextButton(onClick = onEdit) { Text(L.settingsCustomColorEdit) }
+    }
+}
+
+/** Three dots of a palette (primary, tertiary, secondary container), like a wallpaper style preview. */
+@Composable
+private fun PaletteDots(p: androidx.compose.material3.ColorScheme) {
+    val ring = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        for (c in listOf(p.primary, p.tertiary, p.secondaryContainer)) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(c).border(0.75.dp, ring, CircleShape))
+        }
     }
 }

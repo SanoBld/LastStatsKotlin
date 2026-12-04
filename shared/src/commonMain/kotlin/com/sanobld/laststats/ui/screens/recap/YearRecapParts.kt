@@ -296,7 +296,15 @@ internal fun YrHeroSlide(center: @Composable ColumnScope.() -> Unit, bottom: (@C
 @Composable
 internal fun YrImg(name: String, artist: String, type: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, shapeIndex: Int? = null) {
     val scheme = MaterialTheme.colorScheme
-    val url by produceState("", name, artist, type) { value = yrResolveUrl(type, name, artist) }
+    val wait = com.sanobld.laststats.ui.components.LocalShareWait.current
+    val url by produceState("", name, artist, type) {
+        wait?.begin()
+        try {
+            value = yrResolveUrl(type, name, artist)
+        } finally {
+            wait?.end()
+        }
+    }
     M3ShapedBox(modifier, seed = name, shapeIndex = shapeIndex, size = size) {
         FillImage(url, (size.value * 3).toInt().coerceAtLeast(96), Modifier.size(size)) {
             Box(Modifier.size(size).background(scheme.primaryContainer), contentAlignment = Alignment.Center) {

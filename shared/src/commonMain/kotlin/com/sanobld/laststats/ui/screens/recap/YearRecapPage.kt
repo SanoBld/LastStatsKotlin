@@ -174,8 +174,11 @@ fun YearRecapPage(nav: NavController) {
     val service = remember(me, apiKey, secret, sessionKey) { LastFmService(apiKey, me, secret, sessionKey) }
 
     val tz = remember { TimeZone.currentSystemDefault() }
-    // Only finished years are available.
-    val lastYear = remember { Clock.System.now().toLocalDateTime(tz).year - 1 }
+    // Finished years, plus the current year from December 1st (as Spotify Wrapped).
+    val lastYear = remember {
+        val n = Clock.System.now().toLocalDateTime(tz)
+        if (n.monthNumber == 12) n.year else n.year - 1
+    }
     val years = remember {
         val reg = ScrobblesRepository.registrationYear().coerceIn(2002, lastYear + 1)
         (lastYear downTo min(reg, lastYear)).toList()
@@ -196,8 +199,8 @@ fun YearRecapPage(nav: NavController) {
     // Highest slide reached, so a slide seen once does not play its animations again
     var visited by remember { mutableStateOf(0) }
 
-    var bgMode by remember { mutableStateOf(YrBg.from(settings.get(Prefs.yearBg), YrBg.Band)) }
-    var heroBg by remember { mutableStateOf(YrBg.from(settings.get(Prefs.yearHeroBg), YrBg.Full)) }
+    var bgMode by remember { mutableStateOf(YrBg.from(settings.get(Prefs.yearBg), YrBg.Full)) }
+    var heroBg by remember { mutableStateOf(YrBg.from(settings.get(Prefs.yearBg), YrBg.Full)) }
     var sumBg by remember { mutableStateOf(settings.get(Prefs.yearSumBg).ifEmpty { "cover" }) }
 
     var pageCount by remember { mutableStateOf(1) }
@@ -330,7 +333,8 @@ fun YearRecapPage(nav: NavController) {
         val page = pagerState.currentPage.coerceIn(0, max(count - 1, 0))
         val last = ready && page >= count - 1
         val cur = slides.getOrNull(page)
-        val mode = if (cur?.hero == true) heroBg else bgMode
+        // One background mode for every slide: changing it once keeps it for the whole story
+        val mode = bgMode
         val bgReq = if (ready && !last && mode != YrBg.None) cur?.bg else null
         val bgFull = bgReq != null && mode == YrBg.Full
         val bgBand = bgReq != null && mode == YrBg.Band
@@ -405,12 +409,7 @@ fun YearRecapPage(nav: NavController) {
                 ) {
                     if (ready && started && preview.title.isNotEmpty()) {
                         YrDisc(preview.cover, preview.playing, preview.progress, if (onImg) Color.White else base.primary, base) { preview.toggle() }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            preview.title, Modifier.weight(1f), maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            color = topFg.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        )
+                        Spacer(Modifier.weight(1f))
                     } else {
                         Spacer(Modifier.weight(1f))
                     }
@@ -445,13 +444,10 @@ fun YearRecapPage(nav: NavController) {
                                         trailingIcon = { if (m == mode) Icon(Icons.Rounded.Check, null, tint = base.primary) },
                                         onClick = {
                                             menu = false
-                                            if (cur?.hero == true) {
-                                                heroBg = m
-                                                settings.put(Prefs.yearHeroBg, m.key)
-                                            } else {
-                                                bgMode = m
-                                                settings.put(Prefs.yearBg, m.key)
-                                            }
+                                            bgMode = m
+                                            heroBg = m
+                                            settings.put(Prefs.yearBg, m.key)
+                                            settings.put(Prefs.yearHeroBg, m.key)
                                         },
                                     )
                                 }
@@ -526,7 +522,10 @@ fun YearRecapPage(nav: NavController) {
                                             },
                                         ) {
                                             if (reached) {
-                                                CompositionLocalProvider(LocalYrIndex provides i) {
+                                                val playHere: (PvReq?) -> Unit = { req ->
+                                                    if (pagerState.currentPage == i) scope.launch { preview.playFor(req) }
+                                                }
+                                                CompositionLocalProvider(LocalYrIndex provides i, LocalYrPlay provides playHere) {
                                                     slides.getOrNull(i)?.content?.invoke()
                                                 }
                                             }
@@ -567,16 +566,12 @@ fun YearRecapPage(nav: NavController) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun YearMenu(open: Boolean, years: List<Int>, selected: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
-    DropdownMenu(open, onDismiss) {
-        Box(Modifier.widthIn(max = 300.dp).padding(12.dp).verticalScroll(rememberScrollState())) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (y in years) M3Chip("$y", y == selected, { onPick(y) })
-            }
-        }
-    }
+    // Bubble menu with a bounce (Metrolist style); the old chip grid in a dropdown crashed (two scrolls)
+    com.sanobld.laststats.ui.components.M3BubbleMenu(
+        expanded = open, onDismiss = onDismiss, options = years, selected = selected,
+        onSelect = onPick, label = { "$it" },
+    )
 }
-
-/** Mini player at the bottom: play or pause and the progress of the preview. Hidden when no preview was found. */
 
 /** The last slide: the card, what to show behind it, and the share and style buttons. */
 @Composable
@@ -642,10 +637,11 @@ private fun YrShareDialog(
     fileName: String,
     onDone: () -> Unit,
 ) {
+    val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
     val layer = rememberGraphicsLayer()
     LaunchedEffect(Unit) {
         // Wait for the covers to be drawn.
-        delay(if (single) 2200 else 1800)
+        shareWait.awaitReady()
         try {
             val bmp = layer.toImageBitmap()
             AppShare.shareBytes(fileName, encodePng(bmp))
@@ -669,11 +665,13 @@ private fun YrShareDialog(
                             drawLayer(layer)
                         },
                 ) {
+ com.sanobld.laststats.ui.components.ShareContent(shareWait) {
                     YrShareCard(
                         year = year, username = username, data = d, hours = yrHours(d.total),
                         photo = photo, photoDark = photoDark, cover = cover, heroCover = heroCover, slide = slideContent,
                     )
                 }
+}
             }
         }
     }

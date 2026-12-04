@@ -66,6 +66,24 @@ object ImageMemory {
         return v
     }
 
+    /**
+     * The same picture already decoded at another size: a bigger one is used as it is, a smaller
+     * one is shown at once while the sharp one loads (no blank flash when a picture seen in a
+     * list opens big on another page).
+     */
+    fun closest(url: String, maxPx: Int): ImageBitmap? {
+        var best: ImageBitmap? = null
+        for ((k, v) in map) {
+            if (k.substringAfter('|') != url) continue
+            if (best == null) best = v
+            val bigEnough = maxPx <= 0 || maxOf(v.width, v.height) >= maxPx * 0.9f
+            val bestBig = maxPx <= 0 || maxOf(best.width, best.height) >= maxPx * 0.9f
+            if (bigEnough && (!bestBig || v.width < best.width)) best = v
+            else if (!bigEnough && !bestBig && v.width > best.width) best = v
+        }
+        return best
+    }
+
     fun put(url: String, maxPx: Int, bitmap: ImageBitmap) {
         val k = key(url, maxPx)
         map.remove(k)?.let { used -= cost(it) }
@@ -95,16 +113,26 @@ sealed interface NetImageState {
 /** Loads a picture from the offline cache (or the network) and decodes it. */
 @Composable
 fun rememberNetImage(url: String, maxPx: Int = 0): NetImageState {
+    var sharp by remember(url, maxPx) { mutableStateOf(false) }
     var state by remember(url, maxPx) {
+        val exact = if (url.isBlank()) null else ImageMemory.get(url, maxPx)
+        sharp = exact != null
         mutableStateOf<NetImageState>(
             when {
                 url.isBlank() -> NetImageState.Failed
-                else -> ImageMemory.get(url, maxPx)?.let { NetImageState.Ready(it) } ?: NetImageState.Loading
+                exact != null -> NetImageState.Ready(exact)
+                else -> ImageMemory.closest(url, maxPx)?.let { NetImageState.Ready(it) } ?: NetImageState.Loading
             },
         )
     }
+    val shareWait = LocalShareWait.current
     LaunchedEffect(url, maxPx) {
-        if (state is NetImageState.Loading) {
+        val cur = state
+        val needLoad = cur is NetImageState.Loading ||
+            (cur is NetImageState.Ready && !sharp && maxPx > 0 && maxOf(cur.bitmap.width, cur.bitmap.height) < maxPx * 0.9f)
+        if (needLoad) {
+            shareWait?.begin()
+            try {
             val bytes = try {
                 OfflineImageCache.bytesFor(url)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -115,9 +143,15 @@ fun rememberNetImage(url: String, maxPx: Int = 0): NetImageState {
             val bitmap = bytes?.let { withContext(IoDispatcher) { decodeImageBitmap(it, maxPx) } }
             state = if (bitmap != null) {
                 ImageMemory.put(url, maxPx, bitmap)
+                sharp = true
                 NetImageState.Ready(bitmap)
+            } else if (cur is NetImageState.Ready) {
+                cur
             } else {
                 NetImageState.Failed
+            }
+            } finally {
+                shareWait?.end()
             }
         }
     }

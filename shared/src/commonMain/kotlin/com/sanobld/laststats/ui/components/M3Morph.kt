@@ -11,6 +11,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -184,10 +186,26 @@ fun M3MorphSurface(
             .then(if (height != null) Modifier.height(height) else Modifier)
             .then(tap)
             .background(bg, shape)
+            .then(oledEdge(bg, shape))
             .padding(padding),
         contentAlignment = contentAlignment,
         content = content,
     )
+}
+
+/**
+ * In the black (OLED) theme a dark card on a black page had no visible edge:
+ * then it gets a thin outline, like an outlined Material card.
+ */
+@Composable
+fun oledEdge(bg: Color, shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val scheme = MaterialTheme.colorScheme
+    val oled = scheme.surface.luminance() < 0.004f
+    return if (oled && bg.alpha > 0.2f && bg.luminance() < 0.06f) {
+        Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), shape)
+    } else {
+        Modifier
+    }
 }
 
 // ── Button group ─────────────────────────────────────────────────────────────
@@ -331,8 +349,9 @@ fun M3TabSwitch(
     BoxWithConstraints(modifier.padding(padding)) {
         // On narrow screens the labels were cut ("Chron…"): then only the selected segment keeps its
         // label and the others show their icon alone (M3 Expressive connected button group).
-        val need = labels.sumOf { 32.0 + (if (icons != null) 26.0 else 0.0) + it.length * 7.8 }
-        val compact = icons != null && need > maxWidth.value
+        // With icons: only the selected segment shows its label and grows, the others shrink to
+        // their icon (Material 3 Expressive button group, as on the history page)
+        val compact = icons != null && labels.size > 1 && maxWidth.value > 0f
         M3SegmentedButton(
             segments = labels.mapIndexed { i, l -> M3Segment(i, if (compact && i != sel) null else l, icons?.getOrNull(i)) },
             selected = setOf(sel),

@@ -246,12 +246,13 @@ private fun ChartsContent(state: ChartsState, vm: ChartsViewModel, service: Last
 
 @Composable
 private fun ChartExport(title: String, state: ChartsState, id: String, today: LocalDate, onDone: () -> Unit) {
+    val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
     val layer = rememberGraphicsLayer()
     val width: Dp = 360.dp
     val badge = if (state.isAllTime) tx("ui_all_time") else "${state.selectedYear}"
     val footer = "${L.chartsExportGeneratedOn} ${fmtDateDmy(today)}"
     LaunchedEffect(id) {
-        delay(1500)
+        shareWait.awaitReady()
         try {
             val bmp = layer.toImageBitmap()
             AppShare.shareBytes("laststats_${id}_${today}.png", encodePng(bmp), mime = "image/png")
@@ -266,10 +267,12 @@ private fun ChartExport(title: String, state: ChartsState, id: String, today: Lo
                 drawLayer(layer)
             },
         ) {
+ com.sanobld.laststats.ui.components.ShareContent(shareWait) {
             ShareCardFrame(width = width, title = title, footer = footer, badge = badge) {
                 ChartBody(id, state, today)
             }
         }
+}
     }
 }
 

@@ -8,8 +8,10 @@ import kotlinx.coroutines.CancellationException
 
 /** Picture url for an artist, album or track ([type] is "artists", "albums" or "tracks"). Starts with [hint]. */
 @Composable
-fun rememberResolvedImage(type: String, name: String, artist: String, hint: String = ""): State<String> =
-    produceState(hint, type, name, artist, hint) {
+fun rememberResolvedImage(type: String, name: String, artist: String, hint: String = ""): State<String> {
+    val wait = LocalShareWait.current
+    return produceState(hint, type, name, artist, hint) {
+        wait?.begin()
         value = try {
             val h = hint.ifEmpty { null }
             when (type) {
@@ -21,5 +23,8 @@ fun rememberResolvedImage(type: String, name: String, artist: String, hint: Stri
             throw e
         } catch (_: Throwable) {
             hint
+        } finally {
+            wait?.end()
         }
     }
+}

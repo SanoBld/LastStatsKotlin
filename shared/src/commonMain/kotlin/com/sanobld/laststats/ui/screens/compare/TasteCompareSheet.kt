@@ -184,7 +184,16 @@ private fun ResultBody(r: TasteCompareResult, target: String, me: String) {
         } else {
             Spacer(Modifier.height(10.dp))
             val shown = tab.coerceAtMost(tabs.lastIndex)
-            if (tabs.size > 1) M3TabSwitch(tabs.map { it.first }, shown, { tab = it })
+            if (tabs.size > 1) {
+                val icons = tabs.map {
+                    when (it.first) {
+                        tx("ui_shared_tracks") -> androidx.compose.material.icons.Icons.Rounded.MusicNote
+                        tx("ui_shared_albums") -> androidx.compose.material.icons.Icons.Rounded.Album
+                        else -> androidx.compose.material.icons.Icons.Rounded.Mic
+                    }
+                }
+                M3TabSwitch(tabs.map { it.first }, shown, { tab = it }, icons = icons)
+            }
             else SectionHeader(tabs[0].first, Modifier.fillMaxWidth())
             Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
                 tabs[shown].second.forEachIndexed { i, m -> MatchRow(i, m, showBoth = !r.isSelf, them = target) }

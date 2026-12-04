@@ -263,11 +263,12 @@ private fun RoundButton(onClick: () -> Unit, content: @Composable () -> Unit) {
 /** Draws the flat badge picture off the card and sends it to the share sheet. */
 @Composable
 private fun ShareBadge(a: AchievementProgress, icon: ImageVector, onDone: () -> Unit) {
+    val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
     val layer = rememberGraphicsLayer()
     val buzz = rememberHaptics()
     LaunchedEffect(Unit) {
         // Wait for the picture to be drawn once.
-        delay(600)
+        shareWait.awaitReady()
         try {
             val bmp = layer.toImageBitmap()
             buzz(M3Haptic.Light)
@@ -283,7 +284,9 @@ private fun ShareBadge(a: AchievementProgress, icon: ImageVector, onDone: () -> 
                 layer.record { this@drawWithContent.drawContent() }
                 drawLayer(layer)
             },
-        ) { ShareBadgeArt(a, icon) }
+        ) {
+ com.sanobld.laststats.ui.components.ShareContent(shareWait) { ShareBadgeArt(a, icon) }
+}
     }
 }
 

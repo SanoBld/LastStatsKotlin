@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -123,6 +124,8 @@ fun UpdatesPage(nav: NavController) {
     SettingsPageFrame(nav, L.settingsUpdates) {
         val u = info
         if (u != null) {
+            // The banner pops in with a bounce; its badge turns slowly
+            com.sanobld.laststats.ui.theme.M3PopIn(key = u.version) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -132,8 +135,12 @@ fun UpdatesPage(nav: NavController) {
                     .animateContentSize(),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    M3CookieBadge(color = scheme.tertiary, size = 48.dp) {
-                        Icon(Icons.Rounded.SystemUpdate, null, tint = scheme.onTertiary)
+                    val spin = com.sanobld.laststats.ui.theme.rememberLoop(12000)
+                    M3CookieBadge(color = scheme.tertiary, size = 48.dp, modifier = Modifier.graphicsLayer { rotationZ = spin.value * 360f }) {
+                        Icon(
+                            Icons.Rounded.SystemUpdate, null, tint = scheme.onTertiary,
+                            modifier = Modifier.graphicsLayer { rotationZ = -spin.value * 360f },
+                        )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
@@ -220,6 +227,7 @@ fun UpdatesPage(nav: NavController) {
                         }
                     },
                 )
+            }
             }
         }
 

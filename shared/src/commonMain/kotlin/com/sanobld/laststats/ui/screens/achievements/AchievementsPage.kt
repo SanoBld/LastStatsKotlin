@@ -178,7 +178,8 @@ fun AchievementsPage(username: String, nav: NavController) {
 
     val d = data
     PageScaffold(
-        title = if (d == null) L.achvTitle else "${L.achvTitle} · ${L.achvUnlocked(d.list.count { it.unlocked }, d.list.size)}",
+        // Short title: the unlocked count moved into the level card (the long title was cut)
+        title = L.achvTitle,
         onBack = { nav.pop() },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.TopCenter) {
@@ -242,29 +243,37 @@ private fun AchievementsContent(d: AchvData, nav: NavController) {
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    M3LinearProgress(
-                        value = ratio.coerceIn(0f, 1f),
-                        minHeight = 8.dp,
-                        color = scheme.primary,
-                        backgroundColor = scheme.onPrimaryContainer.copy(alpha = 0.15f),
-                    )
+                    AchvWavy(ratio.coerceIn(0f, 1f), scheme.onPrimaryContainer.copy(alpha = 0.15f))
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "$total / $to",
                         style = MaterialTheme.typography.labelMedium,
                         color = scheme.onPrimaryContainer.copy(alpha = 0.75f),
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        L.achvUnlocked(unlocked, d.list.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onPrimary,
+                        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                            .background(scheme.primary).padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
                 }
             }
         }
         Spacer(Modifier.height(20.dp))
-        cats.forEachIndexed { i, cat ->
-            StaggerIn(i) {
-                M3SegmentTile(i, cats.size) {
-                    CategoryCard(cat, byCat.getValue(cat)) {
-                        nav.push("achievements_cat:$cat") { CategoryDetailPage(cat, byCat.getValue(cat), it) }
+        // Categories as a grid of equal tonal cards (Material 3 Expressive), popping in one by one
+        cats.chunked(2).forEachIndexed { r, row ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEachIndexed { c, cat ->
+                    com.sanobld.laststats.ui.theme.M3PopIn(Modifier.weight(1f), delayMs = (r * 2 + c) * 45) {
+                        CategoryCard(cat, byCat.getValue(cat)) {
+                            nav.push("achievements_cat:$cat") { CategoryDetailPage(cat, byCat.getValue(cat), it) }
+                        }
                     }
                 }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -275,37 +284,67 @@ private fun CategoryCard(category: AchvCategory, items: List<AchievementProgress
     val scheme = MaterialTheme.colorScheme
     val summary = AchievementsEngine.summarizeCategory(items)
     val icon = items.first().def.icon
-    Row(
-        Modifier.fillMaxWidth().m3Clickable(onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val next = summary.next
+    val done = items.count { it.unlocked }
+    val ratio = if (next == null) 1f else (summary.current.toFloat() / next.def.threshold).coerceIn(0f, 1f)
+    val full = next == null
+    M3PressCard(
+        Modifier.height(186.dp),
+        color = if (full) scheme.primaryContainer else scheme.surfaceContainerHigh,
+        radius = 28.dp, padding = 14.dp, onClick = onClick,
     ) {
-        AchvTierBadge(summary.tier, 48.dp, icon = icon)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(categoryLabel(category), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(2.dp))
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.Top) {
+                AchvTierBadge(summary.tier, 52.dp, icon = icon)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "$done/${items.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSecondaryContainer,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.secondaryContainer)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             Text(
-                categoryDescription(category),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
+                categoryLabel(category), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (full) scheme.onPrimaryContainer else scheme.onSurface,
+            )
+            Text(
+                tierLabel(summary.tier), style = MaterialTheme.typography.labelMedium,
+                color = if (full) scheme.onPrimaryContainer.copy(alpha = 0.75f) else scheme.onSurfaceVariant, maxLines = 1,
+            )
+            Spacer(Modifier.weight(1f))
+            AchvWavy(ratio, if (full) scheme.onPrimaryContainer.copy(alpha = 0.15f) else scheme.surfaceContainerHighest)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (next == null) "${summary.current}" else "${summary.current} / ${next.def.threshold}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (full) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                maxLines = 1,
             )
         }
-        Spacer(Modifier.width(10.dp))
-        val next = summary.next
-        Text(
-            if (next == null) "${summary.current} · ${tierLabel(summary.tier)}" else "${summary.current} / ${next.def.threshold}",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = scheme.onSecondaryContainer,
-            modifier = Modifier
-                .clip(RoundedCornerShape(24.dp))
-                .background(scheme.secondaryContainer)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-        Icon(Icons.Rounded.ChevronRight, null, tint = scheme.onSurfaceVariant)
     }
+}
+
+/** Wavy Material 3 Expressive progress line, filling with a spring when it appears. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AchvWavy(ratio: Float, track: androidx.compose.ui.graphics.Color) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val v by androidx.compose.animation.core.animateFloatAsState(
+        if (shown) ratio else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 120f), label = "achv",
+    )
+    androidx.compose.material3.LinearWavyProgressIndicator(
+        progress = { v },
+        modifier = Modifier.fillMaxWidth(),
+        trackColor = track,
+    )
 }
 
 /** Every milestone of one category. A tap opens the badge viewer. */
@@ -322,12 +361,35 @@ private fun CategoryDetailPage(category: AchvCategory, items: List<AchievementPr
                     .verticalScroll(rememberScrollState())
                     .padding(top = 8.dp, bottom = 32.dp),
             ) {
-                Text(
-                    categoryDescription(category),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 12.dp),
-                )
+                // Hero: the category badge at its current tier, its description and how far it went
+                val summary = AchievementsEngine.summarizeCategory(items)
+                val scheme = MaterialTheme.colorScheme
+                com.sanobld.laststats.ui.theme.M3PopIn {
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(28.dp))
+                            .background(scheme.primaryContainer).padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AchvTierBadge(summary.tier, 64.dp, icon = icon)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                categoryDescription(category),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onPrimaryContainer,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "${items.count { it.unlocked }} / ${items.size} · ${tierLabel(summary.tier)}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onPrimary,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.primary)
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
                 items.forEachIndexed { i, a ->
                     StaggerIn(i) {
                         // An unlocked milestone uses the primary container, like a selected row.
@@ -363,12 +425,7 @@ private fun MilestoneTile(a: AchievementProgress, icon: ImageVector, onClick: ()
                 color = if (a.unlocked) fg else scheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
-            M3LinearProgress(
-                value = ratio,
-                minHeight = 8.dp,
-                color = scheme.primary,
-                backgroundColor = if (a.unlocked) scheme.onPrimaryContainer.copy(alpha = 0.15f) else scheme.surfaceContainerHighest,
-            )
+            AchvWavy(ratio, if (a.unlocked) scheme.onPrimaryContainer.copy(alpha = 0.15f) else scheme.surfaceContainerHighest)
             Spacer(Modifier.height(6.dp))
             Text("${a.current} / ${a.def.threshold}", style = MaterialTheme.typography.labelMedium, color = soft)
         }

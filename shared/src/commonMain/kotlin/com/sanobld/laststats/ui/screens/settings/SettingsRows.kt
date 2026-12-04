@@ -248,35 +248,29 @@ fun SettingChoiceRow(
     description: String? = null,
     fontFamilyFor: ((String) -> FontFamily?)? = null,
 ) {
-    val anchor = remember { M3MenuAnchor() }
     var sheet by remember { mutableStateOf(false) }
+    var bubble by remember { mutableStateOf(false) }
     val current = options.firstOrNull { it.id == value }?.label
-    SettingTile(
-        title = title,
-        modifier = modifier.m3MenuAnchor(anchor),
-        icon = icon,
-        subtitle = description,
-        trailing = if (current == null) null else ({ ValuePill(current) }),
-        onClick = {
-            if (fontFamilyFor == null && options.size <= 14) {
-                showM3Menu(
-                    listOf(
-                        options.map { o ->
-                            M3MenuItem(
-                                label = o.label,
-                                icon = o.icon ?: Icons.Rounded.RadioButtonUnchecked,
-                                selected = o.id == value,
-                                onTap = { if (o.id != value) onChanged(o.id) },
-                            )
-                        },
-                    ),
-                    anchor = anchor.rect,
-                )
-            } else {
-                sheet = true
-            }
-        },
-    )
+    Box {
+        SettingTile(
+            title = title,
+            modifier = modifier,
+            icon = icon,
+            subtitle = description,
+            trailing = if (current == null) null else ({ ValuePill(current) }),
+            onClick = { if (fontFamilyFor == null && options.size <= 14) bubble = true else sheet = true },
+        )
+        // Short lists open in a bubble menu that pops out with a bounce (Metrolist style)
+        com.sanobld.laststats.ui.components.M3BubbleMenu(
+            expanded = bubble,
+            onDismiss = { bubble = false },
+            options = options,
+            selected = options.firstOrNull { it.id == value },
+            onSelect = { o -> if (o.id != value) onChanged(o.id) },
+            label = { it.label },
+            icon = if (options.any { it.icon != null }) ({ o -> o.icon?.let { ic -> Icon(ic, null) } }) else null,
+        )
+    }
     if (sheet) {
         ChoiceSheet(
             title = title,

@@ -232,7 +232,8 @@ fun tintNeutrals(s: ColorScheme, dark: Boolean): ColorScheme {
 
 /** "classic" keeps the scheme, "tinted" uses one hue and tints the neutrals, others use one hue. */
 fun applyColorHarmony(s: ColorScheme, harmony: String, dark: Boolean): ColorScheme = when (harmony) {
-    "classic" -> s
+    // Full Material palettes: kept as generated
+    "classic", "expressive", "rainbow", "fruit", "content", "gray", "dynamic" -> s
     "tinted" -> tintNeutrals(monochromeAccents(s, dark), dark)
     else -> monochromeAccents(s, dark)
 }
@@ -246,6 +247,20 @@ fun buildAppScheme(seed: Color, dark: Boolean, harmony: String): ColorScheme {
         "vivid" -> com.materialkolor.PaletteStyle.Vibrant
         "soft" -> com.materialkolor.PaletteStyle.Neutral
         "expressive" -> com.materialkolor.PaletteStyle.Expressive
+        // Styles taken from Metrolist
+        "rainbow" -> com.materialkolor.PaletteStyle.Rainbow
+        "fruit" -> com.materialkolor.PaletteStyle.FruitSalad
+        "content" -> com.materialkolor.PaletteStyle.Content
+        "gray" -> com.materialkolor.PaletteStyle.Monochrome
+        "dynamic" -> {
+            // Picks the style from how colourful the seed is (Metrolist's "Dynamic")
+            val chroma = Hct.fromInt(seed.toArgb()).chroma
+            when {
+                chroma < 24.0 -> com.materialkolor.PaletteStyle.Neutral
+                chroma < 48.0 -> com.materialkolor.PaletteStyle.TonalSpot
+                else -> com.materialkolor.PaletteStyle.Vibrant
+            }
+        }
         else -> com.materialkolor.PaletteStyle.TonalSpot
     }
     val generated = runCatching {

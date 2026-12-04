@@ -158,6 +158,8 @@ fun FavoritesPage(nav: NavController) {
                 } else {
                     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                         items(shown.distinctBy { lovedKey(it.artist, it.name) }, key = { lovedKey(it.artist, it.name) }) { t ->
+                        // Rows slide to their new place when the list changes (Metrolist animateItem)
+                        Box(Modifier.animateItem()) {
                             val key = lovedKey(t.artist, t.name)
                             val selecting = selected.isNotEmpty()
                             val picked = selected.contains(key)
@@ -189,6 +191,7 @@ fun FavoritesPage(nav: NavController) {
                                 },
                             )
                         }
+}
                     }
                 }
             }

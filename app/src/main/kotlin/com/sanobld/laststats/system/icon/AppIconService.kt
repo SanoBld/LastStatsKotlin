@@ -16,6 +16,11 @@ import com.sanobld.laststats.system.AppIconHost
  * so the change waits in [pending] and is applied when the app goes to the background.
  */
 class AndroidAppIcon(private val context: Context) : AppIconHost {
+    private companion object {
+        /** Every icon, the Nothing ones (with their red dot) included. */
+        val ALL = listOf("default", "white", "nothing_black", "nothing_white", "blue", "red")
+    }
+
     override val supported: Boolean = true
 
     @Volatile
@@ -23,6 +28,8 @@ class AndroidAppIcon(private val context: Context) : AppIconHost {
 
     private fun alias(key: String): String = when (key) {
         "white" -> "IconWhite"
+        "nothing_black" -> "IconNothingBlack"
+        "nothing_white" -> "IconNothingWhite"
         "blue" -> "IconBlue"
         "red" -> "IconRed"
         else -> "IconDefault"
@@ -33,14 +40,14 @@ class AndroidAppIcon(private val context: Context) : AppIconHost {
     override fun current(): String {
         pending?.let { return it }
         val pm = context.packageManager
-        for (k in listOf("white", "blue", "red")) {
+        for (k in listOf("white", "nothing_black", "nothing_white", "blue", "red")) {
             if (pm.getComponentEnabledSetting(component(k)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return k
         }
         return "default"
     }
 
     override fun set(key: String): Boolean {
-        pending = if (key in listOf("default", "white", "blue", "red")) key else "default"
+        pending = if (key in ALL) key else "default"
         return true
     }
 
@@ -50,7 +57,7 @@ class AndroidAppIcon(private val context: Context) : AppIconHost {
         pending = null
         try {
             val pm = context.packageManager
-            for (k in listOf("default", "white", "blue", "red")) {
+            for (k in ALL) {
                 val state = if (k == key) {
                     PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                 } else {
@@ -69,6 +76,8 @@ class AndroidAppIcon(private val context: Context) : AppIconHost {
         } else {
             val res = when (key) {
                 "white" -> R.mipmap.ic_launcher_white
+                "nothing_black" -> R.mipmap.ic_launcher_nothing_black
+                "nothing_white" -> R.mipmap.ic_launcher_nothing_white
                 "blue" -> R.mipmap.ic_launcher_blue
                 "red" -> R.mipmap.ic_launcher_red
                 else -> R.mipmap.ic_launcher

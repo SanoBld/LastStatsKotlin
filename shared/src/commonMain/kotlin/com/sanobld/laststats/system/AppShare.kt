@@ -38,7 +38,7 @@ object AppShare {
 
 /** Selectable launcher icon (Android). The other platforms report it as not supported. */
 object AppIconService {
-    val keys = listOf("default", "white", "blue", "red")
+    val keys = listOf("default", "white", "nothing_black", "nothing_white", "blue", "red")
 
     val supported: Boolean get() = SystemHost.appIcon.supported
 

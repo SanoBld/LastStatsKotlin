@@ -10,7 +10,7 @@ import com.sanobld.laststats.resources.Res
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import kotlinx.coroutines.runBlocking
 
-enum class FontGroup { System, Sans, Handwriting, Custom }
+enum class FontGroup { System, Sans, Handwriting, Nothing, Custom }
 
 /** [label] is empty for the system font: the screen shows its own translated name. */
 data class FontOption(val key: String, val label: String, val group: FontGroup)
@@ -34,6 +34,10 @@ object FontCatalog {
         FontOption("Mynerve", "Mynerve", FontGroup.Handwriting),
         FontOption("SingleDay", "Single Day", FontGroup.Handwriting),
         FontOption("BetaniaPatmosGDL", "Betania Patmos GDL", FontGroup.Handwriting),
+        // Nothing fonts, as in the original app (dot matrix Ndot and NType)
+        FontOption("Ndot57", "Nothing Ndot 57", FontGroup.Nothing),
+        FontOption("Ndot55", "Nothing Ndot 55", FontGroup.Nothing),
+        FontOption("NType82", "Nothing NType 82", FontGroup.Nothing),
     )
 
     private val files: Map<String, List<FontFile>> = mapOf(
@@ -70,6 +74,9 @@ object FontCatalog {
         "BetaniaPatmosGDL" to listOf(FontFile("betania_patmos_gdl_regular.ttf", 400)),
         "SpaceGrotesk" to listOf(FontFile("space_grotesk_regular.otf", 400)),
         "SpaceMono" to listOf(FontFile("space_mono_regular.otf", 400)),
+        "Ndot57" to listOf(FontFile("ndot57_regular.otf", 400)),
+        "Ndot55" to listOf(FontFile("ndot55_regular.otf", 400)),
+        "NType82" to listOf(FontFile("ntype82_regular.otf", 400), FontFile("ntype82_headline.otf", 700)),
     )
 
     private val cache = HashMap<String, FontFamily?>()

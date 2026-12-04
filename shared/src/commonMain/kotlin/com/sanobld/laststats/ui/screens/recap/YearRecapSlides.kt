@@ -92,8 +92,11 @@ internal fun buildYearSlides(
     }
     val hours = yrHours(d.total)
     var cur: PvReq? = null
-    fun add(hero: Boolean = false, interactive: Boolean = false, content: @Composable () -> Unit) {
-        out.add(YrSlideDef(hero, cur ?: bgFallback, cur, content, interactive))
+    // Song of the slide before: a sealed pack keeps it playing until its #1 card turns
+    var lastPv: PvReq? = null
+    fun add(hero: Boolean = false, interactive: Boolean = false, bg: PvReq? = null, content: @Composable () -> Unit) {
+        out.add(YrSlideDef(hero, bg ?: cur ?: bgFallback, cur, content, interactive))
+        if (cur != null) lastPv = cur
         cur = null
     }
     // A teaser slide moves on by itself: longer sentences stay longer on screen
@@ -122,6 +125,38 @@ internal fun buildYearSlides(
         }
         return if (r == null) null else PvReq.of("tracks", r)
     }
+
+    // Songs of the card packs, chosen first so the other slides do not take them, and never twice
+    // the same song (the top artist's favourite track is often the top track itself).
+    val songTaken = HashSet<String>()
+    fun songKey(q: PvReq) = "${q.type}|${q.artist}|${q.name}".lowercase()
+    val packSongs = HashMap<String, PvReq>()
+    fun songOf(type: String, r: RankedEntry): PvReq {
+        val k = "$type|${r.artist}|${r.name}".lowercase()
+        packSongs[k]?.let { return it }
+        val req = if (type == "tracks") {
+            PvReq.of("tracks", r)
+        } else {
+            val artist = if (type == "artists") r.name else r.artist
+            val fav = d.cardInfo[com.sanobld.laststats.data.model.yearCardKey(type, r.artist, r.name)]?.extra.orEmpty()
+            val favReq = if (fav.isNotEmpty()) PvReq("tracks", fav, artist) else null
+            if (favReq != null && songKey(favReq) !in songTaken) {
+                favReq
+            } else {
+                // Another song of the same artist from the year, not used anywhere else
+                d.tracksAll.firstOrNull { t ->
+                    t.artist.equals(artist, ignoreCase = true) && songKey(PvReq.of("tracks", t)) !in songTaken
+                }?.let { PvReq.of("tracks", it) } ?: PvReq.of(type, r)
+            }
+        }
+        songTaken.add(songKey(req))
+        packSongs[k] = req
+        if (req.type == "tracks") reserved.add("${req.artist}|${req.name}".lowercase())
+        return req
+    }
+    d.tracks.firstOrNull()?.let { songOf("tracks", it) }
+    d.artists.firstOrNull()?.let { songOf("artists", it) }
+    d.albums.firstOrNull()?.let { songOf("albums", it) }
 
     val months = tx("yr_months").split(",")
     val monthsFull = tx("yr_months_full").split(",")
@@ -298,8 +333,19 @@ internal fun buildYearSlides(
     }
     fun pack(type: String, items: List<RankedEntry>, title: String, label: String) {
         if (items.isEmpty()) return
-        cur = PvReq.of(type, items.first())
-        add(interactive = true) { YrPack("$year:$type", year, type, title, label, items) { cardStats(type, it) } }
+        val key = "$year:$type"
+        val pick = items.getOrNull(YrPackMemory.picked[key] ?: 0) ?: items.first()
+        // Sealed: the song of the slide before keeps playing; the card's song is the drop
+        cur = if (YrPackMemory.opened[key] == true) songOf(type, pick) else lastPv
+        add(interactive = true, bg = PvReq.of(type, pick)) {
+            val play = LocalYrPlay.current
+            YrPack(
+                key, year, type, title, label, items,
+                stats = { cardStats(type, it) },
+                onReveal = { play(songOf(type, items.first())) },
+                onPick = { play(songOf(type, it)) },
+            )
+        }
     }
     // Top artists: "you listened to N artists, your five favourites are inside…"
     if (d.artists.isNotEmpty()) {

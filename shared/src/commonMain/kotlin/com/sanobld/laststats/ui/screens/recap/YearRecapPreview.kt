@@ -36,10 +36,12 @@ internal class YrPreview {
     private var started = false
     private var pendingUrl: String? = null
     private var lastUrl: String? = null
+    private var current: PvReq? = null
 
     /** Stops what plays and clears the title. */
     fun stop() {
         token++
+        current = null
         title = ""
         cover = ""
         progress = 0f
@@ -55,7 +57,10 @@ internal class YrPreview {
 
     /** Stops the current song and plays the one of [req] (nothing when [req] is null or has no preview). */
     suspend fun playFor(req: PvReq?) {
+        // The next slide plays the same song: let it run instead of restarting it
+        if (req != null && req == current && started) return
         stop()
+        current = req
         if (req == null) return
         val tok = token
         val res = lookup(req) ?: return

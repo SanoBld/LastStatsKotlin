@@ -63,6 +63,7 @@ import com.sanobld.laststats.ui.theme.LocalReducedMotion
 import com.sanobld.laststats.ui.theme.M3Motion
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -107,7 +108,8 @@ private class TiltState {
 
     fun resetTilt() {
         dragging = false
-        recalibrate()
+        targetRx = 0f
+        targetRy = 0f
     }
 }
 
@@ -149,17 +151,23 @@ fun Tilt3DCard(
         if (!reduced) intro.animateTo(1f, tween(650, easing = M3Motion.SpatialDefault))
     }
 
-    // Smoothing: drawn values chase the targets and the speed does not depend on the frame rate
+    // Smoothing: one loop that sleeps while the card is still and wakes when a target moves.
+    // (Before, every sensor reading restarted the loop, which skipped frames and looked jerky.)
     LaunchedEffect(Unit) {
-        snapshotFlow { Triple(st.targetRx, st.targetRy, st.targetZoom) }.collectLatest {
+        while (true) {
+            snapshotFlow {
+                abs(st.targetRx - st.rx) + abs(st.targetRy - st.ry) + abs(st.targetZoom - st.zoom) > 0.0008f
+            }.first { it }
             var last = 0L
             while (true) {
                 var settled = false
                 withFrameNanos { now ->
                     if (last != 0L) {
-                        val dtMs = ((now - last) / 1_000_000L).toInt().coerceIn(1, 64)
-                        val t = 1f - 0.78f.pow(dtMs / 16f)
-                        val tz = 1f - 0.82f.pow(dtMs / 16f)
+                        val dt = ((now - last) / 1_000_000f).coerceIn(1f, 48f)
+                        // Faster when the finger drives the card, softer for the sensor
+                        val base = if (st.dragging) 0.70f else 0.86f
+                        val t = 1f - base.pow(dt / 16f)
+                        val tz = 1f - 0.80f.pow(dt / 16f)
                         st.rx += (st.targetRx - st.rx) * t
                         st.ry += (st.targetRy - st.ry) * t
                         st.zoom += (st.targetZoom - st.zoom) * tz
@@ -178,17 +186,26 @@ fun Tilt3DCard(
     DisposableEffect(eco) {
         var stop: () -> Unit = {}
         if (!eco && PlatformCaps.name != "desktop") {
-            stop = TiltSensor.start { x, y ->
-                st.lastAx = x
-                st.lastAy = y
+            stop = TiltSensor.start { rawX, rawY ->
                 if (!st.calibrated) {
-                    st.baseAx = x
-                    st.baseAy = y
+                    st.lastAx = rawX
+                    st.lastAy = rawY
+                    st.baseAx = rawX
+                    st.baseAy = rawY
                     st.calibrated = true
                 }
+                // Low-pass filter: the raw accelerometer shakes with every small hand move
+                st.lastAx += (rawX - st.lastAx) * 0.18f
+                st.lastAy += (rawY - st.lastAy) * 0.18f
+                val x = st.lastAx
+                val y = st.lastAy
+                // The rest position follows slowly, so a new way of holding the phone becomes "flat"
+                st.baseAx += (x - st.baseAx) * 0.004f
+                st.baseAy += (y - st.baseAy) * 0.004f
                 if (!st.dragging && currentEnabled) {
-                    st.targetRx = ((y - st.baseAy) / 4.2f).coerceIn(-1f, 1f)
-                    st.targetRy = ((st.baseAx - x) / 4.2f).coerceIn(-1f, 1f)
+                    fun dz(v: Float) = if (abs(v) < 0.04f) 0f else v - 0.04f * kotlin.math.sign(v)
+                    st.targetRx = dz(((y - st.baseAy) / 3.6f).coerceIn(-1f, 1f))
+                    st.targetRy = dz(((st.baseAx - x) / 3.6f).coerceIn(-1f, 1f))
                 }
             }
         }
@@ -216,24 +233,24 @@ fun Tilt3DCard(
             }
             .then(if (introBlur > 0.3f) Modifier.blur(introBlur.dp) else Modifier)
             .pointerInput(Unit) {
-                detectTapGestures(onTap = {
-                    st.recalibrate()
-                    val target = if (flip.value < 0.5f) 1f else 0f
-                    scope.launch { flip.animateTo(target, tween(500, easing = LinearEasing)) }
-                })
-            }
-            .pointerInput(Unit) {
+                val slop = viewConfiguration.touchSlop
                 awaitPointerEventScope {
                     var zoomStart = 1f
                     var startDist = 0f
+                    var downPos: Offset? = null
+                    var downTime = 0L
+                    var moved = false
+                    var startRx = 0f
+                    var startRy = 0f
                     while (true) {
                         val ev = awaitPointerEvent()
-                        if (!currentEnabled) continue
                         val pressed = ev.changes.filter { it.pressed }
+                        val first = ev.changes.firstOrNull()
                         when {
-                            pressed.size >= 2 -> {
+                            pressed.size >= 2 && currentEnabled -> {
                                 // Two fingers: pinch zoom
                                 st.dragging = true
+                                moved = true
                                 val dist = (pressed[0].position - pressed[1].position).getDistance()
                                 if (startDist == 0f) {
                                     startDist = dist
@@ -243,17 +260,43 @@ fun Tilt3DCard(
                                 }
                             }
                             pressed.size == 1 -> {
-                                st.dragging = true
+                                val p = pressed[0].position
+                                val start = downPos
+                                if (start == null) {
+                                    // Finger down: the card keeps its lean and follows the finger from there
+                                    downPos = p
+                                    downTime = pressed[0].uptimeMillis
+                                    moved = false
+                                    startRx = st.targetRx
+                                    startRy = st.targetRy
+                                } else {
+                                    val dx = p.x - start.x
+                                    val dy = p.y - start.y
+                                    if (!moved && (dx * dx + dy * dy) > slop * slop) moved = true
+                                    if (moved && currentEnabled) {
+                                        st.dragging = true
+                                        st.targetRy = (startRy + dx / widthPx * 2.2f).coerceIn(-1f, 1f)
+                                        st.targetRx = (startRx - dy / heightPx * 2.2f).coerceIn(-1f, 1f)
+                                    }
+                                }
                                 startDist = 0f
-                                st.tiltFromLocal(pressed[0].position.x, pressed[0].position.y, widthPx, heightPx)
                             }
                             else -> {
                                 startDist = 0f
-                                if (ev.type == PointerEventType.Move || ev.type == PointerEventType.Enter) {
+                                if (downPos != null) {
+                                    // Finger up: a short tap flips the card, a drag springs back
+                                    val quick = (first?.uptimeMillis ?: downTime) - downTime < 400
+                                    if (!moved && quick) {
+                                        val target = if (flip.value < 0.5f) 1f else 0f
+                                        scope.launch { flip.animateTo(target, tween(520, easing = M3Motion.Emphasized)) }
+                                    }
+                                    downPos = null
+                                    st.resetTilt()
+                                } else if (currentEnabled && (ev.type == PointerEventType.Move || ev.type == PointerEventType.Enter)) {
                                     // Mouse hover without a button
-                                    val p = ev.changes.firstOrNull()?.position
+                                    val p = first?.position
                                     if (p != null) st.tiltFromLocal(p.x, p.y, widthPx, heightPx)
-                                } else {
+                                } else if (ev.type == PointerEventType.Exit) {
                                     st.resetTilt()
                                 }
                             }
@@ -379,6 +422,33 @@ fun Tilt3DCard(
                                 ),
                                 radius = r,
                                 center = center,
+                            )
+                        },
+                    )
+                }
+                if (enabled && showFront) {
+                    // Holographic foil: a thin rainbow band that slides across as the card leans
+                    Box(
+                        Modifier.fillMaxSize().drawBehind {
+                            val strength = sqrt(st.rx * st.rx + st.ry * st.ry).coerceIn(0f, 1f)
+                            if (strength < 0.02f) return@drawBehind
+                            val shift = (st.ry - st.rx) * 0.6f
+                            val cx = size.width * (0.5f + shift)
+                            val cy = size.height * (0.5f - shift)
+                            val a = 0.10f + 0.16f * strength
+                            drawRect(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color(0xFFFF8AD8).copy(alpha = a),
+                                        Color(0xFF8AE3FF).copy(alpha = a),
+                                        Color(0xFFFFF59D).copy(alpha = a),
+                                        Color.Transparent,
+                                    ),
+                                    start = Offset(cx - size.width * 0.45f, cy - size.height * 0.45f),
+                                    end = Offset(cx + size.width * 0.45f, cy + size.height * 0.45f),
+                                ),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.Screen,
                             )
                         },
                     )

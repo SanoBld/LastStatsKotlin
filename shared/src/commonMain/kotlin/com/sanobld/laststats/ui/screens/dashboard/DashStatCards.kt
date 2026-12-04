@@ -3,6 +3,8 @@ package com.sanobld.laststats.ui.screens.dashboard
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -168,8 +170,9 @@ fun RollingNumber(target: Long, prefix: String, suffix: String, modifier: Modifi
 @Composable
 fun DashStatCard(data: StatCardData, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
-    M3PressCard(modifier = modifier.fillMaxWidth(), color = scheme.surfaceContainer, radius = 24.dp, padding = 14.dp, onClick = onClick) {
-        Column {
+    // Same height for every card, so the grid lines up whatever the text
+    M3PressCard(modifier = modifier.fillMaxWidth().height(122.dp), color = scheme.surfaceContainer, radius = 24.dp, padding = 14.dp, onClick = onClick) {
+        Column(Modifier.fillMaxSize()) {
             Row {
                 Icon(data.icon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -181,6 +184,7 @@ fun DashStatCard(data: StatCardData, modifier: Modifier = Modifier, onClick: (()
             } else {
                 Text(data.value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+            Spacer(Modifier.weight(1f))
             if (!data.sub.isNullOrEmpty()) {
                 Text(data.sub, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
