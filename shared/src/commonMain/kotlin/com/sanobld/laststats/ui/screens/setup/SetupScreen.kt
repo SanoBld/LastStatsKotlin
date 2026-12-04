@@ -248,6 +248,34 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
         if (windowFocused && draft.service == "lb") checkClipboard()
     }
 
+    suspend fun askSwitch(count: Int, toLb: Boolean): SwitchChoice? {
+        val wait = CompletableDeferred<SwitchChoice?>()
+        switchWait = wait
+        switchAsk = count to toLb
+        val result = wait.await()
+        switchAsk = null
+        switchWait = null
+        return result
+    }
+
+    /**
+     * Asks what to do with the saved history when the service changes, then does it.
+     * Call after [DataSource] points at the new service and before the cache owner check.
+     */
+    suspend fun handleSwitch(fromLb: Boolean, toLb: Boolean, username: String, key: String) {
+        val count = SourceSwitch.begin(settings, fromLb, toLb)
+        if (count == 0) return
+        // Closing the dialog keeps the data: merge never deletes anything.
+        val choice = askSwitch(count, toLb) ?: SwitchChoice.Merge
+        switchBusy = ""
+        try {
+            val ok = SourceSwitch.complete(settings, choice, fromLb, toLb, username, key) { switchBusy = it }
+            if (!ok) scope.launch { snackbar.showApp(tx("sw_fail")) }
+        } finally {
+            switchBusy = null
+        }
+    }
+
     suspend fun lbConnect() {
         if (loading) return
         focusManager.clearFocus()
@@ -294,34 +322,6 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
         val result = wait.await()
         favWait = null
         return result
-    }
-
-    suspend fun askSwitch(count: Int, toLb: Boolean): SwitchChoice? {
-        val wait = CompletableDeferred<SwitchChoice?>()
-        switchWait = wait
-        switchAsk = count to toLb
-        val result = wait.await()
-        switchAsk = null
-        switchWait = null
-        return result
-    }
-
-    /**
-     * Asks what to do with the saved history when the service changes, then does it.
-     * Call after [DataSource] points at the new service and before the cache owner check.
-     */
-    suspend fun handleSwitch(fromLb: Boolean, toLb: Boolean, username: String, key: String) {
-        val count = SourceSwitch.begin(settings, fromLb, toLb)
-        if (count == 0) return
-        // Closing the dialog keeps the data: merge never deletes anything.
-        val choice = askSwitch(count, toLb) ?: SwitchChoice.Merge
-        switchBusy = ""
-        try {
-            val ok = SourceSwitch.complete(settings, choice, fromLb, toLb, username, key) { switchBusy = it }
-            if (!ok) scope.launch { snackbar.showApp(tx("sw_fail")) }
-        } finally {
-            switchBusy = null
-        }
     }
 
     suspend fun connectFavorites(username: String, apiKey: String, secret: String) {
