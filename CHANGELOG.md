@@ -97,6 +97,15 @@
 - Dashboard: the profile picture and friends' pictures use their Material You shape only (no circle); stat cards all have the same height; global trends no longer show the same artist everywhere (one entry per artist, weekly Last.fm chart)
 - Black (OLED) theme: dark cards get a thin outline so their edges show
 - Long page titles (Achievements, Music compatibility) are no longer cut
+- 3D card on track pages: the moving cover's player is fully guarded (released players, wrong thread), which crashed the app
+- Track page: the heart uses the official M3 circle / cookie shapes, and the play button shows its progress as a thin line instead of a lighter block; long titles scroll smoothly (marquee)
+- Friend profile pages: solid page colour under the header, solid rows with real artist and track pictures, a bar behind the back button when scrolling (same look as the artist, album and track pages)
+- Profile pictures (Settings, Account, profile menu) use their Material You shape only, no circle or squeezed cookie
+- Startup page: the music platform block takes the full width; info notes are easier to read
+- About: the licences line no longer mentions Flutter
+- Vibrations use the phone's vibrator (tick, click, heavy click), so they are felt even when the system touch vibration is weak or off; the card packs use them too
+- Downloads: the app asks for the notification permission before a download so its progress shows
+- Theme export now includes the font (custom one too), the floating navigation bar and the dashboard moving covers
 - Pictures already loaded at another size show at once instead of reloading
 - Shares (artist/album/track, recaps, year recap, charts, achievements): the picture is taken once every cover has loaded, with animations already finished (no more grey placeholders or half-drawn charts)
 - Data cache: Last.fm answers are kept (5 min for your profile and friends, 15 min for your tops, 3 h for charts, 12 h for artist/album/track pages), so opening a page again is instant; two pages asking the same thing share one download; offline or on error the last answer is shown; pull to refresh always downloads fresh data

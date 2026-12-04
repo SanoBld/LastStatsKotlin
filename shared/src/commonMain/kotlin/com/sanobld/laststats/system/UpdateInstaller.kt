@@ -63,6 +63,15 @@ object UpdateInstaller {
         }
         val file = dir / tempName
         var lastTick = 0L
+        // The progress notification needs the permission (Android 13+): ask once if it is missing
+        if (!NotificationCenter.hasPermission()) {
+            try {
+                NotificationCenter.requestPermission()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
         try {
             NotificationCenter.showDownloadProgress(title, 0.0)
             var total = 0L

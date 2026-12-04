@@ -110,6 +110,9 @@ object BackupService {
         "ls_nav_labels", "ls_rail_collapsed", "ls_pc_mode", "ls_widget_tint", "ls_widget_bg", "ls_year_share_profile",
         "ls_use_daynight_accent", "ls_accent_dark", "ls_daynight_use_hours", "ls_daynight_day_start_hour",
         "ls_daynight_night_start_hour",
+        // Also part of the look: font (custom one included), floating bar, moving covers on the dashboard
+        "ls_app_font", "ls_custom_font_b64", "ls_custom_font_name", "ls_nav_floating", "ls_dash_motion",
+        "ls_motion_yt_dash", "ls_last_artwork_color",
     )
 
     private val libraryKeys = setOf("ls_merge_versions", "ls_split_collabs")

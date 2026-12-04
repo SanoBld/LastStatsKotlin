@@ -49,6 +49,7 @@ private class ExoMotionPlayer : MotionPlayer {
                     .setDefaultRequestProperties(headers)
                 headers["User-Agent"]?.let { http.setUserAgent(it) }
                 val player = ExoPlayer.Builder(app)
+                    .setLooper(android.os.Looper.getMainLooper())
                     .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(app, http)))
                     .build()
                 // No audio focus is requested: the music and the 30 s preview are never interrupted
@@ -68,7 +69,7 @@ private class ExoMotionPlayer : MotionPlayer {
                 player.setMediaItem(MediaItem.fromUri(uri))
                 player.prepare()
                 exo = player
-                val ok = withTimeoutOrNull(PREPARE_TIMEOUT_MS) { ready.await() } ?: false
+                val ok = (withTimeoutOrNull(PREPARE_TIMEOUT_MS) { ready.await() } ?: false) && !released
                 if (!ok) {
                     player.release()
                     exo = null
@@ -77,34 +78,36 @@ private class ExoMotionPlayer : MotionPlayer {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
-                exo?.release()
+                runCatching { exo?.release() }
                 exo = null
                 false
             }
         }
 
+    // Every call is guarded: a player released while the page closes (often on track pages,
+    // which have more moving covers) used to crash the app.
     override fun play() {
-        exo?.play()
+        runCatching { exo?.play() }
     }
 
     override fun pause() {
-        exo?.pause()
+        runCatching { exo?.pause() }
     }
 
     override fun seekTo(ms: Long) {
-        exo?.seekTo(ms)
+        runCatching { exo?.seekTo(ms) }
     }
 
-    override val positionMs: Long get() = exo?.currentPosition ?: 0L
+    override val positionMs: Long get() = runCatching { exo?.currentPosition }.getOrNull() ?: 0L
     override val durationMs: Long
         get() {
-            val d = exo?.duration ?: C.TIME_UNSET
+            val d = runCatching { exo?.duration }.getOrNull() ?: C.TIME_UNSET
             return if (d == C.TIME_UNSET) 0L else d
         }
-    override val isPlaying: Boolean get() = exo?.isPlaying ?: false
+    override val isPlaying: Boolean get() = runCatching { exo?.isPlaying }.getOrNull() ?: false
     override val hasError: Boolean get() = failed
-    override val videoWidth: Int get() = exo?.videoSize?.width ?: 0
-    override val videoHeight: Int get() = exo?.videoSize?.height ?: 0
+    override val videoWidth: Int get() = runCatching { exo?.videoSize?.width }.getOrNull() ?: 0
+    override val videoHeight: Int get() = runCatching { exo?.videoSize?.height }.getOrNull() ?: 0
 
     @Composable
     override fun Surface(modifier: Modifier) {
@@ -113,10 +116,11 @@ private class ExoMotionPlayer : MotionPlayer {
             factory = { ctx ->
                 TextureView(ctx).also {
                     it.isClickable = false
-                    player.setVideoTextureView(it)
+                    runCatching { player.setVideoTextureView(it) }
                 }
             },
-            update = { player.setVideoTextureView(it) },
+            update = { if (!released) runCatching { player.setVideoTextureView(it) } },
+            onRelease = { runCatching { player.clearVideoTextureView(it) } },
             modifier = modifier,
         )
     }

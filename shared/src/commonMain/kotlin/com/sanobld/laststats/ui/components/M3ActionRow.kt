@@ -1,5 +1,8 @@
 package com.sanobld.laststats.ui.components
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import com.sanobld.laststats.ui.theme.toShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -57,21 +60,23 @@ fun M3CircleButton(
     val down by source.collectIsPressedAsState()
     val isDown = down && !reduced
     val enabled = onTap != null && !busy
-    // Amplitude 0 is a perfect circle, so the shape grows its bumps.
-    val target = if (isDown) (if (active) 0f else 0.05f) else (if (active) 0.09f else 0f)
-    val amp by animateFloatAsState(target, M3Motion.spatialFast(), label = "amp")
-    val scale by animateFloatAsState(if (isDown) 0.95f else 1f, M3Motion.spatialFast(), label = "scale")
+    // Official M3 shapes: a circle at rest, a cookie when on (no more hand-made morph, which looked cut)
+    val circle = remember { com.sanobld.laststats.ui.theme.MaterialShapes.Circle.toShape() }
+    val cookie = remember { com.sanobld.laststats.ui.theme.MaterialShapes.Cookie9.toShape() }
+    val turn by animateFloatAsState(if (active) 1f else 0f, M3Motion.spatialFast(), label = "turn")
+    val scale by animateFloatAsState(if (isDown) 0.9f else 1f, M3Motion.spatialFast(), label = "scale")
     val bg by animateColorAsState(
         if (active) scheme.primary else scheme.primaryContainer, M3Motion.effectsFast(), label = "bg",
     )
     val fg = if (active) scheme.onPrimary else scheme.primary
-    val shape = CookieShape(8, amp)
+    val shape = if (active) cookie else circle
     Box(
         modifier
             .size(56.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                rotationZ = 45f * turn
             }
             .alpha(if (onTap == null) 0.6f else 1f)
             .semantics {
@@ -92,7 +97,7 @@ fun M3CircleButton(
             if (ic == null) {
                 M3Spinner(Modifier.size(20.dp), color = fg)
             } else {
-                Icon(ic, null, tint = fg, modifier = Modifier.size(26.dp))
+                Icon(ic, null, tint = fg, modifier = Modifier.size(26.dp).graphicsLayer { rotationZ = -45f * turn })
             }
         }
     }
@@ -153,13 +158,20 @@ fun M3PillButton(
             .clip(shape),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .fillMaxHeight()
-                .fillMaxWidth(fill)
-                .background(fg.copy(alpha = 0.22f)),
-        )
+        // Progress: a thin line at the bottom of the pill (the big lighter block looked like a glitch)
+        if (fill > 0f || active) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 28.dp, end = 28.dp, bottom = 8.dp)
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(fg.copy(alpha = 0.2f)),
+            ) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(fill).clip(RoundedCornerShape(50)).background(fg))
+            }
+        }
         M3Switcher(if (busy) null else icon, durationMs = 250) { ic ->
             if (ic == null) {
                 M3Spinner(Modifier.size(22.dp), color = fg)
