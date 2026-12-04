@@ -53,7 +53,9 @@ kotlin {
 
     android {
         namespace = "com.sanobld.laststats.shared"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 26
         // Needed so that the Compose resources are packaged in the Android library.
         androidResources.enable = true
