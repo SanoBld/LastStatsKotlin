@@ -32,6 +32,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.MergeType
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -357,4 +360,77 @@ fun ConnectFavoritesDialog(onResult: (Boolean) -> Unit) {
 internal fun currentLanguageLabel(code: String): Pair<String, String> {
     val loc = supportedLocaleFor(code)
     return loc.flag to loc.nativeName
+}
+
+/**
+ * Asked when the service changes while a history is saved: send it to ListenBrainz (only when going
+ * to ListenBrainz), merge it with the new service, or start from scratch. Null when closed.
+ */
+@Composable
+fun SourceSwitchDialog(count: Int, toLb: Boolean, onResult: (com.sanobld.laststats.data.repository.SwitchChoice?) -> Unit) {
+    val s = MaterialTheme.colorScheme
+    val options = buildList {
+        if (toLb) add(Triple(com.sanobld.laststats.data.repository.SwitchChoice.Transfer, Icons.Rounded.Upload, "sw_transfer"))
+        add(Triple(com.sanobld.laststats.data.repository.SwitchChoice.Merge, Icons.Rounded.MergeType, "sw_merge"))
+        add(Triple(com.sanobld.laststats.data.repository.SwitchChoice.Fresh, Icons.Rounded.DeleteSweep, "sw_fresh"))
+    }
+    AlertDialog(
+        onDismissRequest = { onResult(null) },
+        title = { Text(com.sanobld.laststats.core.tx("sw_title")) },
+        text = {
+            Column {
+                Text(com.sanobld.laststats.core.tx("sw_body", mapOf("n" to "$count")), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.size(12.dp))
+                options.forEachIndexed { i, (choice, icon, key) ->
+                    val shape = RoundedCornerShape(
+                        topStart = if (i == 0) 20.dp else 6.dp, topEnd = if (i == 0) 20.dp else 6.dp,
+                        bottomStart = if (i == options.lastIndex) 20.dp else 6.dp, bottomEnd = if (i == options.lastIndex) 20.dp else 6.dp,
+                    )
+                    val danger = choice == com.sanobld.laststats.data.repository.SwitchChoice.Fresh
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(shape)
+                            .background(if (danger) s.errorContainer else s.surfaceContainerHighest)
+                            .m3Clickable({ onResult(choice) }, shape = shape)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(icon, null, tint = if (danger) s.onErrorContainer else s.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                com.sanobld.laststats.core.tx(key), style = MaterialTheme.typography.titleSmall,
+                                color = if (danger) s.onErrorContainer else s.onSurface,
+                            )
+                            Text(
+                                com.sanobld.laststats.core.tx(key + "_s"), style = MaterialTheme.typography.bodySmall,
+                                color = if (danger) s.onErrorContainer.copy(alpha = 0.8f) else s.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { onResult(null) }) { Text(L.commonCancel) } },
+    )
+}
+
+/** Blocking progress while the history is sent or merged. */
+@Composable
+fun SourceSwitchBusy(text: String) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = {},
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+    ) {
+        Column(
+            Modifier.clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            com.sanobld.laststats.ui.components.M3Spinner(Modifier.size(48.dp))
+            if (text.isNotEmpty()) {
+                Spacer(Modifier.size(16.dp))
+                Text(text, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+    }
 }

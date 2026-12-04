@@ -118,6 +118,8 @@ import com.sanobld.laststats.ui.theme.M3Motion
 import com.sanobld.laststats.ui.theme.showApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import com.sanobld.laststats.data.repository.SourceSwitch
+import com.sanobld.laststats.data.repository.SwitchChoice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -196,6 +198,10 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
     var showLanguage by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf(false) }
     var favWait by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+    // Switching Last.fm <-> ListenBrainz with a saved history: what to do with it (as in the original app).
+    var switchAsk by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
+    var switchWait by remember { mutableStateOf<CompletableDeferred<SwitchChoice?>?>(null) }
+    var switchBusy by remember { mutableStateOf<String?>(null) }
 
     val draft = SetupDraft
 
@@ -237,6 +243,15 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
                 return
             }
             try {
+                if (!DataSource.lb) {
+                    // The token must be known before the history of the new service can be read.
+                    settings.putAll {
+                        Prefs.lbUsername.write(it, r.userName)
+                        Prefs.lbToken.write(it, r.token)
+                    }
+                    DataSource.set(settings, listenbrainz = true)
+                    handleSwitch(fromLb = false, toLb = true, username = r.userName, key = r.token)
+                }
                 CacheOwner.ensure(settings, "lb:" + r.userName)
                 val custom = draft.displayName.trim()
                 if (custom.isNotEmpty()) settings.put(Prefs.displayName, custom)
@@ -261,6 +276,34 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
         val result = wait.await()
         favWait = null
         return result
+    }
+
+    suspend fun askSwitch(count: Int, toLb: Boolean): SwitchChoice? {
+        val wait = CompletableDeferred<SwitchChoice?>()
+        switchWait = wait
+        switchAsk = count to toLb
+        val result = wait.await()
+        switchAsk = null
+        switchWait = null
+        return result
+    }
+
+    /**
+     * Asks what to do with the saved history when the service changes, then does it.
+     * Call after [DataSource] points at the new service and before the cache owner check.
+     */
+    suspend fun handleSwitch(fromLb: Boolean, toLb: Boolean, username: String, key: String) {
+        val count = SourceSwitch.begin(settings, fromLb, toLb)
+        if (count == 0) return
+        // Closing the dialog keeps the data: merge never deletes anything.
+        val choice = askSwitch(count, toLb) ?: SwitchChoice.Merge
+        switchBusy = ""
+        try {
+            val ok = SourceSwitch.complete(settings, choice, fromLb, toLb, username, key) { switchBusy = it }
+            if (!ok) scope.launch { snackbar.showApp(tx("sw_fail")) }
+        } finally {
+            switchBusy = null
+        }
     }
 
     suspend fun connectFavorites(username: String, apiKey: String, secret: String) {
@@ -295,6 +338,11 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
             LastFmService(apiKey = apiKey, username = username).getUserInfo()
                 ?: throw IllegalStateException(tx("ui_profile_not_found"))
 
+            val wasLb = DataSource.lb
+            if (wasLb) {
+                DataSource.set(settings, listenbrainz = false)
+                handleSwitch(fromLb = true, toLb = false, username = username, key = apiKey)
+            }
             CacheOwner.ensure(settings, username)
             if (draft.enableFavorites && draft.secret.trim().isNotEmpty()) {
                 connectFavorites(username, apiKey, draft.secret)
@@ -302,7 +350,7 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
                 delay(900)
             }
 
-            val fromLb = DataSource.lb
+            val fromLb = wasLb
             DataSource.set(settings, listenbrainz = false)
             val custom = draft.displayName.trim()
             if (custom.isNotEmpty()) settings.put(Prefs.displayName, custom)
@@ -558,6 +606,10 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
 
     if (showLanguage) LanguageSheet(onDismiss = { showLanguage = false })
     if (favWait != null) ConnectFavoritesDialog { favWait?.complete(it) }
+    val ask = switchAsk
+    if (ask != null) SourceSwitchDialog(ask.first, ask.second) { switchWait?.complete(it) }
+    val busy = switchBusy
+    if (busy != null) SourceSwitchBusy(busy)
 }
 
 // ── Step 1: choose a service ─────────────────────────────────────────────────

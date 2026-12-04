@@ -20,5 +20,12 @@ Parts of the design and code are adapted from
 (Copyright (C) 2026 Metrolist Project, GPL-3.0). Those parts keep their
 original copyright notices in addition to the one above.
 
+The floating tab bar, the segmented settings rows and the expressive title
+font settings follow [Tomato](https://github.com/nsh07/tomato)
+(Copyright (C) 2026 Nishant Mishra, GPL-3.0).
+
+The variable font `google_sans_flex.ttf` is Google Sans Flex by Google,
+licensed under the SIL Open Font License 1.1.
+
 Open-source packages used by the app keep their own licenses, listed in the
 app under Settings, About.

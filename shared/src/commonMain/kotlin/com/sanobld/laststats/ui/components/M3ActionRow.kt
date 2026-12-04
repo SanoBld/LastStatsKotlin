@@ -123,10 +123,11 @@ fun M3PillButton(
     val pressed = M3Corners.all(if (active) 10.dp else 18.dp)
     val shape = animateM3Shape(if (isDown) pressed else rest)
     val scale by animateFloatAsState(if (isDown) 0.95f else 1f, M3Motion.spatialFast(), label = "scale")
+    // Main action of the page: filled primary at rest (Material 3 Expressive), tonal while it plays.
     val bg by animateColorAsState(
-        if (active) scheme.primary else scheme.primaryContainer, M3Motion.effectsFast(), label = "bg",
+        if (active) scheme.primaryContainer else scheme.primary, M3Motion.effectsFast(), label = "bg",
     )
-    val fg = if (active) scheme.onPrimary else scheme.primary
+    val fg = if (active) scheme.onPrimaryContainer else scheme.onPrimary
     val fill by animateFloatAsState(progress.coerceIn(0f, 1f), M3Motion.effectsFast(), label = "fill")
     Box(
         Modifier

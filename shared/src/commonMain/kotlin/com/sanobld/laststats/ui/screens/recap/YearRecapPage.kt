@@ -171,7 +171,7 @@ fun YearRecapPage(nav: NavController) {
     var data by remember { mutableStateOf<YearRecapData?>(null) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf(0f) }
+    var progress by remember { mutableStateOf<Float?>(null) }
     var friends by remember { mutableStateOf<YearFriends?>(null) }
     var twinTrack by remember { mutableStateOf<RankedEntry?>(null) }
     var reload by remember { mutableStateOf(0) }
@@ -209,10 +209,17 @@ fun YearRecapPage(nav: NavController) {
         twinTrack = null
         loading = true
         failed = false
-        progress = 0f
+        progress = null
         pagerState.scrollToPage(0)
         try {
-            val records = ScrobblesRepository.loadYear(year, service, onProgress = { l, t -> if (t > 0) progress = l.toFloat() / t })
+            // The saved history is used at once, even when a few scrobbles lack their details:
+            // downloading the whole year again could take minutes (ListenBrainz) and looked frozen.
+            val saved = ScrobblesStore.getRecords(year)
+            val records = if (!saved.isNullOrEmpty()) {
+                saved
+            } else {
+                ScrobblesRepository.loadYear(year, service, onProgress = { l, t -> progress = if (t > 0) (l.toFloat() / t).coerceIn(0f, 1f) else null })
+            }
             val reg = ScrobblesRepository.registrationYear()
             var prior: MutableList<List<Scrobble>>? = ArrayList()
             for (y in reg until year) {
@@ -373,7 +380,7 @@ fun YearRecapPage(nav: NavController) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     loading -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        M3LinearProgress(Modifier.width(160.dp), value = progress.coerceIn(0f, 1f), minHeight = 10.dp)
+                        M3LinearProgress(Modifier.width(160.dp), value = progress, minHeight = 10.dp)
                         Spacer(Modifier.height(16.dp))
                         Text(tx("yr_loading"), color = yrSoft(base))
                     }

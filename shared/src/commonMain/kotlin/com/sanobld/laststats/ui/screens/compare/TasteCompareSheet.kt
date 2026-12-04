@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sanobld.laststats.AppContainer
 import com.sanobld.laststats.core.fmtCompact
+import com.sanobld.laststats.core.L
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.local.Prefs
 import com.sanobld.laststats.data.local.ScrobblesStore
@@ -172,7 +173,7 @@ private fun ResultBody(r: TasteCompareResult, target: String, me: String) {
         val top = a.topMatch
         if (top != null && !r.isSelf) {
             SectionHeader(tx("ui_shared_top_artist"), Modifier.fillMaxWidth())
-            Column(Modifier.padding(horizontal = 16.dp)) { MatchRow(0, top, showBoth = true) }
+            Column(Modifier.padding(horizontal = 16.dp)) { MatchRow(0, top, showBoth = true, them = target) }
         }
         val tabs = ArrayList<Pair<String, List<SharedMatch>>>()
         if (a.sharedArtists.isNotEmpty()) tabs.add(tx("ui_shared_artists") to a.sharedArtists)
@@ -186,7 +187,7 @@ private fun ResultBody(r: TasteCompareResult, target: String, me: String) {
             if (tabs.size > 1) M3TabSwitch(tabs.map { it.first }, shown, { tab = it })
             else SectionHeader(tabs[0].first, Modifier.fillMaxWidth())
             Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
-                tabs[shown].second.forEachIndexed { i, m -> MatchRow(i, m, showBoth = !r.isSelf) }
+                tabs[shown].second.forEachIndexed { i, m -> MatchRow(i, m, showBoth = !r.isSelf, them = target) }
             }
         }
     }
@@ -237,7 +238,7 @@ private fun BreakdownBar(label: String, value: Double) {
 }
 
 @Composable
-private fun MatchRow(index: Int, m: SharedMatch, showBoth: Boolean) {
+private fun MatchRow(index: Int, m: SharedMatch, showBoth: Boolean, them: String = "") {
     val trailing = if (showBoth && (m.myPlays > 0 || m.theirPlays > 0)) "${fmtCompact(m.myPlays)} · ${fmtCompact(m.theirPlays)}"
     else if (m.myPlays > 0) fmtCompact(m.myPlays) else ""
     val typeKey = when (m.type) {
@@ -245,5 +246,84 @@ private fun MatchRow(index: Int, m: SharedMatch, showBoth: Boolean) {
         "album" -> "albums"
         else -> "artists"
     }
-    ItemTile(index, m.name, m.artist, trailing, m.imageUrl, null) { DetailLauncher.open(typeKey, m.name, m.artist) }
+    var open by remember { mutableStateOf(false) }
+    ItemTile(index, m.name, m.artist, trailing, m.imageUrl, null) {
+        // With both play counts the item first shows the side by side comparison (as in the original app).
+        if (showBoth) open = true else DetailLauncher.open(typeKey, m.name, m.artist)
+    }
+    if (open) SharedItemSheet(m, typeKey, them) { open = false }
+}
+
+/** One shared item: both play counts as bars, a short takeaway and a way to its page. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedItemSheet(m: SharedMatch, typeKey: String, them: String, onDismiss: () -> Unit) {
+    val s = MaterialTheme.colorScheme
+    val settings = com.sanobld.laststats.AppContainer.instance.settings
+    val me = settings.get(com.sanobld.laststats.data.local.Prefs.username)
+    val maxPlays = maxOf(m.myPlays, m.theirPlays, 1)
+    val insight = when {
+        m.myPlays == 0 || m.theirPlays == 0 -> tx("ui_play_count_unavailable")
+        m.myPlays.toDouble() / m.theirPlays > 1.3 ->
+            tx("ui_you_listen_to_this_x_m", mapOf("x" to oneDecimal(m.myPlays.toDouble() / m.theirPlays), "theirUsern" to them))
+        m.theirPlays.toDouble() / m.myPlays > 1.3 ->
+            tx("ui_listens_to_this_x_more", mapOf("theirUsern" to them, "x" to oneDecimal(m.theirPlays.toDouble() / m.myPlays)))
+        else -> tx("ui_you_both_listen_to_thi")
+    }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = s.surfaceContainerLow) {
+        Column(
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            M3ShapedBox(Modifier.size(112.dp), seed = m.name) { M3NetImage(m.imageUrl, 112.dp, seed = m.name) }
+            Spacer(Modifier.height(14.dp))
+            if (m.myPlays > 0 && m.theirPlays > 0) {
+                Text(tx("ui_you_both_love"), style = MaterialTheme.typography.labelMedium, color = s.primary, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(4.dp))
+            }
+            Text(
+                m.name, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (m.artist.isNotEmpty() && typeKey != "artists") {
+                Text(m.artist, style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(20.dp))
+            CompareBar(me, m.myPlays, maxPlays, s.primary)
+            Spacer(Modifier.height(12.dp))
+            CompareBar(them, m.theirPlays, maxPlays, s.tertiary)
+            Spacer(Modifier.height(16.dp))
+            Text(insight, style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(20.dp))
+            androidx.compose.material3.Button(
+                onClick = { onDismiss(); DetailLauncher.open(typeKey, m.name, m.artist) },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
+                Text(L.commonSeeMore, style = MaterialTheme.typography.titleSmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompareBar(label: String, plays: Int, maxPlays: Int, color: androidx.compose.ui.graphics.Color) {
+    val s = MaterialTheme.colorScheme
+    val target = if (maxPlays > 0) (plays.toFloat() / maxPlays).coerceIn(0f, 1f) else 0f
+    val v = remember { Animatable(0f) }
+    LaunchedEffect(target) { v.animateTo(target, tween(700, easing = FastOutSlowInEasing)) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tx("ui_plays", mapOf("plays" to "$plays")), style = MaterialTheme.typography.labelLarge, color = s.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(s.surfaceContainerHighest)) {
+            Box(Modifier.fillMaxWidth(v.value.coerceAtLeast(0.02f)).height(12.dp).clip(RoundedCornerShape(6.dp)).background(color))
+        }
+    }
+}
+
+private fun oneDecimal(v: Double): String {
+    val r = kotlin.math.round(v * 10) / 10.0
+    return if (r == kotlin.math.floor(r)) "${r.toLong()}.0" else r.toString()
 }

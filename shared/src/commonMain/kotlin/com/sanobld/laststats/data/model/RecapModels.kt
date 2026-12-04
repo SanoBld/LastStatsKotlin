@@ -66,6 +66,9 @@ data class YearRecapData(
     val artistTrack: RankedEntry? = null,
     val discTrack: RankedEntry? = null,
     val dayRecordDate: String = "",
+    /** First scrobble of the year and its time (unix seconds). */
+    val firstTrack: RankedEntry? = null,
+    val firstTs: Long = 0,
 )
 
 /** One friend with the scrobbles of the year. */

@@ -276,17 +276,21 @@ fun buildSystemScheme(system: ColorScheme, harmony: String, dark: Boolean): Colo
 
 /** Pure black surfaces for OLED screens (Metrolist "pure black"). */
 fun applyOled(dark: ColorScheme, harmony: String): ColorScheme {
+    // Only the page itself turns black. Containers keep a darkened (still tinted) tone, as in the
+    // Material "AMOLED" schemes of Tomato and Metrolist: with every container black too, cards,
+    // tonal buttons, chips and sheets disappeared into the background.
+    fun dim(c: Color, k: Float) = lerp(c, Color.Black, k)
     val oled = dark.copy(
         background = Color.Black,
         surface = Color.Black,
         surfaceDim = Color.Black,
-        surfaceBright = Color.Black,
-        surfaceVariant = Color.Black,
         surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = Color.Black,
-        surfaceContainer = Color.Black,
-        surfaceContainerHigh = Color.Black,
-        surfaceContainerHighest = Color.Black,
+        surfaceContainerLow = dim(dark.surfaceContainerLow, 0.55f),
+        surfaceContainer = dim(dark.surfaceContainer, 0.42f),
+        surfaceContainerHigh = dim(dark.surfaceContainerHigh, 0.30f),
+        surfaceContainerHighest = dim(dark.surfaceContainerHighest, 0.22f),
+        surfaceBright = dim(dark.surfaceBright, 0.22f),
+        surfaceVariant = dim(dark.surfaceVariant, 0.30f),
     )
     return if (harmony == "tinted") tintNeutrals(oled, true) else oled
 }

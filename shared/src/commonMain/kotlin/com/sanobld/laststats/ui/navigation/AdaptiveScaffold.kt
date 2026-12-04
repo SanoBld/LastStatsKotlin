@@ -35,8 +35,17 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -157,27 +166,7 @@ private fun NarrowLayout(
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            ShortNavigationBar {
-                for (i in 0 until AppTab.NARROW_COUNT) {
-                    val tab = AppTab.entries[i]
-                    val selected = i == selectedIndex
-                    ShortNavigationBarItem(
-                        selected = selected,
-                        onClick = { onSelect(i) },
-                        icon = {
-                            Icon(
-                                imageVector = if (selected) tab.filled else tab.outlined,
-                                contentDescription = tab.label,
-                            )
-                        },
-                        label = if (showLabels) {
-                            { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        } else {
-                            null
-                        },
-                    )
-                }
-            }
+            ExpressiveTabToolbar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
         },
     ) { inner: PaddingValues ->
         Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
@@ -187,6 +176,72 @@ private fun NarrowLayout(
                     count = AppTab.NARROW_COUNT,
                     modifier = Modifier.fillMaxSize(),
                 ) { page -> pageContent(page) }
+            }
+        }
+    }
+}
+
+/**
+ * Material 3 Expressive floating toolbar used as the tab bar (as in Tomato): a vibrant pill that
+ * floats above the bottom edge, one round toggle button per tab. The selected tab grows into a
+ * filled pill that shows its name (when labels are on), the others stay icon only.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ExpressiveTabToolbar(selectedIndex: Int, showLabels: Boolean, onSelect: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = bottomInset + 12.dp), contentAlignment = Alignment.Center) {
+        // Narrow phones: icons only, so the five tabs always fit.
+        val roomForLabel = maxWidth >= 390.dp
+        HorizontalFloatingToolbar(
+            expanded = true,
+            colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(
+                toolbarContainerColor = scheme.primaryContainer,
+                toolbarContentColor = scheme.onPrimaryContainer,
+            ),
+        ) {
+            for (i in 0 until AppTab.NARROW_COUNT) {
+                val tab = AppTab.entries[i]
+                val selected = i == selectedIndex
+                AppTooltip(tab.label) {
+                    ToggleButton(
+                        checked = selected,
+                        onCheckedChange = { onSelect(i) },
+                        colors = ToggleButtonDefaults.colors(
+                            containerColor = scheme.primaryContainer,
+                            contentColor = scheme.onPrimaryContainer,
+                            checkedContainerColor = scheme.primary,
+                            checkedContentColor = scheme.onPrimary,
+                        ),
+                        shapes = ToggleButtonShapes(CircleShape, CircleShape, CircleShape),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.height(52.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (selected) tab.filled else tab.outlined,
+                                contentDescription = tab.label,
+                            )
+                            AnimatedVisibility(
+                                visible = selected && showLabels && roomForLabel,
+                                enter = expandHorizontally(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                                exit = shrinkHorizontally(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+                            ) {
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

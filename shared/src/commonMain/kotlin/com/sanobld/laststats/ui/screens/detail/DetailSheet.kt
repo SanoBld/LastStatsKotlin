@@ -29,6 +29,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -186,12 +190,18 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
             }
         }
 
-        // Solid status bar only once the picture has scrolled away (as in the original app).
-        com.sanobld.laststats.ui.components.ScrollStatusBarHost(
-            color = s.primary.copy(alpha = 0.16f).compositeOver(s.surface),
-            threshold = imgH.value + 170f,
-        ) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        // Material 3 top app bar that appears once the picture has scrolled away:
+        // the back button no longer floats over the cards, and the title stays visible.
+        val scroll = rememberScrollState()
+        val collapseAtPx = with(androidx.compose.ui.platform.LocalDensity.current) { (imgH + 110.dp).toPx() }
+        val collapsed by remember(collapseAtPx) { androidx.compose.runtime.derivedStateOf { scroll.value > collapseAtPx } }
+        val barK by androidx.compose.animation.core.animateFloatAsState(
+            if (collapsed) 1f else 0f,
+            com.sanobld.laststats.ui.theme.M3Motion.spatialDefault(),
+            label = "detailBar",
+        )
+        Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Spacer(
                 Modifier.fillMaxWidth().height(imgH + 66.dp).then(
                     if (hasImage) {
@@ -254,6 +264,26 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
         }
         }
 
+        if (barK > 0.01f) {
+            val twoButtons = hasImage && model.motionUrl != null
+            Box(
+                Modifier.fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = barK.coerceIn(0f, 1f)
+                        translationY = -(1f - barK) * 24.dp.toPx()
+                    }
+                    .background(s.surfaceContainer)
+                    .statusBarsPadding()
+                    .height(60.dp),
+            ) {
+                Text(
+                    name,
+                    Modifier.align(Alignment.CenterStart).padding(start = if (twoButtons) 120.dp else 72.dp, end = 16.dp),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    color = s.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Row(Modifier.statusBarsPadding().padding(top = 8.dp, start = 12.dp)) {
             M3TonalButton(
                 onClick = { nav.pop() }, width = 44.dp, height = 44.dp,
@@ -289,6 +319,7 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
 fun DetailViewerPage(model: DetailModel, image: String, nav: NavController) {
     val s = MaterialTheme.colorScheme
     var sharing by remember { mutableStateOf(false) }
+    var infoOpen by remember { mutableStateOf(false) }
     val tier = AchievementsEngine.tierForPlays(model.userPlays)
     DisposableEffect(model) {
         model.viewerOpen = true
@@ -369,9 +400,16 @@ fun DetailViewerPage(model: DetailModel, image: String, nav: NavController) {
             Spacer(Modifier.size(3.dp))
             M3TonalButton(
                 onClick = { if (!sharing) sharing = true }, width = 44.dp, height = 44.dp,
-                radius = if (hasVideo) M3Corners.all(6.dp) else M3Corners(6.dp, 22.dp, 22.dp, 6.dp),
+                radius = M3Corners.all(6.dp),
                 padding = androidx.compose.foundation.layout.PaddingValues(0.dp), color = s.secondaryContainer,
             ) { Icon(Icons.Rounded.Share, null, tint = s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(21.dp)) }
+            Spacer(Modifier.size(3.dp))
+            // Sources and play tier (as in the original app's viewer).
+            M3TonalButton(
+                onClick = { infoOpen = true }, width = 44.dp, height = 44.dp,
+                radius = if (hasVideo) M3Corners.all(6.dp) else M3Corners(6.dp, 22.dp, 22.dp, 6.dp),
+                padding = androidx.compose.foundation.layout.PaddingValues(0.dp), color = s.secondaryContainer,
+            ) { Icon(Icons.Rounded.Info, tx("src_title"), tint = s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(21.dp)) }
             if (hasVideo) {
                 Spacer(Modifier.size(3.dp))
                 M3TonalButton(
@@ -393,6 +431,122 @@ fun DetailViewerPage(model: DetailModel, image: String, nav: NavController) {
         }
     }
     if (sharing) DetailShare(model, image) { sharing = false }
+    if (infoOpen) DetailSourcesSheet(model, tier) { infoOpen = false }
+}
+
+/** Where every part of the page comes from, then the play tier of the item and the way to the next one. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailSourcesSheet(model: DetailModel, tier: com.sanobld.laststats.data.model.CardTier, onDismiss: () -> Unit) {
+    val s = MaterialTheme.colorScheme
+    val lb = com.sanobld.laststats.core.DataSource.lb
+    val artworkSource by androidx.compose.runtime.produceState("", model) {
+        val t = when (model.type) {
+            "artists" -> "artist"
+            "albums" -> "album"
+            else -> "track"
+        }
+        value = try {
+            com.sanobld.laststats.data.remote.ImageService.sourceName(
+                t, model.artist.ifEmpty { model.name },
+                album = if (t == "album") model.name else "",
+                track = if (t == "track") model.name else "",
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            ""
+        }
+    }
+    val motion = model.motionUrl.orEmpty()
+    val motionSource = when {
+        motion.contains("canvaz") || motion.contains("scdn.co") -> "Spotify"
+        motion.contains("google") || motion.contains("youtube") -> "YouTube Music"
+        else -> "Apple Music"
+    }
+    val rows = buildList {
+        add(Triple(if (lb) "ListenBrainz" else "Last.fm", if (lb) "listenbrainz" else "lastfm", tx("src_scrobbles_meta")))
+        val art = artworkSource.ifEmpty { if (lb) "MusicBrainz" else "Last.fm" }
+        add(Triple(art, brandAssetOf(art), tx("src_artwork")))
+        if (model.previewUrl != null) add(Triple("Deezer", "deezer", tx("src_audio_preview")))
+        if (motion.isNotEmpty()) add(Triple(motionSource, brandAssetOf(motionSource), tx("src_video_artwork")))
+    }
+    val achievements = AppContainer.instance.settings.get(Prefs.achievementsEnabled)
+    val plays = model.userPlays
+    val next = AchievementsEngine.nextPlayThreshold(plays)
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = s.surfaceContainerLow,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
+            Text(tx("src_title"), style = MaterialTheme.typography.headlineSmall, color = s.onSurface)
+            Spacer(Modifier.height(12.dp))
+            rows.forEachIndexed { i, (name, asset, what) ->
+                val shape = RoundedCornerShape(
+                    topStart = if (i == 0) 24.dp else 6.dp, topEnd = if (i == 0) 24.dp else 6.dp,
+                    bottomStart = if (i == rows.lastIndex) 24.dp else 6.dp, bottomEnd = if (i == rows.lastIndex) 24.dp else 6.dp,
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(shape).background(s.surfaceContainerHigh)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    com.sanobld.laststats.ui.components.BrandIcon(
+                        asset, Icons.Rounded.Image, size = 22.dp, color = s.primary,
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(what, style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
+                }
+            }
+            if (achievements) {
+                Spacer(Modifier.height(20.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.sanobld.laststats.ui.screens.achievements.AchvTierBadge(tier, 48.dp, icon = Icons.Rounded.Headphones)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (tier == com.sanobld.laststats.data.model.CardTier.None) tx("tier_none")
+                            else com.sanobld.laststats.data.model.tierLabel(tier),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Text("$plays ${L.dashScrobbles}", style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                when {
+                    next != null -> {
+                        com.sanobld.laststats.ui.components.M3LinearProgress(
+                            Modifier.fillMaxWidth(), value = (plays.toFloat() / next).coerceIn(0f, 1f), minHeight = 8.dp,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            tx("ds_tier_next", mapOf("n" to "$plays", "next" to "$next")),
+                            style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant,
+                        )
+                    }
+                    tier != com.sanobld.laststats.data.model.CardTier.None ->
+                        Text(tx("ds_tier_max"), style = MaterialTheme.typography.titleSmall)
+                    else -> Text(
+                        tx("ds_tier_first", mapOf("n" to "${com.sanobld.laststats.data.model.PlayTierThresholds.first()}")),
+                        style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Brand logo key of a service name, "" when the app has none (a generic icon is drawn). */
+private fun brandAssetOf(name: String): String = when (name) {
+    "Last.fm" -> "lastfm"
+    "ListenBrainz" -> "listenbrainz"
+    "MusicBrainz" -> "musicbrainz"
+    "YouTube Music" -> "ytmusic"
+    "Apple Music", "iTunes" -> "applemusic"
+    "Spotify" -> "spotify"
+    "Deezer" -> "deezer"
+    else -> ""
 }
 
 /** Round play button; while the preview plays it becomes a slowly turning cookie. */

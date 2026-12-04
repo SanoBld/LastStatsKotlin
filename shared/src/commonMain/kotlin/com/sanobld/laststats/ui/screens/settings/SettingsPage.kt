@@ -21,6 +21,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import com.sanobld.laststats.ui.theme.m3Clickable
+import com.sanobld.laststats.ui.components.observePress
+import com.sanobld.laststats.ui.components.settingsRowContainerColor
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -258,14 +262,15 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
 
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding()) {
         val wide = maxWidth >= 720.dp
-        val columns = if (!wide) 2 else if (maxWidth >= 1200.dp) 4 else 3
+        // Phone: one column of connected (segmented) rows, as Tomato's settings. Wide: cards grid.
+        val columns = if (!wide) 1 else if (maxWidth >= 1200.dp) 4 else 3
         val gap = if (wide) 16.dp else 12.dp
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(gap),
-            verticalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(if (wide) gap else 2.dp),
         ) {
             item(key = "head", span = { GridItemSpan(maxLineSpan) }) {
                 Column {
@@ -365,13 +370,23 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
                     )
                 }
             } else {
-                items(filtered, key = { it.id }) { c ->
-                    CategoryCard(
-                        data = c,
-                        compact = !wide,
-                        badge = c.updateBadge && updateInfo != null,
-                        onClick = { haptic(M3Haptic.Light); SettingsPages.open(nav, c.id, username) },
-                    )
+                itemsIndexed(filtered, key = { _, it -> it.id }) { i, c ->
+                    if (wide) {
+                        CategoryCard(
+                            data = c,
+                            compact = false,
+                            badge = c.updateBadge && updateInfo != null,
+                            onClick = { haptic(M3Haptic.Light); SettingsPages.open(nav, c.id, username) },
+                        )
+                    } else {
+                        CategoryRow(
+                            data = c,
+                            index = i,
+                            count = filtered.size,
+                            badge = c.updateBadge && updateInfo != null,
+                            onClick = { haptic(M3Haptic.Light); SettingsPages.open(nav, c.id, username) },
+                        )
+                    }
                 }
             }
             item(key = "foot", span = { GridItemSpan(maxLineSpan) }) {
@@ -497,6 +512,43 @@ private fun QuickToggleTile(icon: ImageVector, title: String, subtitle: String, 
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(20.dp)),
     ) {
         SettingSwitchRow(icon = icon, title = title, subtitle = subtitle, value = value, onChanged = onChanged)
+    }
+}
+
+/** One settings category as a connected list row (Material 3 Expressive segmented list item). */
+@Composable
+private fun CategoryRow(data: CardData, index: Int, count: Int, badge: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var pressed by remember { mutableStateOf(false) }
+    val shape = com.sanobld.laststats.ui.components.segmentedGroupShape(
+        isFirst = index == 0, isLast = index == count - 1, pressed = pressed, outer = 26.dp, inner = 6.dp,
+    )
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(scheme.settingsRowContainerColor(pressed))
+            .observePress { pressed = it }
+            .m3Clickable(onClick, shape = shape)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        M3CookieBadge(color = data.bg(scheme), size = 44.dp) {
+            Icon(data.icon, null, tint = data.fg(scheme), modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(data.title(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            Text(
+                data.subtitle(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+            )
+        }
+        if (badge) {
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(10.dp).clip(CircleShape).background(scheme.tertiary))
+        }
+        Spacer(Modifier.width(8.dp))
+        Icon(Icons.Rounded.ChevronRight, null, tint = scheme.onSurfaceVariant)
     }
 }
 

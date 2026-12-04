@@ -266,7 +266,8 @@ private fun Podium(items: List<RankItem>, type: String) {
     val heights = listOf(96.dp, 128.dp, 78.dp)
     val sizes = listOf(56.dp, 68.dp, 48.dp)
     val shapes = listOf(0, 2, 7)
-    val bars = listOf(s.secondaryContainer, s.primaryContainer, s.tertiaryContainer)
+    val bars = listOf(s.primary, s.secondaryContainer, s.tertiaryContainer)
+    val barsOn = listOf(s.onPrimary, s.onSecondaryContainer, s.onTertiaryContainer)
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)) {
         ChartHead(L.rankingsPodium, Icons.Rounded.EmojiEvents)
         Spacer(Modifier.height(12.dp))
@@ -296,9 +297,21 @@ private fun Podium(items: List<RankItem>, type: String) {
                     if (art.isNotEmpty()) Text(art, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontSize = 10.sp, color = s.onSurfaceVariant)
                     Text("${fmtCompact(item.plays)} ${L.commonPlays}", fontSize = 10.sp, color = s.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
+                    // Podium step: rank number inside, first place in the vivid primary colour.
                     Box(
-                        Modifier.fillMaxWidth().height(heights[col] * h.value).clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)).background(bars[di]),
-                    )
+                        Modifier.fillMaxWidth().height(heights[col] * h.value)
+                            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
+                            .background(bars[di]),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Text(
+                            "${di + 1}",
+                            Modifier.padding(top = 10.dp).graphicsLayer { alpha = h.value.coerceIn(0f, 1f) },
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.Black,
+                            color = barsOn[di],
+                        )
+                    }
                 }
             }
         }

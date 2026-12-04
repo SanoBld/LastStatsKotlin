@@ -118,8 +118,12 @@ fun LastStatsTheme(content: @Composable () -> Unit) {
     val dark = isDarkFor(mode, isSystemInDarkTheme())
     val motionScheme = remember { androidx.compose.material3.MotionScheme.expressive() }
     val scheme = animatedScheme(resolveColorScheme(dark), motionScheme.defaultEffectsSpec())
-    val typography = remember(fontKey, customFamily) {
-        appTypography(FontCatalog.familyFor(fontKey, customFamily))
+    val expressiveFonts = rememberExpressiveFonts()
+    val typography = remember(fontKey, customFamily, expressiveFonts) {
+        appTypography(
+            FontCatalog.familyFor(fontKey, customFamily),
+            if (fontKey == FontCatalog.DEFAULT_KEY) expressiveFonts else null,
+        )
     }
     val reduced = systemAnimsOff || eco
     val blurOn = blurSetting && !eco

@@ -158,7 +158,7 @@ private fun MarkdownTable(
     headerBg: Color,
 ) {
     val cellStyle = style.copy(fontSize = (baseSize.value - 1f).sp)
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(16.dp)
     val columns = table.header.size
     Box(Modifier.padding(top = 2.dp, bottom = 8.dp).horizontalScroll(rememberScrollState())) {
         Row(Modifier.clip(shape).border(1.dp, border, shape).height(IntrinsicSize.Min)) {

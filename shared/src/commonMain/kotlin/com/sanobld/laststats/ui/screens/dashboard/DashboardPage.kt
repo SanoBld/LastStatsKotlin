@@ -469,7 +469,9 @@ private fun RecentRow(name: String, artist: String, image: String, playing: Bool
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        M3NetImage(url = image, size = 48.dp, seed = name + artist)
+        // Same resolver as the history page: ListenBrainz and plain Last.fm rows often come without a cover.
+        val art by com.sanobld.laststats.ui.components.rememberResolvedImage("tracks", name, artist, image)
+        M3NetImage(url = art, size = 48.dp, seed = name + artist)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -485,23 +487,58 @@ private fun FriendsRow(friends: List<FriendEntry>) {
     val scheme = MaterialTheme.colorScheme
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(friends, key = { it.username }) { f ->
-            M3PressCard(Modifier.width(170.dp), radius = 24.dp, padding = 12.dp, onClick = { com.sanobld.laststats.ui.navigation.ProfileLauncher.open(f.username) }) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
-                            if (f.avatarUrl.isNotEmpty()) M3NetImage(url = f.avatarUrl, size = 36.dp, modifier = Modifier.fillMaxSize())
-                            else Icon(Icons.Rounded.Person, null, modifier = Modifier.size(18.dp))
+            // Listening now: the whole card takes the accent colour (as in the original app).
+            val listening = f.isOnline
+            val fg = if (listening) scheme.onPrimary else scheme.onSurface
+            val soft = if (listening) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant
+            val track = if (listening) f.nowPlayingTrack.ifEmpty { tx("friend_listening") } else f.lastTrack.ifEmpty { tx("friend_offline") }
+            val artist = if (listening) f.nowPlayingArtist else f.lastArtist
+            M3PressCard(
+                Modifier.width(150.dp),
+                color = if (listening) scheme.primary else scheme.surfaceContainerHigh,
+                radius = 28.dp, padding = 14.dp,
+                onClick = { com.sanobld.laststats.ui.navigation.ProfileLauncher.open(f.username) },
+            ) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(60.dp)) {
+                        Box(
+                            Modifier.fillMaxSize().clip(CircleShape)
+                                .background(if (listening) scheme.onPrimary.copy(alpha = 0.2f) else scheme.primary.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (f.avatarUrl.isNotEmpty()) M3NetImage(url = f.avatarUrl, size = 60.dp, modifier = Modifier.fillMaxSize())
+                            else Text(
+                                f.username.take(1).uppercase().ifEmpty { "?" },
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
+                                color = if (listening) scheme.onPrimary else scheme.primary,
+                            )
                         }
-                        Spacer(Modifier.width(8.dp))
-                        Text(f.username, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box(
+                            Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape)
+                                .background(if (listening) scheme.primary else scheme.surfaceContainerHigh)
+                                .padding(2.dp).clip(CircleShape)
+                                .background(if (listening) scheme.onPrimary else scheme.outline),
+                        )
                     }
-                    val track = f.nowPlayingTrack.ifEmpty { f.lastTrack }
-                    val artist = f.nowPlayingArtist.ifEmpty { f.lastArtist }
-                    if (track.isNotEmpty()) {
-                        Text(track, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(artist, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        f.username, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = fg,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        track, style = MaterialTheme.typography.bodySmall, color = fg,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    if (artist.isNotEmpty()) {
+                        Text(
+                            artist, style = MaterialTheme.typography.labelSmall, color = soft,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Text(fmtCompact(f.playCount) + " " + L.commonPlays, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                    Text(
+                        fmtCompact(f.playCount) + " " + L.commonPlays, Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.labelSmall, color = if (listening) scheme.onPrimary else scheme.primary,
+                    )
                 }
             }
         }

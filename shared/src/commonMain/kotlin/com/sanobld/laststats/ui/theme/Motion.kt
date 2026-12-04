@@ -386,7 +386,8 @@ fun <T> M3BlurSwap(
         val shown = transition.animateFloat(
             transitionSpec = { tween(420, easing = M3Motion.EaseOut) }, label = "blur",
         ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
-        Box(
+        // A Column, so content made of several children (text + "read more" pill) stacks instead of overlapping.
+        androidx.compose.foundation.layout.Column(
             if (blurOn) {
                 Modifier.graphicsLayer {
                     val a = shown.value

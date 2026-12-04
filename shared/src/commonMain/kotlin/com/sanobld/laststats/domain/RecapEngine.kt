@@ -14,7 +14,12 @@ import com.sanobld.laststats.data.model.YearFriendTotal
 import com.sanobld.laststats.data.model.YearFriends
 import com.sanobld.laststats.data.model.YearRecapData
 import com.sanobld.laststats.data.remote.LastFmService
+import com.sanobld.laststats.data.local.ScrobblesStore
 import com.sanobld.laststats.data.repository.LibraryRepository
+import com.sanobld.laststats.data.repository.ScrobblesRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -157,6 +162,76 @@ object RecapEngine {
             topAlbums = emptyList(),
             bars = barsOf(dayBuckets(hours)),
             barLabels = barLabels(RecapKind.Day, win, emptyList(), ""),
+            periodStart = win.startMs,
+            periodEnd = win.nowMs,
+        )
+    }
+
+    /**
+     * Day, week or month recap built from the scrobbles saved on the device.
+     * [records] are the scrobbles of the window, oldest first. No network call.
+     */
+    fun localRecap(
+        kind: RecapKind,
+        records: List<Scrobble>,
+        prevTotal: Int,
+        win: RecapWindow,
+        tz: TimeZone,
+        known: Set<String>,
+        weekdaysNarrow: List<String>,
+        weekAbbrev: String,
+    ): RecapData {
+        val artistCount = HashMap<String, Int>()
+        val trackCount = HashMap<String, Int>()
+        val trackRep = HashMap<String, Scrobble>()
+        val albumCount = HashMap<String, Int>()
+        val albumRep = HashMap<String, Scrobble>()
+        val partsMemo = HashMap<String, List<String>>()
+        val hours = IntArray(24)
+        val starts = bucketStartsSec(kind, win, tz)
+        val buckets = IntArray(starts.size)
+        for (r in records) {
+            if (kind == RecapKind.Day) {
+                hours[Instant.fromEpochSeconds(r.ts).toLocalDateTime(tz).hour]++
+            } else {
+                var b = starts.size - 1
+                while (b > 0 && r.ts < starts[b]) b--
+                if (b >= 0) buckets[b]++
+            }
+            if (r.artist.isEmpty()) continue
+            val parts = if (LibraryMerge.splitOn) {
+                partsMemo.getOrPut(r.artist) { LibraryMerge.artistParts(r.artist, known, ambiguous = true) }
+            } else {
+                listOf(r.artist)
+            }
+            for (a in parts) artistCount[a] = (artistCount[a] ?: 0) + 1
+            if (r.track.isNotEmpty()) {
+                val tKey = if (LibraryMerge.mergeOn) LibraryMerge.trackKey(r.track, r.artist, known) else "${r.artist} — ${r.track}"
+                trackCount[tKey] = (trackCount[tKey] ?: 0) + 1
+                trackRep.getOrPut(tKey) { r }
+            }
+            if (r.album.isNotEmpty()) {
+                val aKey = if (LibraryMerge.mergeOn) LibraryMerge.albumKey(r.album, r.artist, known) else "${r.artist} — ${r.album}"
+                albumCount[aKey] = (albumCount[aKey] ?: 0) + 1
+                albumRep.getOrPut(aKey) { r }
+            }
+        }
+        val topArtists = artistCount.entries.sortedByDescending { it.value }.take(TOP_N)
+            .map { RankedEntry(name = it.key, count = it.value) }
+        val topTracks = trackCount.entries.sortedByDescending { it.value }.take(TOP_N)
+            .map { val r = trackRep.getValue(it.key); RankedEntry(name = r.track, artist = r.artist, count = it.value) }
+        val topAlbums = if (kind == RecapKind.Day) emptyList() else albumCount.entries.sortedByDescending { it.value }.take(TOP_N)
+            .map { val r = albumRep.getValue(it.key); RankedEntry(name = r.album, artist = r.artist, count = it.value) }
+        return RecapData(
+            count = records.size,
+            prevCount = prevTotal,
+            uniqueArtists = artistCount.size,
+            uniqueTracks = trackCount.size,
+            topArtists = topArtists,
+            topTracks = topTracks,
+            topAlbums = topAlbums,
+            bars = if (kind == RecapKind.Day) barsOf(dayBuckets(hours)) else barsOf(buckets.toList()),
+            barLabels = barLabels(kind, win, weekdaysNarrow, weekAbbrev),
             periodStart = win.startMs,
             periodEnd = win.nowMs,
         )
@@ -373,7 +448,10 @@ object RecapEngine {
             discTrack = topOf { !before.contains(records[it].artist) }
         }
 
+        val firstRec = records.firstOrNull { it.track.isNotEmpty() && it.artist.isNotEmpty() }
         return YearRecapData(
+            firstTrack = firstRec?.let { RankedEntry(name = it.track, artist = it.artist, count = 1) },
+            firstTs = firstRec?.ts ?: 0L,
             total = n,
             activeDays = calendar.size,
             daysInRange = daysInRange,
@@ -462,6 +540,8 @@ object RecapLoader {
         tz: TimeZone = TimeZone.currentSystemDefault(),
     ): RecapData {
         if (!force) cached(service, kind, nowMs)?.let { return it }
+        // The local history answers at once and does not depend on the API (ListenBrainz included).
+        fromLocal(service, kind, nowMs, tz)?.let { return it }
         val fresh = fetch(service, kind, nowMs, tz)
         if (RecapEngine.cacheTtlMs(kind) != null) {
             try {
@@ -473,6 +553,45 @@ object RecapLoader {
             }
         }
         return fresh
+    }
+
+    /** True when the saved history covers [fromSec] and onward. */
+    private fun localCovers(fromSec: Long, tz: TimeZone): Boolean {
+        if (ScrobblesStore.getMeta() == null) return false
+        if (ScrobblesStore.lastCachedTimestamp() == 0L) return false
+        val y = Instant.fromEpochSeconds(fromSec).toLocalDateTime(tz).year
+        val years = ScrobblesStore.getCachedYears()
+        if (years.isEmpty()) return false
+        return years.first() <= y && ScrobblesStore.isYearCached(y)
+    }
+
+    /** Recap from the saved history after a quick sync of the newest scrobbles. Null when the history is not there. */
+    private suspend fun fromLocal(service: LastFmService, kind: RecapKind, nowMs: Long, tz: TimeZone): RecapData? {
+        val win = RecapEngine.window(kind, nowMs, tz)
+        if (!localCovers(win.prevStartSec, tz)) return null
+        try {
+            withTimeoutOrNull(8_000) { ScrobblesRepository.syncNew(service) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Offline: the saved history is shown as it is.
+        }
+        val known = if (LibraryMerge.active) {
+            try {
+                LibraryRepository.ensureKnown(service)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptySet()
+            }
+        } else {
+            emptySet()
+        }
+        return withContext(Dispatchers.Default) {
+            val records = ScrobblesStore.recordsBetween(win.startSec, win.endSec)
+            val prev = ScrobblesStore.recordsBetween(win.prevStartSec, win.prevEndSec).size
+            RecapEngine.localRecap(kind, records, prev, win, tz, known, L.weekdaysNarrow, L.weekAbbrev)
+        }
     }
 
     private suspend fun fetch(service: LastFmService, kind: RecapKind, nowMs: Long, tz: TimeZone): RecapData {

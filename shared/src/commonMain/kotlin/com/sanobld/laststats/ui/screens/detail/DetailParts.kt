@@ -113,11 +113,22 @@ fun DetailStatChip(icon: androidx.compose.ui.graphics.vector.ImageVector, value:
 /** Period chips: the person's own plays for this item change with the period. */
 @Composable
 fun PeriodRow(selected: Period, onSelect: (Period) -> Unit) {
+    val all = remember { Period.entries.toList() }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Keeps the selected chip on screen (it was cut off at the right edge with "All time").
+    androidx.compose.runtime.LaunchedEffect(selected) {
+        val i = all.indexOf(selected).coerceAtLeast(0)
+        val visible = listState.layoutInfo.visibleItemsInfo
+        val info = visible.firstOrNull { it.index == i }
+        val end = listState.layoutInfo.viewportEndOffset
+        if (info == null || info.offset + info.size > end || info.offset < 0) listState.animateScrollToItem((i - 1).coerceAtLeast(0))
+    }
     androidx.compose.foundation.lazy.LazyRow(
+        state = listState,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(Period.entries.toList(), key = { it.name }) { p ->
+        items(all, key = { it.name }) { p ->
             M3Chip(label = p.label, selected = p == selected, onSelected = { onSelect(p) })
         }
     }

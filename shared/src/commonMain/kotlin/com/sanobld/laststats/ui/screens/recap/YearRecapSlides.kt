@@ -17,6 +17,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.datetime.toLocalDateTime
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -149,6 +156,113 @@ internal fun buildYearSlides(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // First song of the year, with its date and time (as in the original app)
+    val first = d.firstTrack
+    if (first != null && d.firstTs > 0) {
+        val dt = kotlinx.datetime.Instant.fromEpochSeconds(d.firstTs)
+            .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+        val key = "${dt.year}-${dt.monthNumber.toString().padStart(2, '0')}-${dt.dayOfMonth.toString().padStart(2, '0')}"
+        val hm = "${dt.hour.toString().padStart(2, '0')}:${dt.minute.toString().padStart(2, '0')}"
+        cur = PvReq.of("tracks", first)
+        used.add(kk(first))
+        add(hero = true) {
+            YrHeroSlide(center = {
+                HeroLabel(tx("yr_first_h", mapOf("year" to "$year")), heroFg)
+                Spacer(Modifier.height(16.dp))
+                HeroName(first.name, heroFg)
+                HeroArtist(first.artist, heroFg)
+                Spacer(Modifier.height(22.dp))
+                YrReveal(1100) {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(24.dp)).background(heroFg.copy(alpha = 0.16f))
+                            .padding(start = 8.dp, top = 8.dp, end = 18.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(32.dp).clip(com.sanobld.laststats.ui.theme.CookieShape(8, 0.1f))
+                                .background(heroFg.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            androidx.compose.material3.Icon(
+                                androidx.compose.material.icons.Icons.Rounded.Event, null,
+                                tint = heroFg, modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            tx("yr_first_s", mapOf("d" to dayLabel(key), "t" to hm)),
+                            color = heroFg, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                            style = TextStyle(shadow = hardShadow(heroFg)),
+                        )
+                    }
+                }
+            })
+        }
+    }
+
+    // Musical status: soul mate, love triangle, explorer or loyal (as in the original app)
+    if (d.artists.isNotEmpty()) {
+        val a1 = d.artists.first()
+        val a2 = d.artists.getOrNull(1)
+        fun pct(l: List<RankedEntry>): Int =
+            if (d.total <= 0) 0 else (l.sumOf { it.count } * 100.0 / d.total + 0.5).toInt()
+        val top10 = pct(d.artistsWide.take(10).ifEmpty { d.artists.take(10) })
+        val kind = when {
+            a2 != null && a1.count >= 10 && a2.count >= a1.count * 0.88 -> "tri"
+            a1.count.toDouble() / maxOf(1, d.total) >= 0.12 -> "soul"
+            top10 < 25 -> "exp"
+            else -> "loyal"
+        }
+        val desc = when (kind) {
+            "tri" -> tx("yr_st_tri_s", mapOf("a" to a1.name, "b" to (a2?.name ?: ""), "n" to yrFmt(a1.count - (a2?.count ?: 0))))
+            "soul" -> tx("yr_st_soul_s", mapOf("a" to a1.name, "p" to "${pct(listOf(a1))}"))
+            "exp" -> tx("yr_st_exp_s", mapOf("p" to "$top10"))
+            else -> tx("yr_st_loyal_s", mapOf("p" to "${pct(d.artists.take(5))}"))
+        }
+        cur = PvReq.of("artists", if (kind == "tri" && a2 != null) a2 else a1)
+        add {
+            YrSlide {
+                Label(s, tx("yr_st_h"))
+                Spacer(Modifier.height(22.dp))
+                when (kind) {
+                    "tri" -> Box(Modifier.width(250.dp).height(150.dp), contentAlignment = Alignment.Center) {
+                        YrImg(a1.name, "", "artists", 132.dp, Modifier.align(Alignment.CenterStart).graphicsLayer { rotationZ = -5f }, shapeIndex = 2)
+                        YrImg(a2!!.name, "", "artists", 132.dp, Modifier.align(Alignment.CenterEnd).graphicsLayer { rotationZ = 5f }, shapeIndex = 5)
+                        YrReveal(500, pop = true) { StatusHeart(s, 56.dp) }
+                    }
+                    "soul" -> Box(Modifier.width(190.dp).height(170.dp), contentAlignment = Alignment.Center) {
+                        YrImg(a1.name, "", "artists", 160.dp, shapeIndex = 2)
+                        YrReveal(500, pop = true, modifier = Modifier.align(Alignment.BottomEnd)) { StatusHeart(s, 58.dp) }
+                    }
+                    else -> Box(
+                        Modifier.size(170.dp).clip(com.sanobld.laststats.ui.theme.CookieShape(if (kind == "exp") 9 else 12, 0.08f))
+                            .background(s.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.material3.Icon(
+                            if (kind == "exp") androidx.compose.material.icons.Icons.Rounded.Explore
+                            else androidx.compose.material.icons.Icons.Rounded.AllInclusive,
+                            null, tint = s.onPrimaryContainer, modifier = Modifier.size(76.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(26.dp))
+                YrBlurTitle(
+                    tx("yr_st_$kind"),
+                    TextStyle(color = s.primary, fontSize = 34.sp, fontWeight = FontWeight.Black, lineHeight = 37.sp, textAlign = TextAlign.Center),
+                    delayMs = 300,
+                )
+                Spacer(Modifier.height(12.dp))
+                YrReveal(900) {
+                    Text(
+                        boldMarks(desc, s.primary), textAlign = TextAlign.Center,
+                        color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp,
+                    )
                 }
             }
         }
@@ -383,6 +497,34 @@ internal fun buildYearSlides(
 }
 
 // ── Pieces ───────────────────────────────────────────────────────────────────
+
+/** Text with **bold** parts in the accent colour. */
+private fun boldMarks(text: String, accent: Color): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        val parts = text.split("**")
+        for ((i, p) in parts.withIndex()) {
+            if (i % 2 == 1) {
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = accent, fontWeight = FontWeight.Black))
+                append(p)
+                pop()
+            } else {
+                append(p)
+            }
+        }
+    }
+
+@Composable
+private fun StatusHeart(s: ColorScheme, size: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier.size(size).clip(com.sanobld.laststats.ui.theme.CookieShape(8, 0.12f)).background(s.primary),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.Rounded.Favorite, null,
+            tint = s.onPrimary, modifier = Modifier.size(size * 0.5f),
+        )
+    }
+}
 
 @Composable
 private fun Label(s: ColorScheme, t: String) {

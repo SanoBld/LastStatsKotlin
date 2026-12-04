@@ -36,6 +36,29 @@
 - LastStats is now written in Kotlin with Compose Multiplatform: native Android, Windows, macOS, Linux and iPhone apps from one code base
 - Material 3 Expressive design with light, dark and pure black (AMOLED) themes
 
+### Design (Material 3 Expressive)
+- New floating tab bar, as in Tomato: a vibrant pill with round toggle buttons; the selected tab grows and shows its name
+- Pushed pages (settings, achievements, compatibility…) now use the large flexible top app bar: the big title shrinks into the bar while scrolling
+- Settings home on phones is a list of connected rows (segmented list), with larger touch targets and no cut titles
+- Expressive title font: display and headline texts use wide, heavy and rounded cuts of Google Sans Flex (variable font)
+- Pure black (AMOLED) theme fixed: only the page background is black now; cards, chips, buttons, sheets and menus keep a dark tinted tone instead of disappearing
+- Artist, album and track pages: a top bar with the title appears once the picture has scrolled away; the play button is now the filled main action; the selected period chip stays visible
+- Rankings podium: rounded steps with the rank number, first place in the accent colour
+- Friends on the dashboard: the card takes the accent colour while the friend is listening, with a status dot and "Listening" / "Offline"
+
+### New
+- Full screen picture: a Sources sheet (where scrobbles, artwork, audio preview and animated cover come from) and the play tier with the progress to the next one
+- Year recap: "Your first song of the year" slide (date and time) and "Your music status" slide (soul mate, love triangle, explorer or loyal)
+- Music compatibility: tap a shared artist, track or album to compare both play counts side by side, with a short takeaway
+- Switching between Last.fm and ListenBrainz with a saved history now asks what to do with it: send it to ListenBrainz, merge it, or start fresh
+
+### Fixes
+- Day, week and month recaps showed "No results" (ListenBrainz and slow networks): they are now built from the history saved on the device, after a quick sync
+- Year recap stayed on "Your recap is coming" forever: the saved history is used at once, and the progress bar no longer looks frozen
+- Lyrics: the "Read more" button no longer covers the first lines
+- Dashboard: recent tracks now show their artwork, and the favourites count no longer shows 0 at start
+- Markdown tables (update notes) have rounded corners and a visible header in the black theme
+
 ## v4.6.0
 
 ### Highlights

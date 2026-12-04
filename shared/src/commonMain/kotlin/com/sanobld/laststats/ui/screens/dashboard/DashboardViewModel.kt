@@ -83,6 +83,8 @@ class DashboardViewModel(
     private val _state = MutableStateFlow(DashboardState(greetSeed = (nowSeconds() % 10_000).toInt()))
     val state: StateFlow<DashboardState> = _state
 
+    private val LOVED_KEY = "dash_loved_count_${username.lowercase()}"
+
     private var loadJob: Job? = null
     private var pollJob: Job? = null
 
@@ -100,6 +102,8 @@ class DashboardViewModel(
             topTrack = tracks?.firstOrNull(),
             recent = recent,
             nowPlaying = recent.firstOrNull { it.nowPlaying },
+            // Saved count, so the card does not show 0 at start while the network answers.
+            lovedCount = DataCache.getStaleAs(LOVED_KEY, kotlinx.serialization.serializer<Int>()) ?: _state.value.lovedCount,
         )
     }
 
@@ -182,6 +186,15 @@ class DashboardViewModel(
             }
             val f = friends.await()
             val lc = loved.await()
+            if (lc != null) {
+                try {
+                    DataCache.setAs(LOVED_KEY, kotlinx.serialization.serializer<Int>(), lc)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Only a start-up shortcut.
+                }
+            }
             val nw = news.await()
             val seen = AppContainer.instance.settings.get(Prefs.newsSeen).toSet()
             val (w, m, y) = tops.awaitAll()
