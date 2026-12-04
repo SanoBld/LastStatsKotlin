@@ -42,6 +42,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -69,6 +72,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -113,6 +117,7 @@ fun AdaptiveScaffold(
     val settings = AppContainer.instance.settings
     val layoutMode by settings.collectAsState(Prefs.navLayout)
     val showLabels by settings.collectAsState(Prefs.navLabels)
+    val floatingBar by settings.collectAsState(Prefs.navFloating)
     val collapsed by settings.collectAsState(Prefs.railCollapsed)
     val haptic = rememberHaptics()
     val focusManager = LocalFocusManager.current
@@ -145,6 +150,7 @@ fun AdaptiveScaffold(
             NarrowLayout(
                 selectedIndex = selectedIndex.coerceIn(0, AppTab.NARROW_COUNT - 1),
                 showLabels = showLabels,
+                floating = floatingBar,
                 onSelect = select,
                 pageContent = pageContent,
             )
@@ -159,6 +165,7 @@ fun AdaptiveScaffold(
 private fun NarrowLayout(
     selectedIndex: Int,
     showLabels: Boolean,
+    floating: Boolean,
     onSelect: (Int) -> Unit,
     pageContent: @Composable (Int) -> Unit,
 ) {
@@ -166,7 +173,12 @@ private fun NarrowLayout(
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            ExpressiveTabToolbar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
+            // Classic navigation bar by default; the floating toolbar is an option (Appearance settings).
+            if (floating) {
+                ExpressiveTabToolbar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
+            } else {
+                ClassicTabBar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
+            }
         },
     ) { inner: PaddingValues ->
         Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
@@ -176,6 +188,63 @@ private fun NarrowLayout(
                     count = AppTab.NARROW_COUNT,
                     modifier = Modifier.fillMaxSize(),
                 ) { page -> pageContent(page) }
+            }
+        }
+    }
+}
+
+/**
+ * The original bottom bar (Material 3 Expressive short navigation bar), refreshed: tinted container
+ * with a thin top divider, pill indicator in the secondary container colour, and the icon of the
+ * selected tab pops a little when chosen.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ClassicTabBar(selectedIndex: Int, showLabels: Boolean, onSelect: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column {
+        androidx.compose.material3.HorizontalDivider(thickness = 1.dp, color = scheme.outlineVariant.copy(alpha = 0.35f))
+        ShortNavigationBar(containerColor = scheme.surfaceContainer) {
+            for (i in 0 until AppTab.NARROW_COUNT) {
+                val tab = AppTab.entries[i]
+                val selected = i == selectedIndex
+                val pop by androidx.compose.animation.core.animateFloatAsState(
+                    if (selected) 1f else 0f,
+                    MaterialTheme.motionScheme.fastSpatialSpec(),
+                    label = "tabPop",
+                )
+                ShortNavigationBarItem(
+                    selected = selected,
+                    onClick = { onSelect(i) },
+                    icon = {
+                        Icon(
+                            imageVector = if (selected) tab.filled else tab.outlined,
+                            contentDescription = tab.label,
+                            modifier = Modifier.graphicsLayer {
+                                val k = 1f + 0.12f * pop * (1f - pop) * 4f
+                                scaleX = k
+                                scaleY = k
+                            },
+                        )
+                    },
+                    label = if (showLabels) {
+                        {
+                            Text(
+                                tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    colors = ShortNavigationBarItemDefaults.colors(
+                        selectedIconColor = scheme.onSecondaryContainer,
+                        selectedTextColor = scheme.onSurface,
+                        selectedIndicatorColor = scheme.secondaryContainer,
+                        unselectedIconColor = scheme.onSurfaceVariant,
+                        unselectedTextColor = scheme.onSurfaceVariant,
+                    ),
+                )
             }
         }
     }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CallToAction
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
@@ -302,6 +303,7 @@ internal fun AppearanceInterfaceSections() {
     val buzz = rememberPlatformHaptics()
 
     val labels by settings.collectAsState(Prefs.navLabels)
+    val floating by settings.collectAsState(Prefs.navFloating)
     val layout by settings.collectAsState(Prefs.navLayout)
     val haptic by settings.collectAsState(Prefs.hapticFeedback)
     val blur by settings.collectAsState(Prefs.motionBlur)
@@ -312,6 +314,13 @@ internal fun AppearanceInterfaceSections() {
                 Icons.Rounded.Label, L.apShowTabLabels, labels,
                 { settings.put(Prefs.navLabels, it) },
                 subtitle = L.apShowTabLabelsSub,
+            )
+        }
+        row {
+            SettingSwitchRow(
+                Icons.Rounded.CallToAction, tx("ap_nav_floating"), floating,
+                { settings.put(Prefs.navFloating, it) },
+                subtitle = tx("ap_nav_floating_sub"),
             )
         }
     }

@@ -45,6 +45,8 @@ object Prefs {
     val customFontName = StringPref("ls_custom_font_name")
     val imageShape = StringPref("ls_image_shape", "mix") // mix | square | circle | shape:N
     val navLabels = BoolPref("ls_nav_labels", true)
+    /** Floating tab bar (Material 3 Expressive toolbar) instead of the classic navigation bar. */
+    val navFloating = BoolPref("ls_nav_floating", false)
     val navLayout = StringPref("ls_pc_mode", "auto")     // auto | on (side rail) | off (bottom bar)
     val railCollapsed = BoolPref("ls_rail_collapsed", false)
     val hapticFeedback = BoolPref("ls_haptic_feedback", true)

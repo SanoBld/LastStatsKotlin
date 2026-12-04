@@ -52,17 +52,24 @@ val DialogShape = RoundedCornerShape(28.dp)
  */
 data class CookieShape(val lobes: Int = 8, val amplitude: Float = 0.07f) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        // A Material 3 Expressive cookie (rounded star). Almost no amplitude stays a plain circle.
+        // An official Material 3 cookie. The amplitude (animated by the press effect) morphs
+        // smoothly from the circle (0) to the full cookie (0.07 and more).
         if (amplitude < 0.004f) return Outline.Generic(cookiePath(size, lobes, 0f))
-        val inner = (1f - amplitude * 2.8f).coerceIn(0.5f, 0.99f)
-        val polygon = cookieCache.getOrPut(lobes * 1000 + (inner * 1000).toInt()) { MaterialShapes.cookie(lobes, inner) }
+        val k = (amplitude / 0.07f).coerceIn(0f, 1f)
         val path = Path()
-        appendCubics(path, polygon.cubics, size)
+        if (k >= 0.999f) {
+            appendCubics(path, MaterialShapes.cookie(lobes, 0.8f).cubics, size)
+        } else {
+            val morph = cookieCache.getOrPut(lobes) {
+                androidx.graphics.shapes.Morph(MaterialShapes.Circle, MaterialShapes.cookie(lobes, 0.8f))
+            }
+            appendCubics(path, morph.asCubics(k), size)
+        }
         return Outline.Generic(path)
     }
 }
 
-private val cookieCache = HashMap<Int, androidx.graphics.shapes.RoundedPolygon>()
+private val cookieCache = HashMap<Int, androidx.graphics.shapes.Morph>()
 
 fun cookiePath(size: Size, lobes: Int, amplitude: Float): Path {
     val cx = size.width / 2f

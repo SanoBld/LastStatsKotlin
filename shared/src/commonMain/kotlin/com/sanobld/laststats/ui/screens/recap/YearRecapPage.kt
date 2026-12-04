@@ -210,7 +210,9 @@ fun YearRecapPage(nav: NavController) {
         loading = true
         failed = false
         progress = null
-        pagerState.scrollToPage(0)
+        // Not awaited: while loading the pager is not on screen, and scrolling a pager that was never
+        // laid out waits forever (the recap stayed on "Your recap is coming").
+        if (pagerState.currentPage != 0) launch { pagerState.scrollToPage(0) }
         try {
             // The saved history is used at once, even when a few scrobbles lack their details:
             // downloading the whole year again could take minutes (ListenBrainz) and looked frozen.

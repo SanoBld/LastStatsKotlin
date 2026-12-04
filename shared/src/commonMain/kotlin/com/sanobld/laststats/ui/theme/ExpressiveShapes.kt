@@ -21,162 +21,55 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The Material 3 Expressive shape library (the "MaterialShapes" of Jetpack Compose),
- * rebuilt on androidx.graphics.shapes so it runs on every platform of the app.
- * Point lists follow the Material 3 source (Apache 2.0). Every polygon is normalized
- * to the 0..1 square, so it can be drawn at any size and morphed into any other one.
+ * The Material 3 Expressive shapes, taken directly from Google's library
+ * (androidx.compose.material3.MaterialShapes), so every shape in the app is a real
+ * Material You shape. The names stay those used across the app.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 object MaterialShapes {
-    private val r15 = CornerRounding(0.15f)
-    private val r20 = CornerRounding(0.2f)
-    private val r30 = CornerRounding(0.3f)
-    private val r50 = CornerRounding(0.5f)
-    private val r100 = CornerRounding(1f)
+    private val g = androidx.compose.material3.MaterialShapes
 
-    val Circle: RoundedPolygon by lazy { RoundedPolygon.circle(numVertices = 10).normalized() }
-
-    val Square: RoundedPolygon by lazy { RoundedPolygon.rectangle(width = 1f, height = 1f, rounding = r30).normalized() }
-
-    val Slanted: RoundedPolygon by lazy {
-        custom(listOf(P(0.926f, 0.970f, CornerRounding(0.189f, 0.811f)), P(-0.021f, 0.967f, CornerRounding(0.187f, 0.057f))), reps = 2)
-    }
-
-    val Arch: RoundedPolygon by lazy {
-        RoundedPolygon(numVertices = 4, perVertexRounding = listOf(r100, r100, r20, r20)).rotated(-135f).normalized()
-    }
-
-    val Oval: RoundedPolygon by lazy { RoundedPolygon.circle().scaled(1f, 0.64f).rotated(-45f).normalized() }
-
-    /** A capsule on the diagonal. */
-    val Pill: RoundedPolygon by lazy {
-        RoundedPolygon.rectangle(width = 1f, height = 0.56f, rounding = CornerRounding(0.28f)).rotated(-45f).normalized()
-    }
-
-    val Diamond: RoundedPolygon by lazy {
-        custom(listOf(P(0.500f, 1.096f, CornerRounding(0.151f, 0.524f)), P(0.040f, 0.500f, CornerRounding(0.159f))), reps = 2)
-    }
-
-    val Pentagon: RoundedPolygon by lazy {
-        custom(
-            listOf(P(0.500f, -0.009f, CornerRounding(0.172f)), P(1.030f, 0.365f, CornerRounding(0.164f)), P(0.828f, 0.970f, CornerRounding(0.169f))),
-            reps = 1, mirroring = true,
-        )
-    }
-
-    val Gem: RoundedPolygon by lazy {
-        custom(
-            listOf(
-                P(0.499f, 1.023f, CornerRounding(0.241f, 0.778f)), P(-0.005f, 0.792f, CornerRounding(0.208f)),
-                P(0.073f, 0.258f, CornerRounding(0.228f)), P(0.433f, -0.000f, CornerRounding(0.491f)),
-            ),
-            reps = 1, mirroring = true,
-        )
-    }
-
-    val Sunny: RoundedPolygon by lazy { RoundedPolygon.star(numVerticesPerRadius = 8, innerRadius = 0.8f, rounding = r15).normalized() }
-
-    val VerySunny: RoundedPolygon by lazy {
-        custom(listOf(P(0.500f, 1.080f, CornerRounding(0.085f)), P(0.358f, 0.843f, CornerRounding(0.085f))), reps = 8)
-    }
-
-    val Cookie4: RoundedPolygon by lazy {
-        custom(listOf(P(1.237f, 1.236f, CornerRounding(0.258f)), P(0.500f, 0.918f, CornerRounding(0.233f))), reps = 4)
-    }
-
-    val Cookie6: RoundedPolygon by lazy {
-        custom(listOf(P(0.723f, 0.884f, CornerRounding(0.394f)), P(0.500f, 1.099f, CornerRounding(0.398f))), reps = 6)
-    }
-
-    val Cookie7: RoundedPolygon by lazy { cookie(7, 0.75f) }
-    val Cookie9: RoundedPolygon by lazy { cookie(9, 0.8f) }
-    val Cookie12: RoundedPolygon by lazy { cookie(12, 0.8f) }
-
-    val Clover4: RoundedPolygon by lazy {
-        custom(listOf(P(0.500f, 0.074f), P(0.725f, -0.099f, CornerRounding(0.476f))), reps = 4, mirroring = true)
-    }
-
-    val Clover8: RoundedPolygon by lazy {
-        custom(listOf(P(0.500f, 0.036f), P(0.758f, -0.101f, CornerRounding(0.209f))), reps = 8)
-    }
-
-    val SoftBurst: RoundedPolygon by lazy {
-        custom(listOf(P(0.193f, 0.277f, CornerRounding(0.053f)), P(0.176f, 0.055f, CornerRounding(0.053f))), reps = 10)
-    }
-
-    val Flower: RoundedPolygon by lazy {
-        custom(listOf(P(0.370f, 0.187f), P(0.416f, 0.049f, CornerRounding(0.381f)), P(0.479f, 0.000f, CornerRounding(0.095f))), reps = 8, mirroring = true)
-    }
-
-    val PuffyDiamond: RoundedPolygon by lazy {
-        custom(listOf(P(0.870f, 0.130f, CornerRounding(0.146f)), P(0.818f, 0.357f), P(1.000f, 0.332f, CornerRounding(0.853f))), reps = 4, mirroring = true)
-    }
-
-    val Ghostish: RoundedPolygon by lazy {
-        custom(
-            listOf(P(0.500f, 0f, r100), P(1f, 0f, r100), P(1f, 1.140f, CornerRounding(0.254f, 0.106f)), P(0.575f, 0.906f, CornerRounding(0.253f))),
-            reps = 1, mirroring = true,
-        )
-    }
+    val Circle: RoundedPolygon get() = g.Circle
+    val Square: RoundedPolygon get() = g.Square
+    val Slanted: RoundedPolygon get() = g.Slanted
+    val Arch: RoundedPolygon get() = g.Arch
+    val Oval: RoundedPolygon get() = g.Oval
+    val Pill: RoundedPolygon get() = g.Pill
+    val Diamond: RoundedPolygon get() = g.Diamond
+    val Pentagon: RoundedPolygon get() = g.Pentagon
+    val Gem: RoundedPolygon get() = g.Gem
+    val Sunny: RoundedPolygon get() = g.Sunny
+    val VerySunny: RoundedPolygon get() = g.VerySunny
+    val Cookie4: RoundedPolygon get() = g.Cookie4Sided
+    val Cookie6: RoundedPolygon get() = g.Cookie6Sided
+    val Cookie7: RoundedPolygon get() = g.Cookie7Sided
+    val Cookie9: RoundedPolygon get() = g.Cookie9Sided
+    val Cookie12: RoundedPolygon get() = g.Cookie12Sided
+    val Clover4: RoundedPolygon get() = g.Clover4Leaf
+    val Clover8: RoundedPolygon get() = g.Clover8Leaf
+    val SoftBurst: RoundedPolygon get() = g.SoftBurst
+    val Flower: RoundedPolygon get() = g.Flower
+    val PuffyDiamond: RoundedPolygon get() = g.PuffyDiamond
+    val Ghostish: RoundedPolygon get() = g.Ghostish
 
     /** The shapes the Material 3 loading indicator goes through, in order. */
-    val LoaderSequence: List<RoundedPolygon> by lazy { listOf(SoftBurst, Cookie9, Pentagon, Pill, Sunny, Cookie4, Oval) }
+    val LoaderSequence: List<RoundedPolygon> get() = listOf(SoftBurst, Cookie9, Pentagon, Pill, Sunny, Cookie4, Oval)
 
-    /** A cookie with any number of lobes; [innerRadius] 1 is a circle, lower digs deeper. */
-    fun cookie(lobes: Int, innerRadius: Float): RoundedPolygon =
-        RoundedPolygon.star(numVerticesPerRadius = lobes.coerceAtLeast(3), innerRadius = innerRadius.coerceIn(0.3f, 0.99f), rounding = r50)
-            .rotated(-90f)
-            .normalized()
-
-    // ── Building blocks (same as the Material 3 source) ─────────────────────
-
-    private class P(x: Float, y: Float, val r: CornerRounding = CornerRounding.Unrounded) {
-        val o = Offset(x, y)
-    }
-
-    private fun Offset.angleDegrees(): Float = (atan2(y, x) * 180f / PI.toFloat())
-
-    private fun Float.rad(): Float = this * PI.toFloat() / 180f
-
-    private fun Offset.rotateDegrees(deg: Float, center: Offset): Offset {
-        val a = deg.rad()
-        val d = this - center
-        return Offset(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a)) + center
-    }
-
-    private fun repeatPoints(points: List<P>, reps: Int, center: Offset, mirroring: Boolean): List<Pair<Offset, CornerRounding>> =
-        if (mirroring) {
-            buildList {
-                val angles = points.map { (it.o - center).angleDegrees() }
-                val distances = points.map { (it.o - center).getDistance() }
-                val actualReps = reps * 2
-                val section = 360f / actualReps
-                repeat(actualReps) { rep ->
-                    for (index in points.indices) {
-                        val i = if (rep % 2 == 0) index else points.lastIndex - index
-                        if (i > 0 || rep % 2 == 0) {
-                            val a = (section * rep + if (rep % 2 == 0) angles[i] else section - angles[i] + 2 * angles[0]).rad()
-                            add(Offset(cos(a) * distances[i], sin(a) * distances[i]) + center to points[i].r)
-                        }
-                    }
-                }
-            }
-        } else {
-            val n = points.size
-            (0 until n * reps).map { k -> points[k % n].o.rotateDegrees((k / n) * 360f / reps, center) to points[k % n].r }
+    /**
+     * The official cookie closest to [lobes] (4, 6, 7, 9 or 12 sides). [innerRadius] near 1 gives
+     * the circle; Material has no in-between cookies, so they are not invented any more.
+     */
+    fun cookie(lobes: Int, innerRadius: Float): RoundedPolygon {
+        if (innerRadius >= 0.985f) return Circle
+        return when {
+            lobes <= 5 -> Cookie4
+            lobes == 6 -> Cookie6
+            lobes <= 8 -> Cookie7
+            lobes <= 10 -> Cookie9
+            else -> Cookie12
         }
-
-    private fun custom(points: List<P>, reps: Int, center: Offset = Offset(0.5f, 0.5f), mirroring: Boolean = false): RoundedPolygon {
-        val all = repeatPoints(points, reps, center, mirroring)
-        return RoundedPolygon(
-            vertices = FloatArray(all.size * 2) { ix -> all[ix / 2].first.let { if (ix % 2 == 0) it.x else it.y } },
-            perVertexRounding = all.map { it.second },
-            centerX = center.x,
-            centerY = center.y,
-        ).normalized()
     }
 }
-
-// ── Transforms ───────────────────────────────────────────────────────────────
 
 fun RoundedPolygon.rotated(degrees: Float): RoundedPolygon {
     val a = degrees * PI.toFloat() / 180f

@@ -179,7 +179,16 @@ private fun Modifier.pageMotion(
         }
         val t = entry.eased()
         val u = above?.eased() ?: 0f
-        alpha = com.sanobld.laststats.ui.theme.interval(raw, 0f, 0.4f)
+        // Material shared axis: the page that leaves fades out first, the new one fades in after,
+        // so the two pages never show on top of each other (the rise keeps its container transform).
+        alpha = if (entry.rise) {
+            com.sanobld.laststats.ui.theme.interval(raw, 0f, 0.4f)
+        } else {
+            com.sanobld.laststats.ui.theme.interval(raw, 0.3f, 0.75f)
+        }
+        if (above != null && !above.rise) {
+            alpha *= 1f - com.sanobld.laststats.ui.theme.interval(above.raw.value.coerceIn(0f, 1f), 0f, 0.35f)
+        }
         if (entry.rise) {
             val sc = (startScale + (1f - startScale) * t) * (1f - 0.06f * u)
             scaleX = sc
@@ -210,6 +219,8 @@ private fun Modifier.tabsMotion(nav: NavController, reduced: Boolean): Modifier 
         if (reduced) return@graphicsLayer
         val first = nav.stack.firstOrNull() ?: return@graphicsLayer
         translationX = -0.12f * first.eased() * size.width
+        // Shared axis: the tabs fade out while a sliding page comes in (no overlap).
+        if (!first.rise) alpha = 1f - com.sanobld.laststats.ui.theme.interval(first.raw.value.coerceIn(0f, 1f), 0f, 0.35f)
     }
     .drawWithContent {
         drawContent()

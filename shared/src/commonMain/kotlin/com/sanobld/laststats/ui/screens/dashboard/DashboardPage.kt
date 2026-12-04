@@ -535,10 +535,13 @@ private fun FriendsRow(friends: List<FriendEntry>) {
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Text(
-                        fmtCompact(f.playCount) + " " + L.commonPlays, Modifier.padding(top = 4.dp),
-                        style = MaterialTheme.typography.labelSmall, color = if (listening) scheme.onPrimary else scheme.primary,
-                    )
+                    // ListenBrainz gives no play count for friends: nothing rather than "0 plays".
+                    if (f.playCount > 0) {
+                        Text(
+                            fmtCompact(f.playCount) + " " + L.commonPlays, Modifier.padding(top = 4.dp),
+                            style = MaterialTheme.typography.labelSmall, color = if (listening) scheme.onPrimary else scheme.primary,
+                        )
+                    }
                 }
             }
         }

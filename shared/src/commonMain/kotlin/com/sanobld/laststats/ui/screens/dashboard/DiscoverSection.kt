@@ -398,11 +398,13 @@ private fun DiscoverGroup(
                 label = "discover",
             ) { phase ->
                 when (phase) {
+                    // Loading: one rounded card the size of a cover, the official indicator in the middle.
                     0 -> Box(Modifier.padding(start = 16.dp, top = 12.dp).clickable { scope.launch { select(source) } }) {
-                        M3ShapedBox(Modifier.size(imgSize), seed = "load$source") {
-                            Box(Modifier.size(imgSize).background(scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                M3LoadingIndicator(size = (imgSize * 0.32f).coerceIn(28.dp, 56.dp))
-                            }
+                        Box(
+                            Modifier.size(imgSize).clip(RoundedCornerShape(28.dp)).background(scheme.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            M3LoadingIndicator(size = 56.dp)
                         }
                     }
                     1 -> Box(Modifier.fillMaxWidth().height(h), contentAlignment = Alignment.Center) {

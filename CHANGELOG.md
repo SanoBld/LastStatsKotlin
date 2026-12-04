@@ -56,6 +56,12 @@
 - Sign in with Last.fm: only your username is needed, the app uses its built-in API key
 - What's new: when the news cannot be loaded, a message and a Retry button are shown
 
+- Bottom bar: the classic navigation bar is back (refreshed: tinted bar, pill indicator, small pop on the selected icon); the floating tab bar is now an option in Appearance > Navigation bar
+- Shapes: every cover, avatar and badge shape now comes from Google's official Material 3 Expressive shape library (MaterialShapes); press effects morph smoothly from the circle to the cookie
+- Page transitions follow the Material shared axis: the old page fades out before the new one fades in, so two pages no longer show on top of each other
+- Year recap: fixed the loading that never ended ("Your recap is coming")
+- "For you": cleaner loading card; friends without a play count no longer show "0 plays"
+
 ### API keys
 - No Last.fm key is written in the code any more: the built-in keys come from the GitHub secrets LS_KEYS (keys) and LS_SECRETS (shared secrets, same order), used by every build workflow
 - Built-in keys can now turn on favourites without typing a secret
