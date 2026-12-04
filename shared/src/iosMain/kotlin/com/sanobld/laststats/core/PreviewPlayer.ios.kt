@@ -33,7 +33,8 @@ private class AvPreviewPlayer : PreviewPlayer {
         }
         val session = AVAudioSession.sharedInstance()
         session.setCategory(AVAudioSessionCategoryPlayback, null)
-        session.setActive(true, null)
+        // No explicit setActive: the call is gone from the current iOS SDK binding,
+        // and the session becomes active by itself when AVPlayer starts playing.
         val p = AVPlayer.playerWithPlayerItem(AVPlayerItem.playerItemWithURL(address))
         player = p
         p.play()

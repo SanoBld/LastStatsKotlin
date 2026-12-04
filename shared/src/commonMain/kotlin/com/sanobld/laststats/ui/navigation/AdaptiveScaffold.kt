@@ -239,7 +239,8 @@ private fun ClassicTabBar(selectedIndex: Int, showLabels: Boolean, onSelect: (In
                     },
                     colors = ShortNavigationBarItemDefaults.colors(
                         selectedIconColor = scheme.onSecondaryContainer,
-                        selectedTextColor = scheme.onSurface,
+                        selectedTextColorTopIconPosition = scheme.onSurface,
+                        selectedTextColorStartIconPosition = scheme.onSurface,
                         selectedIndicatorColor = scheme.secondaryContainer,
                         unselectedIconColor = scheme.onSurfaceVariant,
                         unselectedTextColor = scheme.onSurfaceVariant,

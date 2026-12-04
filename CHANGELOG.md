@@ -61,6 +61,8 @@
 - Page transitions follow the Material shared axis: the old page fades out before the new one fades in, so two pages no longer show on top of each other
 - Year recap: fixed the loading that never ended ("Your recap is coming")
 - "For you": cleaner loading card; friends without a play count no longer show "0 plays"
+- Artist, album and track pages: a title too long for its bubble now scrolls by itself; your play count no longer stays on a loader (capped, with the count from the item info as a fallback)
+- Loading lists (rankings and others): only the pulsing skeleton, no spinner on top
 
 ### API keys
 - No Last.fm key is written in the code any more: the built-in keys come from the GitHub secrets LS_KEYS (keys) and LS_SECRETS (shared secrets, same order), used by every build workflow

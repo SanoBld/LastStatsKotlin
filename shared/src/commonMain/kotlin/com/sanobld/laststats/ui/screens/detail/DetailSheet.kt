@@ -635,13 +635,28 @@ private fun TitleBubble(title: String, artist: String) {
         }
     }
     val dim = s.onPrimaryContainer.copy(alpha = 0.75f)
+    // A title too long for the bubble scrolls by itself (marquee), pauses, then comes back.
+    val roll = rememberScrollState()
+    val active = com.sanobld.laststats.ui.theme.LocalPageActive.current
+    val reduced = com.sanobld.laststats.ui.theme.LocalReducedMotion.current
+    val pxPerSec = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
+    LaunchedEffect(title, artist, roll.maxValue, active, reduced) {
+        if (!active || reduced || roll.maxValue <= 0) return@LaunchedEffect
+        val ms = (roll.maxValue / pxPerSec * 1000f).toInt().coerceAtLeast(600)
+        while (true) {
+            delay(1800)
+            roll.animateScrollTo(roll.maxValue, androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.LinearEasing))
+            delay(1800)
+            roll.animateScrollTo(0, androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+    }
     Box(
         Modifier.height(h).clip(shape).background(s.primaryContainer)
             .animateContentSize(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            Modifier.horizontalScroll(roll).padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

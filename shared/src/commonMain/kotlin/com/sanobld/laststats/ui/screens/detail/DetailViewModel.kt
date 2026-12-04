@@ -190,8 +190,10 @@ class DetailModel(
     private suspend fun loadUser() {
         loadingUser = true
         val p = period
+        // Capped: for "All time" this can page through a whole library; past 15 s the play count
+        // from the item info is shown instead of a loader that never ends.
         var stats = try {
-            service.getUserItemStats(type, name, startArtist, p)
+            kotlinx.coroutines.withTimeoutOrNull(15_000) { service.getUserItemStats(type, name, startArtist, p) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -200,7 +202,7 @@ class DetailModel(
         if (stats != null && stats.plays == 0 && p == Period.Overall && infoUserPlays > 0) {
             stats = com.sanobld.laststats.data.remote.ItemStats(stats.rank, infoUserPlays)
         }
-        userPlays = stats?.plays ?: 0
+        userPlays = stats?.plays ?: if (p == Period.Overall) infoUserPlays else 0
         userRank = stats?.rank ?: -1
         loadingUser = false
     }

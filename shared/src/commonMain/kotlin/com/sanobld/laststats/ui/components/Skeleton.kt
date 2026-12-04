@@ -305,7 +305,7 @@ fun SkeletonList(
                 }
             }
         }
-        M3Loader(Modifier.fillMaxSize())
+        // No spinner on top: the pulsing skeleton already says "loading" (two loaders at once looked broken).
     }
 }
 
