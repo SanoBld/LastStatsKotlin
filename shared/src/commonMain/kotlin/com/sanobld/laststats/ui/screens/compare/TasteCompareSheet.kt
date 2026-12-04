@@ -1,5 +1,8 @@
 package com.sanobld.laststats.ui.screens.compare
 
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -187,9 +190,9 @@ private fun ResultBody(r: TasteCompareResult, target: String, me: String) {
             if (tabs.size > 1) {
                 val icons = tabs.map {
                     when (it.first) {
-                        tx("ui_shared_tracks") -> androidx.compose.material.icons.Icons.Rounded.MusicNote
-                        tx("ui_shared_albums") -> androidx.compose.material.icons.Icons.Rounded.Album
-                        else -> androidx.compose.material.icons.Icons.Rounded.Mic
+                        tx("ui_shared_tracks") -> Icons.Rounded.MusicNote
+                        tx("ui_shared_albums") -> Icons.Rounded.Album
+                        else -> Icons.Rounded.Mic
                     }
                 }
                 M3TabSwitch(tabs.map { it.first }, shown, { tab = it }, icons = icons)

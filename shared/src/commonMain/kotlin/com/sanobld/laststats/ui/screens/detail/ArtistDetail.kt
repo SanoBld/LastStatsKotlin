@@ -1,5 +1,8 @@
 package com.sanobld.laststats.ui.screens.detail
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -29,7 +32,7 @@ fun ArtistSections(model: DetailModel) {
         if (hasPopular && hasRecent) {
             M3TabSwitch(
                 listOf(tx("art_popular"), tx("art_recent")), tab, { tab = it },
-                icons = listOf(androidx.compose.material.icons.Icons.Rounded.Whatshot, androidx.compose.material.icons.Icons.Rounded.History),
+                icons = listOf(Icons.Rounded.Whatshot, Icons.Rounded.History),
             )
         }
         com.sanobld.laststats.ui.theme.M3Switcher(shown, Modifier.padding(horizontal = 16.dp)) { shownTab ->

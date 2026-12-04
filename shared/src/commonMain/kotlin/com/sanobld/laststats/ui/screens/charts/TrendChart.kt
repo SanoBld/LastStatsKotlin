@@ -1,5 +1,7 @@
 package com.sanobld.laststats.ui.screens.charts
 
+import androidx.compose.material.icons.rounded.StackedLineChart
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -121,8 +123,8 @@ fun TrendChart(monthly: Map<String, Int>) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             M3SegmentedButton(
                 segments = listOf(
-                    M3Segment(false, tx("cx_by_month"), androidx.compose.material.icons.Icons.Rounded.BarChart),
-                    M3Segment(true, tx("cx_cumulative"), androidx.compose.material.icons.Icons.Rounded.StackedLineChart),
+                    M3Segment(false, tx("cx_by_month"), Icons.Rounded.BarChart),
+                    M3Segment(true, tx("cx_cumulative"), Icons.Rounded.StackedLineChart),
                 ),
                 selected = setOf(cumul),
                 onSelectionChanged = { cumul = it.first(); sel = null },

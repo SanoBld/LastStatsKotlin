@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.settings
 
+import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ThreeDRotation
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Backup
@@ -65,7 +65,7 @@ fun FaqPage(nav: NavController) {
         FaqItem(Icons.Rounded.MilitaryTech, L.faqQ8, L.faqA8),
         FaqItem(Icons.Rounded.Celebration, tx("faq_q16"), tx("faq_a16")),
         FaqItem(Icons.Rounded.Palette, tx("faq_q17"), tx("faq_a17")),
-        FaqItem(Icons.Rounded.ThreeDRotation, tx("faq_q18"), tx("faq_a18")),
+        FaqItem(Icons.Rounded.Flip, tx("faq_q18"), tx("faq_a18")),
         FaqItem(Icons.Rounded.BatterySaver, L.faqQ9, L.faqA9),
         FaqItem(Icons.Rounded.NotificationsNone, L.faqQ13, L.faqA13),
         FaqItem(Icons.Rounded.DevicesOther, L.faqQ3, L.faqA3),
