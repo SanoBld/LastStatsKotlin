@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -326,12 +327,18 @@ fun M3TabSwitch(
     icons: List<ImageVector>? = null,
     padding: PaddingValues = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp),
 ) {
-    M3SegmentedButton(
-        segments = labels.mapIndexed { i, l -> M3Segment(i, l, icons?.getOrNull(i)) },
-        selected = setOf(selectedIndex.coerceIn(0, (labels.size - 1).coerceAtLeast(0))),
-        onSelectionChanged = { onSelect(it.first()) },
-        modifier = modifier.padding(padding),
-    )
+    val sel = selectedIndex.coerceIn(0, (labels.size - 1).coerceAtLeast(0))
+    BoxWithConstraints(modifier.padding(padding)) {
+        // On narrow screens the labels were cut ("Chron…"): then only the selected segment keeps its
+        // label and the others show their icon alone (M3 Expressive connected button group).
+        val need = labels.sumOf { 32.0 + (if (icons != null) 26.0 else 0.0) + it.length * 7.8 }
+        val compact = icons != null && need > maxWidth.value
+        M3SegmentedButton(
+            segments = labels.mapIndexed { i, l -> M3Segment(i, if (compact && i != sel) null else l, icons?.getOrNull(i)) },
+            selected = setOf(sel),
+            onSelectionChanged = { onSelect(it.first()) },
+        )
+    }
 }
 
 /** Centres content on wide screens. */

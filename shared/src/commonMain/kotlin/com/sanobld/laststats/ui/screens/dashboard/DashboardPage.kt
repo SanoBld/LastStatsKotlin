@@ -1,5 +1,8 @@
 package com.sanobld.laststats.ui.screens.dashboard
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import com.sanobld.laststats.core.launchSafely
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -235,9 +238,6 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                         }
                     }
                 }
-                if (state.hasStripData) {
-                    item(key = "strip") { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:strip", delayMs = 120 + 30 * order.indexOf("stats").coerceAtLeast(0) + 30) { HighlightStrip(state) } }
-                }
                     }
                     "recent" -> {
                 if (showRecent) {
@@ -354,7 +354,8 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
             countryCode = "", seed = state.greetSeed,
         )
     }
-    Box(Modifier.fillMaxWidth().height(190.dp)) {
+    val topInset = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(Modifier.fillMaxWidth().height(176.dp + topInset)) {
         HeaderBackground(headerUrl, state.nowPlaying)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)))))
         if (yearRecapSeason()) {
@@ -369,20 +370,36 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
             }
         }
         if (bell) {
-            Box(Modifier.align(Alignment.BottomEnd).padding(14.dp).size(34.dp).clip(CircleShape).background(scheme.primaryContainer.copy(alpha = 0.78f)).clickable(onClick = onBell), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Notifications, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(17.dp))
-                Text(if (unread > 9) "9+" else unread.toString(), Modifier.align(Alignment.TopEnd).clip(CircleShape).background(scheme.primary).padding(horizontal = 4.dp),
-                    color = scheme.onPrimary, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+            // Bell with a real M3 badge sitting on its corner
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 18.dp).size(44.dp).clip(CircleShape)
+                    .background(scheme.primaryContainer.copy(alpha = 0.85f)).clickable(onClick = onBell),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.BadgedBox(
+                    badge = {
+                        androidx.compose.material3.Badge(containerColor = scheme.primary, contentColor = scheme.onPrimary) {
+                            Text(if (unread > 9) "9+" else unread.toString())
+                        }
+                    },
+                ) {
+                    Icon(Icons.Rounded.Notifications, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+                }
             }
         }
-        Row(Modifier.align(Alignment.BottomStart).statusBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Room on the right for the bell, so a long greeting never runs under it
+        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = if (bell) 68.dp else 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             val avatar = user?.image?.real.orEmpty()
-            Box(Modifier.size(60.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.3f)).clickable(onClick = onAvatar), contentAlignment = Alignment.Center) {
-                if (avatar.isNotEmpty()) M3NetImage(url = avatar, size = 60.dp, modifier = Modifier.fillMaxSize())
+            Box(
+                Modifier.size(64.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.3f))
+                    .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape).clickable(onClick = onAvatar),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (avatar.isNotEmpty()) Box(Modifier.fillMaxSize().clip(CircleShape)) { M3NetImage(url = avatar, size = 64.dp, modifier = Modifier.fillMaxSize()) }
                 else Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
-            Spacer(Modifier.width(12.dp))
-            Column {
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
                 Text(tx(greeting.key, greeting.args), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (realName.isNotEmpty()) Text(realName, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
                 if (showLevel) {
@@ -429,32 +446,6 @@ private fun StatGrid(cards: List<StatCardData>) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { c -> DashStatCard(c, Modifier.weight(1f), onClick = openTarget(c.target, nav)) }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun HighlightStrip(state: DashboardState) {
-    val items = listOf(L.dashWeekLabel to state.week, L.dashMonthLabel to state.month, L.dashYearLabel to state.year)
-        .filter { it.second.artist != null || it.second.track != null }
-    LazyRow(Modifier.padding(top = 16.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(items) { (label, top) ->
-            val scheme = MaterialTheme.colorScheme
-            val artist = top.artist?.name
-            val track = top.track?.name
-            val open: () -> Unit = {
-                val a = top.artist
-                val t = top.track
-                if (a != null) com.sanobld.laststats.ui.navigation.DetailLauncher.open("artists", a.name, "")
-                else if (t != null) com.sanobld.laststats.ui.navigation.DetailLauncher.open("tracks", t.name, t.artist)
-            }
-            M3PressCard(Modifier.width(220.dp), color = scheme.secondaryContainer, radius = 24.dp, padding = 14.dp, onClick = open) {
-                Column {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = scheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
-                    if (artist != null) Text(L.dashTopArtistLabel + ": " + artist, style = MaterialTheme.typography.bodySmall, color = scheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (track != null) Text(L.dashTopTrackLabel + ": " + track, style = MaterialTheme.typography.bodySmall, color = scheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
             }
         }
     }

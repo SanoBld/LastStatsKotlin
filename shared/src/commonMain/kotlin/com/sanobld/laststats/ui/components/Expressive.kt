@@ -154,6 +154,12 @@ fun SegmentedToggle(
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 }
             val checked = selectedIndex == index
+            // Icon-only segments stay small, the one with its label grows (animated)
+            val mixed = labels.any { it == null } && labels.any { it != null }
+            val w by androidx.compose.animation.core.animateFloatAsState(
+                if (mixed && label != null) 2.6f else 1f,
+                androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f), label = "segW",
+            )
             ToggleButton(
                 checked = checked,
                 onCheckedChange = {
@@ -161,7 +167,7 @@ fun SegmentedToggle(
                     onSelected(index)
                 },
                 enabled = enabled,
-                modifier = Modifier.weight(1f).fillMaxHeight().semantics { this.selected = checked },
+                modifier = Modifier.weight(w).fillMaxHeight().semantics { this.selected = checked },
                 shapes = shapes,
                 contentPadding = ButtonDefaults.contentPaddingFor(48.dp),
             ) {

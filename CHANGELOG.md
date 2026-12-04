@@ -55,6 +55,8 @@
 - Sign in: new "Both services" choice, in three steps (Last.fm account, ListenBrainz token, main service and history merge)
 - Sign in with Last.fm: only your username is needed, the app uses its built-in API key
 - What's new: when the news cannot be loaded, a message and a Retry button are shown
+- Year recap rebuilt like the original app: "Ready for your year?" screen with a "Let's go" button, the year in dancing shapes, teasers that move on by themselves, suspense before the total (rolling digits) and before your music status, a "What links you" slide with your music twin, vertical swipes, a spinning disc for the song that plays, a ⋮ menu (share, background) and Material shapes floating on the edges
+- Year recap card packs redone like the original: shiny sealed pack ("LASTSTATS 2025", "Collectible cards N°1–5"), cut along the top with a finger, cards #5 to #2 dealt face down and turned, #1 trembles then flips (Legendary, Epic, Rare)
 
 - Bottom bar: the classic navigation bar is back (refreshed: tinted bar, pill indicator, small pop on the selected icon); the floating tab bar is now an option in Appearance > Navigation bar
 - Shapes: every cover, avatar and badge shape now comes from Google's official Material 3 Expressive shape library (MaterialShapes); press effects morph smoothly from the circle to the cookie
@@ -74,6 +76,10 @@
 - Lyrics: the "Read more" button no longer covers the first lines
 - Dashboard: recent tracks now show their artwork, and the favourites count no longer shows 0 at start
 - Markdown tables (update notes) have rounded corners and a visible header in the black theme
+- Year recap showed raw text keys (yr_st_loyal, yr_pack_title…): every missing text is now translated in the 10 languages
+- History: tabs no longer cut their labels on small screens (only the selected one keeps its label), and the list no longer slides over the header
+- Dashboard: removed the "This week / This month" cards; the greeting no longer runs under the bell, and the bell has a real badge
+- API page: smaller top bar and connected buttons instead of the old underlined tabs
 
 ## v4.6.0
 

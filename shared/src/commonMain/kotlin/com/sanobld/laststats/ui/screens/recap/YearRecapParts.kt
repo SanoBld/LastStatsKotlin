@@ -119,7 +119,7 @@ internal data class PvReq(val type: String, val name: String, val artist: String
     }
 }
 
-internal data class PvRes(val url: String, val title: String)
+internal data class PvRes(val url: String, val title: String, val cover: String = "")
 
 /** One slide of the story: [bg] is its cover, [preview] is the song to play, [content] is the slide itself. */
 internal class YrSlideDef(
@@ -127,6 +127,8 @@ internal class YrSlideDef(
     val bg: PvReq?,
     val preview: PvReq?,
     val content: @Composable () -> Unit,
+    /** True when the slide is played with (card packs): taps do not change the slide. */
+    val interactive: Boolean = false,
 )
 
 internal fun yrSoft(s: ColorScheme): Color = lerp(s.onPrimaryContainer, s.primary, 0.55f)

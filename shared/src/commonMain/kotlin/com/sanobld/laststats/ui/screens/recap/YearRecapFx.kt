@@ -1,0 +1,364 @@
+package com.sanobld.laststats.ui.screens.recap
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.graphics.shapes.RoundedPolygon
+import com.sanobld.laststats.ui.components.M3NetImage
+import com.sanobld.laststats.ui.theme.LocalReducedMotion
+import com.sanobld.laststats.ui.theme.MaterialShapes
+import com.sanobld.laststats.ui.theme.m3Clickable
+import com.sanobld.laststats.ui.theme.toShape
+import kotlin.math.exp
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.random.Random
+
+// Effects of the year recap, ported from the original app (year_recap_fx.dart).
+
+/**
+ * Clock of the story (seconds) and a soft beat at 120 bpm, shared by every moving shape.
+ * Read only in draw / layer blocks, so it never recomposes the slides.
+ */
+internal class YrPulse {
+    var time by mutableFloatStateOf(0f)
+
+    /** 1 right on the beat, falling to 0 before the next one. */
+    val beat: Float get() {
+        val ph = (time * 2f) % 1f
+        return exp(-ph * 6f)
+    }
+}
+
+internal val LocalYrPulse = staticCompositionLocalOf { YrPulse() }
+
+/** The page and the slide index each slide may read (teasers move on by themselves). */
+internal class YrNav(val current: () -> Int, val next: (Int) -> Unit)
+
+internal val LocalYrNav = staticCompositionLocalOf { YrNav({ 0 }, {}) }
+
+/** Index of the slide being built, given by the page around each slide. */
+internal val LocalYrIndex = staticCompositionLocalOf { -1 }
+
+@Composable
+internal fun rememberYrPulse(enabled: Boolean): YrPulse {
+    val p = remember { YrPulse() }
+    LaunchedEffect(enabled) {
+        if (!enabled) return@LaunchedEffect
+        val start = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { p.time = (it - start) / 1_000_000_000f }
+        }
+    }
+    return p
+}
+
+/** The Material shapes of the story, in the order of the original app. */
+internal val yrPulseShapes: List<RoundedPolygon>
+    get() = listOf(
+        MaterialShapes.Cookie12, MaterialShapes.Sunny, MaterialShapes.Cookie9, MaterialShapes.Clover4,
+        MaterialShapes.Pentagon, MaterialShapes.SoftBurst, MaterialShapes.Cookie7, MaterialShapes.Flower,
+    )
+
+/** A Material shape that turns slowly and kicks on the beat, with [content] in its middle. */
+@Composable
+internal fun PulseBlob(
+    size: Dp,
+    color: Color,
+    shape: RoundedPolygon,
+    modifier: Modifier = Modifier,
+    parity: Int = 0,
+    content: @Composable () -> Unit = {},
+) {
+    val pulse = LocalYrPulse.current
+    val still = LocalReducedMotion.current || LocalYrInstant.current
+    val clip = remember(shape) { shape.toShape() }
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer {
+                    if (!still) {
+                        val dir = if (parity % 2 == 0) 1f else -1f
+                        rotationZ = dir * pulse.time * 14f
+                        val k = 1f + 0.05f * pulse.beat
+                        scaleX = k
+                        scaleY = k
+                    }
+                }
+                .clip(clip)
+                .background(color),
+        )
+        content()
+    }
+}
+
+/** The year, one digit per Material shape, each popping in on its own beat. */
+@Composable
+internal fun YrYearTiles(year: String, s: ColorScheme) {
+    val shapes = yrPulseShapes
+    val specs = listOf(shapes[0], shapes[5], shapes[2], shapes[6])
+    val bg = listOf(s.primaryContainer, s.tertiaryContainer, s.secondaryContainer, s.primary)
+    val fg = listOf(s.onPrimaryContainer, s.onTertiaryContainer, s.onSecondaryContainer, s.onPrimary)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        year.forEachIndexed { i, c ->
+            YrReveal(200 + i * 180, pop = true, modifier = Modifier.padding(horizontal = 3.dp)) {
+                Box(Modifier.graphicsLayer { rotationZ = if (i % 2 == 0) -4f else 4f }) {
+                    PulseBlob(72.dp, bg[i % 4], specs[i % 4], parity = i) {
+                        Text("$c", color = fg[i % 4], fontSize = 38.sp, fontWeight = FontWeight.Black, lineHeight = 38.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Swipe up": a chevron that keeps nudging upwards. */
+@Composable
+internal fun YrSwipeHint(color: Color, label: String) {
+    val pulse = LocalYrPulse.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(
+            Icons.Rounded.KeyboardArrowUp, null, tint = color,
+            modifier = Modifier.size(30.dp).graphicsLayer {
+                val ph = (pulse.time / 1.4f) % 1f
+                val v = if (ph < 0.5f) ph * 2 else 2 - ph * 2
+                translationY = -8.dp.toPx() * EaseInOutCubic.transform(v)
+            },
+        )
+        Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+private val EaseInOutCubic = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
+
+/**
+ * Teaser: one big sentence in a shape, a smaller one under it, a line filling at the bottom;
+ * moves on by itself after [ms] (a tap skips it).
+ */
+@Composable
+internal fun YrTeaser(s: ColorScheme, title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, shape: RoundedPolygon, ms: Int) {
+    val nav = LocalYrNav.current
+    val index = LocalYrIndex.current
+    val instant = LocalYrInstant.current
+    val line = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (instant) return@LaunchedEffect
+        line.animateTo(1f, tween(ms, easing = LinearEasing))
+        if (nav.current() == index) nav.next(index)
+    }
+    Box(Modifier.fillMaxSize()) {
+        YrSlide {
+            YrReveal(pop = true) {
+                PulseBlob(120.dp, s.primaryContainer, shape) {
+                    Icon(icon, null, tint = s.onPrimaryContainer, modifier = Modifier.size(50.dp))
+                }
+            }
+            Spacer(Modifier.height(32.dp))
+            YrBlurTitle(
+                title,
+                TextStyle(color = s.onPrimaryContainer, fontSize = 30.sp, fontWeight = FontWeight.Black, lineHeight = 34.sp, textAlign = TextAlign.Center),
+                delayMs = 250,
+            )
+            Spacer(Modifier.height(16.dp))
+            YrReveal(1300) {
+                Text(sub, textAlign = TextAlign.Center, color = s.primary, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 24.sp)
+            }
+        }
+        if (!instant) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).padding(start = 48.dp, end = 48.dp, bottom = 36.dp)
+                    .fillMaxWidth().height(4.dp).clip(CircleShape).background(s.primary.copy(alpha = 0.16f)),
+            ) {
+                Box(Modifier.fillMaxWidth(line.value).height(4.dp).clip(CircleShape).background(s.primary))
+            }
+        }
+    }
+}
+
+/**
+ * Suspense, then reveal: for [waitMs] [before] gets the progress (0..1) to build up (rolling
+ * digits, a trembling "?"); then [after] lands, with confetti when asked.
+ */
+@Composable
+internal fun YrSuspense(
+    waitMs: Int,
+    confetti: Boolean = false,
+    before: @Composable (Float) -> Unit,
+    after: @Composable () -> Unit,
+) {
+    val skip = LocalYrInstant.current || LocalReducedMotion.current
+    var hit by remember { mutableStateOf(skip) }
+    val t = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (hit) return@LaunchedEffect
+        t.animateTo(1f, tween(waitMs, easing = LinearEasing))
+        if (confetti) com.sanobld.laststats.ui.components.showM3Confetti()
+        hit = true
+    }
+    AnimatedContent(
+        targetState = hit,
+        transitionSpec = {
+            (fadeIn(tween(520)) + scaleIn(tween(520), initialScale = 0.7f)) togetherWith
+                (fadeOut(tween(320)) + scaleOut(tween(320), targetScale = 1.35f))
+        },
+        contentAlignment = Alignment.Center,
+        label = "yrSuspense",
+    ) { done ->
+        if (done) after() else before(t.value)
+    }
+}
+
+/** Digits rolling like a slot machine during the suspense: same length as the real number. */
+internal fun yrScramble(real: Int, t: Float): String {
+    val n = "$real".length
+    val step = (t.toDouble().pow(0.6) * 26).toInt()
+    val r = Random(step * 7919 + real)
+    var v = 0L
+    for (k in 0 until n) v = v * 10 + (if (k == 0) 1 + r.nextInt(9) else r.nextInt(10))
+    return yrFmt(v.toInt())
+}
+
+/** A number in a turning cookie (consistency, discoveries). */
+@Composable
+internal fun YrBigNumber(s: ColorScheme, n: Int, shape: RoundedPolygon) {
+    YrReveal(pop = true) {
+        PulseBlob(170.dp, s.primaryContainer, shape) {
+            YrCountUp(n, TextStyle(color = s.primary, fontSize = 56.sp, fontWeight = FontWeight.Black, lineHeight = 56.sp), durationMs = 900)
+        }
+    }
+}
+
+/**
+ * Now playing: the song's cover in a spinning disc with its progress around it.
+ * Tap = play / pause.
+ */
+@Composable
+internal fun YrDisc(cover: String, playing: Boolean, progress: Float, ring: Color, s: ColorScheme, onTap: () -> Unit) {
+    val pulse = LocalYrPulse.current
+    val still = LocalReducedMotion.current
+    Box(
+        Modifier.size(48.dp).m3Clickable(onTap, shape = CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = 3.dp.toPx()
+            drawArc(ring.copy(alpha = 0.25f), 0f, 360f, false, topLeft = Offset(w / 2, w / 2),
+                size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w), style = Stroke(w))
+            drawArc(ring, -90f, 360f * progress.coerceIn(0f, 1f), false, topLeft = Offset(w / 2, w / 2),
+                size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+        }
+        Box(
+            Modifier.size(38.dp)
+                .graphicsLayer { if (playing && !still) rotationZ = (pulse.time * 40f) % 360f }
+                .clip(CircleShape).background(s.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (cover.isNotEmpty()) M3NetImage(url = cover, size = 38.dp, modifier = Modifier.fillMaxSize())
+            else Icon(Icons.Rounded.MusicNote, null, tint = s.onPrimaryContainer, modifier = Modifier.size(20.dp))
+            // Hole of the record
+            Box(Modifier.size(8.dp).clip(CircleShape).background(s.surface))
+        }
+        if (!playing) {
+            Box(Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Material shapes floating along the edges, drifting and turning with the music
+ * (the original app's PulseShapeField). [layout] reshuffles them on each slide, [calm] slows them.
+ */
+@Composable
+internal fun YrShapeField(layout: Int, colors: List<Color>, calm: Boolean) {
+    val pulse = LocalYrPulse.current
+    val still = LocalReducedMotion.current
+    val shapes = yrPulseShapes
+    val clips = remember { shapes.map { it.toShape() } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val w = maxWidth
+        val h = maxHeight
+        val rnd = Random(layout * 31 + 7)
+        // Seven shapes: half outside the screen, so they frame the slide without covering it
+        for (i in 0 until 7) {
+            val left = i % 2 == 0
+            val sz = (70 + rnd.nextInt(90)).dp
+            val y = h * ((i + 0.5f) / 7f) + (rnd.nextInt(40) - 20).dp
+            val x = if (left) (-sz * 0.55f) else (w - sz * 0.45f)
+            val anim = remember(layout, i) { Animatable(0f) }
+            LaunchedEffect(layout, i) { anim.animateTo(1f, tween(700, delayMillis = i * 60)) }
+            val phase = rnd.nextFloat() * 6f
+            Box(
+                Modifier.offset(x, y - sz / 2).size(sz)
+                    .graphicsLayer {
+                        val a = anim.value
+                        alpha = a
+                        val t = if (still) 0f else pulse.time * (if (calm) 0.3f else 1f)
+                        translationY = sin(t * 0.8f + phase) * 10.dp.toPx()
+                        rotationZ = (t * (if (i % 2 == 0) 9f else -9f) + phase * 40f) % 360f
+                        val k = (0.6f + 0.4f * a) * (1f + (if (calm || still) 0f else 0.06f * pulse.beat))
+                        scaleX = k
+                        scaleY = k
+                    }
+                    .clip(clips[i % clips.size])
+                    .background(colors[i % colors.size]),
+            )
+        }
+    }
+}
+
+/** Value of [t] inside [a]..[b], 0..1. */
+internal fun yrIv(t: Float, a: Float, b: Float): Float = ((t - a) / (b - a)).coerceIn(0f, 1f)
+

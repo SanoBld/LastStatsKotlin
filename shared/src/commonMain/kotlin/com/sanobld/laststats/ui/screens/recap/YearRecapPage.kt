@@ -1,5 +1,18 @@
 package com.sanobld.laststats.ui.screens.recap
 
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.text.TextStyle
+import com.sanobld.laststats.ui.theme.LocalReducedMotion
+import com.sanobld.laststats.ui.theme.MaterialShapes
+import com.sanobld.laststats.ui.components.AppLogo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -178,6 +191,10 @@ fun YearRecapPage(nav: NavController) {
     var yearsOpen by remember { mutableStateOf(false) }
     var styleOpen by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<ShareJob?>(null) }
+    // The story waits on the "ready?" screen until the person taps "Let's go"
+    var started by remember { mutableStateOf(false) }
+    // Highest slide reached, so a slide seen once does not play its animations again
+    var visited by remember { mutableStateOf(0) }
 
     var bgMode by remember { mutableStateOf(YrBg.from(settings.get(Prefs.yearBg), YrBg.Band)) }
     var heroBg by remember { mutableStateOf(YrBg.from(settings.get(Prefs.yearHeroBg), YrBg.Full)) }
@@ -204,6 +221,8 @@ fun YearRecapPage(nav: NavController) {
     // Load the year, then the friends part
     LaunchedEffect(year, service, reload) {
         preview.stop()
+        started = false
+        visited = 0
         data = null
         friends = null
         twinTrack = null
@@ -285,6 +304,7 @@ fun YearRecapPage(nav: NavController) {
     val ready = d != null && d.total > 0
     val s = if (bgMode == YrBg.Full) onImageScheme(base) else base
     val heroFg = if (heroBg == YrBg.Full) Color.White else base.onSurface
+    val pulse = rememberYrPulse(!LocalReducedMotion.current)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(base.surface)) {
         val cardW = min(maxWidth.value - 56f, 320f).coerceIn(180f, 320f).dp
@@ -316,11 +336,11 @@ fun YearRecapPage(nav: NavController) {
         val bgBand = bgReq != null && mode == YrBg.Band
         val onImg = bgFull || bgBand
         val topFg = if (onImg) Color.White else base.onSurface
-        val softFg = if (bgFull) Color.White.copy(alpha = 0.85f) else yrSoft(base)
         val slidesNow = rememberUpdatedState(slides)
 
-        LaunchedEffect(page, ready) {
-            if (!ready) {
+        LaunchedEffect(page) { if (page > visited) visited = page }
+        LaunchedEffect(page, ready, started) {
+            if (!ready || !started) {
                 preview.stop()
                 return@LaunchedEffect
             }
@@ -334,15 +354,26 @@ fun YearRecapPage(nav: NavController) {
             scope.launch { pagerState.animateScrollToPage(to.coerceIn(0, max(count - 1, 0))) }
         }
 
+        // Background: soft tonal gradient + Material shapes floating along the edges (as in the original app)
         Box(
             Modifier.fillMaxSize().background(
                 androidx.compose.ui.graphics.Brush.verticalGradient(
-                    0f to base.primaryContainer.copy(alpha = 0.6f), 0.4f to base.surface, 1f to base.surface,
+                    0f to base.primaryContainer.copy(alpha = 0.75f), 0.55f to base.surface, 1f to base.surface,
                 ),
             ),
         )
+        if (!bgFull) CompositionLocalProvider(LocalYrPulse provides pulse) {
+            YrShapeField(
+                layout = if (ready && started) page else -1,
+                colors = listOf(
+                    base.primary.copy(alpha = 0.14f), base.tertiary.copy(alpha = 0.12f),
+                    base.secondary.copy(alpha = 0.12f), base.primaryContainer.copy(alpha = 0.5f),
+                ),
+                calm = !ready || !started,
+            )
+        }
         Crossfade(
-            targetState = bgReq?.let { it to bgBand },
+            targetState = if (started) bgReq?.let { it to bgBand } else null,
             animationSpec = tween(450),
             modifier = Modifier.fillMaxSize(),
             label = "yrBackdrop",
@@ -350,118 +381,161 @@ fun YearRecapPage(nav: NavController) {
             if (t != null) YrBackdrop(t.first, t.second)
         }
 
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            if (ready) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp)) {
-                    for (i in 0 until count) {
-                        Box(
-                            Modifier.weight(1f).padding(horizontal = 2.dp, vertical = 6.dp).height(4.dp).clip(RoundedCornerShape(4.dp))
-                                .background(
-                                    if (i <= page) (if (onImg) Color.White else base.primary)
-                                    else (if (onImg) Color.White.copy(alpha = 0.3f) else base.primary.copy(alpha = 0.22f)),
-                                )
-                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { go(i) },
-                        )
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = { nav.pop() }) { Icon(Icons.Rounded.Close, null) }
-                Spacer(Modifier.width(8.dp))
-                Text(tx("yr_title"), Modifier.weight(1f), color = topFg, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Box {
-                    M3Chip("$year", false, { yearsOpen = true }, icon = Icons.Rounded.ExpandMore)
-                    YearMenu(yearsOpen, years, year, { yearsOpen = false }) {
-                        yearsOpen = false
-                        if (it != year) year = it
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-            }
-
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when {
-                    loading -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        M3LinearProgress(Modifier.width(160.dp), value = progress, minHeight = 10.dp)
-                        Spacer(Modifier.height(16.dp))
-                        Text(tx("yr_loading"), color = yrSoft(base))
-                    }
-                    failed || !ready -> Column(
-                        Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(if (failed) Icons.Rounded.CloudOff else Icons.Rounded.MusicOff, null, Modifier.size(48.dp), tint = yrSoft(base))
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            if (failed) tx("yr_error") else tx("yr_empty", mapOf("year" to "$year")),
-                            textAlign = TextAlign.Center, color = yrSoft(base), fontSize = 15.sp,
-                        )
-                        if (failed) {
-                            Spacer(Modifier.height(16.dp))
-                            FilledTonalButton(onClick = { reload++ }) { Text(tx("yr_retry")) }
+        CompositionLocalProvider(LocalYrPulse provides pulse) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                // Story segments
+                if (ready && started) {
+                    Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 8.dp, end = 14.dp)) {
+                        for (i in 0 until count) {
+                            val fill by animateFloatAsState(if (i <= page) 1f else 0f, tween(350), label = "seg")
+                            Box(
+                                Modifier.weight(1f).padding(horizontal = 2.dp, vertical = 6.dp).height(4.dp).clip(RoundedCornerShape(4.dp))
+                                    .background(if (onImg) Color.White.copy(alpha = 0.3f) else base.primary.copy(alpha = 0.2f))
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { go(i) },
+                            ) {
+                                Box(Modifier.fillMaxWidth(fill).fillMaxHeight().background(if (onImg) Color.White else base.primary))
+                            }
                         }
                     }
-                    else -> {
-                        Box(
-                            Modifier.fillMaxSize().pointerInput(page, count) {
-                                detectTapGestures { off ->
-                                    // Left third = back, the rest = next, like a story. Not on the last slide.
-                                    if (page < count - 1) {
-                                        if (off.x < size.width / 3f) go(page - 1) else go(page + 1)
+                }
+                // Disc (now playing) on the left, menu and close on the right
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, end = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (ready && started && preview.title.isNotEmpty()) {
+                        YrDisc(preview.cover, preview.playing, preview.progress, if (onImg) Color.White else base.primary, base) { preview.toggle() }
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            preview.title, Modifier.weight(1f), maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            color = topFg.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    if (ready && started && !last) {
+                        Box {
+                            var menu by remember { mutableStateOf(false) }
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, null, tint = topFg) }
+                            DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(20.dp)) {
+                                DropdownMenuItem(
+                                    text = { Text(L.commonShare) },
+                                    leadingIcon = { Icon(Icons.Rounded.IosShare, null) },
+                                    enabled = job == null,
+                                    onClick = {
+                                        menu = false
+                                        job = ShareJob.Slide(page)
+                                    },
+                                )
+                                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                                for (m in YrBg.entries) {
+                                    DropdownMenuItem(
+                                        text = { Text(tx("yr_bg_${m.key}")) },
+                                        leadingIcon = {
+                                            Icon(
+                                                when (m) {
+                                                    YrBg.Full -> Icons.Rounded.Fullscreen
+                                                    YrBg.Band -> Icons.Rounded.CropLandscape
+                                                    YrBg.None -> Icons.Rounded.HideImage
+                                                },
+                                                null,
+                                            )
+                                        },
+                                        trailingIcon = { if (m == mode) Icon(Icons.Rounded.Check, null, tint = base.primary) },
+                                        onClick = {
+                                            menu = false
+                                            if (cur?.hero == true) {
+                                                heroBg = m
+                                                settings.put(Prefs.yearHeroBg, m.key)
+                                            } else {
+                                                bgMode = m
+                                                settings.put(Prefs.yearBg, m.key)
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    FilledTonalIconButton(onClick = { nav.pop() }) { Icon(Icons.Rounded.Close, null) }
+                }
+
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when {
+                        loading -> YrLoading(base, progress)
+                        failed || !ready -> Column(
+                            Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(if (failed) Icons.Rounded.CloudOff else Icons.Rounded.MusicOff, null, Modifier.size(48.dp), tint = yrSoft(base))
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                if (failed) tx("yr_error") else tx("yr_empty", mapOf("year" to "$year")),
+                                textAlign = TextAlign.Center, color = yrSoft(base), fontSize = 15.sp,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Box {
+                                M3Chip("$year", false, { yearsOpen = true }, icon = Icons.Rounded.ExpandMore)
+                                YearMenu(yearsOpen, years, year, { yearsOpen = false }) {
+                                    yearsOpen = false
+                                    if (it != year) year = it
+                                }
+                            }
+                            if (failed) {
+                                Spacer(Modifier.height(12.dp))
+                                FilledTonalButton(onClick = { reload++ }) { Text(tx("yr_retry")) }
+                            }
+                        }
+                        !started -> YrGateScreen(
+                            base, year,
+                            yearChip = {
+                                Box {
+                                    M3Chip("$year", false, { yearsOpen = true }, icon = Icons.Rounded.ExpandMore)
+                                    YearMenu(yearsOpen, years, year, { yearsOpen = false }) {
+                                        yearsOpen = false
+                                        if (it != year) year = it
                                     }
                                 }
                             },
-                        ) {
-                            HorizontalPager(pagerState, Modifier.fillMaxSize()) { i ->
-                                slides.getOrNull(i)?.content?.invoke()
+                            onGo = { started = true },
+                        )
+                        else -> {
+                            val nav2 = remember(pagerState, count) {
+                                YrNav(current = { pagerState.currentPage }, next = { from -> if (pagerState.currentPage == from) go(from + 1) })
                             }
-                        }
-                        if (job == null) {
-                            MiniPlayer(
-                                preview, last,
-                                Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (ready) {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    NavButton(Icons.Rounded.ChevronLeft, page > 0) { go(page - 1) }
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Text("${page + 1} / $count", color = softFg, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                        if (page < count - 1) {
-                            Spacer(Modifier.width(10.dp))
-                            FilledTonalIconButton(onClick = { job = ShareJob.Slide(page) }, enabled = job == null, modifier = Modifier.size(36.dp)) {
-                                if (job != null) M3Spinner(Modifier.size(18.dp), color = base.primary)
-                                else Icon(Icons.Rounded.IosShare, L.commonShare, Modifier.size(20.dp))
-                            }
-                            Spacer(Modifier.width(6.dp))
-                            FilledTonalIconButton(
-                                onClick = {
-                                    val next = YrBg.entries[(mode.ordinal + 1) % YrBg.entries.size]
-                                    if (cur?.hero == true) {
-                                        heroBg = next
-                                        settings.put(Prefs.yearHeroBg, next.key)
-                                    } else {
-                                        bgMode = next
-                                        settings.put(Prefs.yearBg, next.key)
-                                    }
-                                },
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(
-                                    when (mode) {
-                                        YrBg.Full -> Icons.Rounded.Fullscreen
-                                        YrBg.Band -> Icons.Rounded.CropLandscape
-                                        YrBg.None -> Icons.Rounded.HideImage
+                            CompositionLocalProvider(LocalYrNav provides nav2) {
+                                Box(
+                                    Modifier.fillMaxSize().pointerInput(page, count, cur?.interactive) {
+                                        detectTapGestures { off ->
+                                            // Like a story: left third = back, the rest = next. Not on slides you play with.
+                                            if (cur?.interactive == true || page >= count - 1) return@detectTapGestures
+                                            if (off.x < size.width / 3f) go(page - 1) else go(page + 1)
+                                        }
                                     },
-                                    tx("yr_bg_${mode.key}"), Modifier.size(20.dp),
-                                )
+                                ) {
+                                    VerticalPager(pagerState, Modifier.fillMaxSize(), beyondViewportPageCount = 0) { i ->
+                                        // Slides start their animations only once reached
+                                        val reached = i <= visited || i == pagerState.targetPage
+                                        Box(
+                                            Modifier.fillMaxSize().graphicsLayer {
+                                                val off = ((pagerState.currentPage - i) + pagerState.currentPageOffsetFraction).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
+                                                alpha = 1f - 0.6f * off
+                                                val k = 1f - 0.12f * off
+                                                scaleX = k
+                                                scaleY = k
+                                            },
+                                        ) {
+                                            if (reached) {
+                                                CompositionLocalProvider(LocalYrIndex provides i) {
+                                                    slides.getOrNull(i)?.content?.invoke()
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                    NavButton(Icons.Rounded.ChevronRight, page < count - 1) { go(page + 1) }
                 }
             }
         }
@@ -489,20 +563,6 @@ fun YearRecapPage(nav: NavController) {
     }
 }
 
-@Composable
-private fun NavButton(icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    M3TonalButton(
-        onClick = if (enabled) onClick else null,
-        width = 72.dp,
-        height = 52.dp,
-        padding = PaddingValues(0.dp),
-        color = scheme.primaryContainer,
-        radius = M3Corners.all(26.dp),
-    ) {
-        Icon(icon, null, tint = scheme.onPrimaryContainer, modifier = Modifier.align(Alignment.Center).size(28.dp))
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -517,39 +577,6 @@ private fun YearMenu(open: Boolean, years: List<Int>, selected: Int, onDismiss: 
 }
 
 /** Mini player at the bottom: play or pause and the progress of the preview. Hidden when no preview was found. */
-@Composable
-private fun MiniPlayer(preview: YrPreview, last: Boolean, modifier: Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val title = preview.title
-    if (title.isEmpty()) return
-    val icon = if (preview.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
-    if (last) {
-        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            Box(Modifier.clip(CircleShape).background(scheme.primaryContainer.copy(alpha = 0.92f))) {
-                IconButton(onClick = { preview.toggle() }) { Icon(icon, null, tint = scheme.primary) }
-            }
-        }
-        return
-    }
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(scheme.primaryContainer.copy(alpha = 0.92f)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = { preview.toggle() }) { Icon(icon, null, tint = scheme.primary) }
-        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-            Text(
-                title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                color = scheme.onPrimaryContainer, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(4.dp))
-            M3LinearProgress(
-                Modifier.fillMaxWidth(), value = preview.progress, minHeight = 8.dp,
-                color = scheme.primary, backgroundColor = scheme.primary.copy(alpha = 0.18f),
-            )
-        }
-        Spacer(Modifier.width(16.dp))
-    }
-}
 
 /** The last slide: the card, what to show behind it, and the share and style buttons. */
 @Composable
@@ -676,4 +703,61 @@ private fun isDark(bmp: ImageBitmap): Boolean {
         y += step
     }
     return n > 0 && sum / n < 140
+}
+
+/** Loading screen: the logo in a turning shape, what is happening, and a wavy progress line. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun YrLoading(s: ColorScheme, progress: Float?) {
+    Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        PulseBlob(130.dp, s.primaryContainer, MaterialShapes.Cookie9) {
+            AppLogo(size = 64.dp, color = s.onPrimaryContainer)
+        }
+        Spacer(Modifier.height(28.dp))
+        // Same words as the original app: what is being prepared, then the wavy line
+        Text(
+            tx("yr_prep"), textAlign = TextAlign.Center, color = s.onSurface,
+            fontSize = 20.sp, fontWeight = FontWeight.Black, lineHeight = 24.sp,
+        )
+        Spacer(Modifier.height(24.dp))
+        if (progress == null) {
+            LinearWavyProgressIndicator(Modifier.width(200.dp))
+        } else {
+            val v by animateFloatAsState(progress, tween(400), label = "yrLoad")
+            LinearWavyProgressIndicator(progress = { v }, modifier = Modifier.width(200.dp))
+            Spacer(Modifier.height(8.dp))
+            Text("${(v * 100).toInt()} %", color = yrSoft(s), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** "Your recap is ready": the year and a big "Let's go" button. */
+@Composable
+private fun YrGateScreen(s: ColorScheme, year: Int, yearChip: @Composable () -> Unit, onGo: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        YrYearTiles("$year", s)
+        Spacer(Modifier.height(36.dp))
+        YrBlurTitle(
+            tx("yr_ready", mapOf("year" to "$year")),
+            TextStyle(color = s.onSurface, fontSize = 30.sp, fontWeight = FontWeight.Black, lineHeight = 34.sp, textAlign = TextAlign.Center),
+        )
+        Spacer(Modifier.height(10.dp))
+        YrReveal(400) {
+            Text(tx("yr_ready_s"), textAlign = TextAlign.Center, color = yrSoft(s), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(20.dp))
+        yearChip()
+        Spacer(Modifier.height(28.dp))
+        YrReveal(700, pop = true) {
+            Button(
+                onClick = onGo,
+                modifier = Modifier.height(64.dp).widthIn(min = 200.dp),
+                shape = RoundedCornerShape(32.dp),
+            ) {
+                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(26.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(tx("yr_go"), fontSize = 18.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
 }

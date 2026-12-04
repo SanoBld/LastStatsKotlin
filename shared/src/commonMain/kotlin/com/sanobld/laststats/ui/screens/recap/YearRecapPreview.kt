@@ -22,6 +22,9 @@ internal class YrPreview {
     var title by mutableStateOf("")
         private set
     var playing by mutableStateOf(false)
+
+    /** Cover of the song that plays ("" when unknown), shown in the spinning disc. */
+    var cover by mutableStateOf("")
         private set
     var progress by mutableStateOf(0f)
         private set
@@ -38,6 +41,7 @@ internal class YrPreview {
     fun stop() {
         token++
         title = ""
+        cover = ""
         progress = 0f
         playing = false
         started = false
@@ -57,6 +61,7 @@ internal class YrPreview {
         val res = lookup(req) ?: return
         if (tok != token) return
         title = res.title
+        cover = res.cover
         if (userPaused) {
             pendingUrl = res.url
             return
@@ -127,7 +132,7 @@ internal class YrPreview {
             if (preview.isEmpty()) continue
             val an = t.path("artist", "name").text()
             if (artist.isNullOrEmpty() || same(an, artist)) {
-                return PvRes(preview, "${t.path("title").text()} — $an")
+                return PvRes(preview, "${t.path("title").text()} — $an", t.path("album", "cover_medium").text())
             }
         }
         return null
@@ -170,7 +175,7 @@ internal class YrPreview {
                         for (t in tracks) {
                             val u = t.path("preview").text()
                             if (u.isNotEmpty()) {
-                                res = PvRes(u, "${t.path("title").text()} — ${q.artist}")
+                                res = PvRes(u, "${t.path("title").text()} — ${q.artist}", a.path("cover_medium").text())
                                 break
                             }
                         }

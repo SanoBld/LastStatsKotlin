@@ -34,14 +34,14 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -222,16 +222,19 @@ fun ApiPage(nav: NavController) {
         }
     }
 
-    com.sanobld.laststats.ui.components.PageScaffold(title = L.apiTitle, onBack = { nav.pop() }) { pad ->
+    com.sanobld.laststats.ui.components.PageScaffold(title = L.apiTitle, onBack = { nav.pop() }, compact = true) { pad ->
         if (loading) {
             Box(Modifier.fillMaxSize().padding(pad)) { com.sanobld.laststats.ui.components.SkeletonList() }
             return@PageScaffold
         }
         Column(Modifier.fillMaxSize().padding(pad)) {
-            TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(tx("api_tab_sources")) })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(tx("api_tab_apis")) })
-            }
+            // Connected M3 Expressive button group instead of the old underlined tabs
+            com.sanobld.laststats.ui.components.M3TabSwitch(
+                labels = listOf(tx("api_tab_sources"), tx("api_tab_apis")),
+                selectedIndex = tab, onSelect = { tab = it },
+                icons = listOf(Icons.Rounded.Layers, Icons.Rounded.Api),
+                padding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 4.dp),
+            )
             Column(
                 Modifier
                     .fillMaxSize()

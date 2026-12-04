@@ -59,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
@@ -125,7 +126,7 @@ fun HistoryPage() {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(L.historyTitle, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = s.primary)
-            FilledTonalIconButton(onClick = { vm.load() }) { Icon(Icons.Rounded.Refresh, null) }
+            FilledTonalIconButton(onClick = { vm.load() }, modifier = Modifier.size(44.dp)) { Icon(Icons.Rounded.Refresh, null, Modifier.size(22.dp)) }
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -191,6 +192,8 @@ fun HistoryPage() {
         val phase = if (state.loading) 0 else if (state.error != null) 1 else if (state.tracks.isEmpty()) 2 else 3
         AnimatedContent(
             targetState = state.date to phase,
+            // Clipped: rows sliding in or pulled down no longer run over the header and the tabs
+            modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(),
             transitionSpec = {
                 val dir = state.direction
                 if (dir == 0) fadeIn(tween(300)) togetherWith fadeOut(tween(300))
