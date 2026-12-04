@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
@@ -51,7 +51,12 @@ kotlin {
         optIn.add("kotlin.time.ExperimentalTime")
     }
 
-    androidTarget {
+    android {
+        namespace = "com.sanobld.laststats.shared"
+        compileSdk = 37
+        minSdk = 26
+        // Needed so that the Compose resources are packaged in the Android library.
+        androidResources.enable = true
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
     jvm("desktop") {
@@ -115,18 +120,6 @@ kotlin {
                 implementation(libs.jlayer)
             }
         }
-    }
-}
-
-android {
-    namespace = "com.sanobld.laststats.shared"
-    compileSdk = 35
-    defaultConfig {
-        minSdk = 26
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
     }
 }
 

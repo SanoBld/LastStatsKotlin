@@ -1,7 +1,7 @@
 [versions]
-agp = "8.7.3"
-kotlin = "2.2.21"
-ksp = "2.2.21-2.0.4"
+agp = "9.5.3"
+kotlin = "2.4.21"
+ksp = "2.3.14"
 composeMultiplatform = "1.13.0"
 composeMaterial3 = "1.13.0"
 coreKtx = "1.15.0"
@@ -76,8 +76,7 @@ turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-android-library = { id = "com.android.library", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
