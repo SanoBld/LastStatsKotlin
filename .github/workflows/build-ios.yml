@@ -58,6 +58,7 @@ jobs:
         env:
           IN_VERSION: ${{ inputs.version }}
           LS_KEYS: ${{ secrets.LS_KEYS }}
+          LS_SECRETS: ${{ secrets.LS_SECRETS }}
         run: |
           chmod +x gradlew
           VERSION="${IN_VERSION:-0.0.0-dev.${{ github.run_number }}}"

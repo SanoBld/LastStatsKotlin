@@ -50,6 +50,7 @@ jobs:
         env:
           IN_VERSION: ${{ inputs.version }}
           LS_KEYS: ${{ secrets.LS_KEYS }}
+          LS_SECRETS: ${{ secrets.LS_SECRETS }}
         run: |
           set -o pipefail
           VERSION="${IN_VERSION:-0.0.0-dev.${{ github.run_number }}}"
@@ -75,6 +76,7 @@ jobs:
         env:
           IN_VERSION: ${{ inputs.version }}
           LS_KEYS: ${{ secrets.LS_KEYS }}
+          LS_SECRETS: ${{ secrets.LS_SECRETS }}
         run: |
           VERSION="${IN_VERSION:-0.0.0-dev.${{ github.run_number }}}"
           ./gradlew :desktop:packageExe -PversionName="$VERSION" -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
@@ -121,6 +123,7 @@ jobs:
         env:
           IN_VERSION: ${{ inputs.version }}
           LS_KEYS: ${{ secrets.LS_KEYS }}
+          LS_SECRETS: ${{ secrets.LS_SECRETS }}
         run: |
           chmod +x gradlew
           set -o pipefail
@@ -205,6 +208,7 @@ jobs:
         env:
           IN_VERSION: ${{ inputs.version }}
           LS_KEYS: ${{ secrets.LS_KEYS }}
+          LS_SECRETS: ${{ secrets.LS_SECRETS }}
         run: |
           chmod +x gradlew
           set -o pipefail

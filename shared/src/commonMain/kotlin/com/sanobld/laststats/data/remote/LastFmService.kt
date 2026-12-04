@@ -119,7 +119,8 @@ class LastFmService(
             sb.append(k)
             sb.append(params[k])
         }
-        sb.append(secret)
+        // A built-in key signs with its own shared secret (from LS_SECRETS).
+        sb.append(secret.ifEmpty { InternalKeys.secretFor(apiKey) })
         return sb.toString().encodeUtf8().md5().hex()
     }
 

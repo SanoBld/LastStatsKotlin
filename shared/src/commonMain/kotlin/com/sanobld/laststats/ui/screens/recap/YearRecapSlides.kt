@@ -268,19 +268,31 @@ internal fun buildYearSlides(
         }
     }
 
-    // 2-4. Top artist, track and album: #1 big in the middle, then the rest
-    if (d.artists.isNotEmpty()) {
-        cur = PvReq.of("artists", d.artists.first())
-        add(hero = true) { TopSlide(d.artists, "artists", tx("yr_top_artist"), s, heroFg) }
+    // 2-4. Top artists, tracks and albums: collectible card packs (as in the original app)
+    fun pct(n: Int): String {
+        val p = if (d.total <= 0) 0.0 else n * 100.0 / d.total
+        return if (p < 10) "${(p * 10).toInt() / 10.0} %" else "${(p + 0.5).toInt()} %"
     }
-    if (d.tracks.isNotEmpty()) {
-        cur = PvReq.of("tracks", d.tracks.first())
-        add(hero = true) { TopSlide(d.tracks, "tracks", tx("yr_top_track"), s, heroFg) }
+    fun cardStats(type: String, r: RankedEntry): List<Pair<String, String>> {
+        val inf = d.cardInfo[com.sanobld.laststats.data.model.yearCardKey(type, r.artist, r.name)]
+        val first = if (inf == null || inf.first.isEmpty()) "—" else dayLabel(inf.first)
+        val ex = inf?.extra.orEmpty()
+        return listOf(
+            tx("yr_card_plays") to yrFmt(r.count),
+            tx("yr_card_share") to pct(r.count),
+            tx("yr_card_since") to first,
+            if (type == "tracks") tx("yr_card_month") to (ex.toIntOrNull()?.let { monthFull(it) }?.ifEmpty { null } ?: "—")
+            else tx("yr_card_fav") to ex.ifEmpty { "—" },
+        )
     }
-    if (d.albums.isNotEmpty()) {
-        cur = PvReq.of("albums", d.albums.first())
-        add(hero = true) { TopSlide(d.albums, "albums", tx("yr_top_album"), s, heroFg) }
+    fun pack(type: String, items: List<RankedEntry>, title: String) {
+        if (items.isEmpty()) return
+        cur = PvReq.of(type, items.first())
+        add(hero = false) { YrPack("$year:$type", year, type, title, items) { cardStats(type, it) } }
     }
+    pack("artists", d.artists, tx("yr_pack_title"))
+    pack("tracks", d.tracks, tx("yr_pack_title_t"))
+    pack("albums", d.albums, tx("yr_pack_title_a"))
 
     // 5. Month by month
     val maxM = d.monthly.fold(0) { m, v -> if (v > m) v else m }

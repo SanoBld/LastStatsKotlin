@@ -19,6 +19,16 @@ val appVersionCode: Int =
     providers.gradleProperty("versionCode").orNull?.toInt() ?: versionProps.getProperty("VERSION_CODE").toInt()
 val internalKeys: String =
     (providers.gradleProperty("LS_KEYS").orNull ?: System.getenv("LS_KEYS") ?: "")
+        // A secret pasted with line breaks must not break the generated Kotlin file.
+        .replace("\r", "").replace("\n", "")
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("$", "\\$")
+
+val internalSecrets: String =
+    (providers.gradleProperty("LS_SECRETS").orNull ?: System.getenv("LS_SECRETS") ?: "")
+        // A secret pasted with line breaks must not break the generated Kotlin file.
+        .replace("\r", "").replace("\n", "")
         .replace("\\", "\\\\")
         .replace("\"", "\\\"")
         .replace("$", "\\$")
@@ -29,6 +39,7 @@ val generateBuildKeys = tasks.register("generateBuildKeys") {
     inputs.property("versionName", appVersionName)
     inputs.property("versionCode", appVersionCode)
     inputs.property("keys", internalKeys)
+    inputs.property("secrets", internalSecrets)
     outputs.dir(buildKeysDir)
     doLast {
         val dir = buildKeysDir.get().asFile.resolve("com/sanobld/laststats/core")
@@ -39,6 +50,7 @@ val generateBuildKeys = tasks.register("generateBuildKeys") {
                 "    const val VERSION_NAME = \"$appVersionName\"\n" +
                 "    const val VERSION_CODE = $appVersionCode\n" +
                 "    const val LS_KEYS = \"$internalKeys\"\n" +
+                "    const val LS_SECRETS = \"$internalSecrets\"\n" +
                 "}\n",
         )
     }

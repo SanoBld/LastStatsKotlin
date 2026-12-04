@@ -51,6 +51,14 @@
 - Year recap: "Your first song of the year" slide (date and time) and "Your music status" slide (soul mate, love triangle, explorer or loyal)
 - Music compatibility: tap a shared artist, track or album to compare both play counts side by side, with a short takeaway
 - Switching between Last.fm and ListenBrainz with a saved history now asks what to do with it: send it to ListenBrainz, merge it, or start fresh
+- Year recap: collectible card packs for your top artists, tracks and albums; drag the top of the pack to open it, then tap a card to see its plays, share of the year, first listen and favourite track or month
+- Sign in: new "Both services" choice, in three steps (Last.fm account, ListenBrainz token, main service and history merge)
+- Sign in with Last.fm: only your username is needed, the app uses its built-in API key
+- What's new: when the news cannot be loaded, a message and a Retry button are shown
+
+### API keys
+- No Last.fm key is written in the code any more: the built-in keys come from the GitHub secrets LS_KEYS (keys) and LS_SECRETS (shared secrets, same order), used by every build workflow
+- Built-in keys can now turn on favourites without typing a secret
 
 ### Fixes
 - Day, week and month recaps showed "No results" (ListenBrainz and slow networks): they are now built from the history saved on the device, after a quick sync

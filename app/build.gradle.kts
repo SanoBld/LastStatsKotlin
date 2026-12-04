@@ -16,6 +16,7 @@ val appVersionCode: Int =
 
 val internalKeys: String =
     (providers.gradleProperty("LS_KEYS").orNull ?: System.getenv("LS_KEYS") ?: "")
+        .replace("\r", "").replace("\n", "")
         .replace("\\", "\\\\")
         .replace("\"", "\\\"")
 

@@ -1,5 +1,7 @@
 package com.sanobld.laststats.ui.screens.dashboard
 
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -145,6 +147,19 @@ fun NewsPage(
     onOpen: (Map<String, String>) -> Unit,
     onSeen: (List<String>) -> Unit = {},
 ) {
+    // The list may arrive empty (offline start): the page then loads it itself and offers a retry.
+    var loaded by remember { mutableStateOf(items) }
+    var attempt by remember { mutableStateOf(0) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var loadingNews by remember { mutableStateOf(false) }
+    LaunchedEffect(attempt) {
+        if (loaded.isNotEmpty()) return@LaunchedEffect
+        loadingNews = true
+        loadFailed = false
+        val fresh = com.sanobld.laststats.data.remote.NewsService.fetchOrNull()
+        if (fresh == null) loadFailed = true else loaded = fresh
+        loadingNews = false
+    }
     val scheme = MaterialTheme.colorScheme
     val haptic = rememberHaptics()
     val lang = remember { AppContainer.instance.settings.get(Prefs.locale) }
@@ -169,7 +184,7 @@ fun NewsPage(
 
     LaunchedEffect(translate) {
         if (!translate) return@LaunchedEffect
-        val pending = items.filter { "$lang|${it.id}" !in translationCache }
+        val pending = loaded.filter { "$lang|${it.id}" !in translationCache }
         if (pending.isNotEmpty()) {
             translating = true
             coroutineScope {
@@ -183,7 +198,7 @@ fun NewsPage(
             }
             translating = false
         }
-        for (n in items) translationCache["$lang|${n.id}"]?.let { translated[n.id] = it }
+        for (n in loaded) translationCache["$lang|${n.id}"]?.let { translated[n.id] = it }
     }
 
     fun shown(n: NewsItem): NewsItem {
@@ -192,8 +207,8 @@ fun NewsPage(
         return n.copy(title = t.first, body = t.second)
     }
 
-    val all = items.map { shown(it) }
-    val types = remember(items) { items.map { it.type.ifEmpty { "info" } }.toSet().sorted() }
+    val all = loaded.map { shown(it) }
+    val types = remember(loaded) { loaded.map { it.type.ifEmpty { "info" } }.toSet().sorted() }
     val filtered = all.filter { n ->
         if (type != null && n.type.ifEmpty { "info" } != type) return@filter false
         val r = range
@@ -204,7 +219,7 @@ fun NewsPage(
         if (query.isNotEmpty() && !n.title.lowercase().contains(query) && !n.body.lowercase().contains(query)) return@filter false
         true
     }
-    val anyUnread = items.any { it.id !in read }
+    val anyUnread = loaded.any { it.id !in read }
 
     fun markOne(id: String) {
         if (id.isEmpty() || id in read) return
@@ -218,7 +233,7 @@ fun NewsPage(
                 if (anyUnread) {
                     IconButton(onClick = {
                         haptic(M3Haptic.Light)
-                        val ids = items.map { it.id }.filter { it.isNotEmpty() }
+                        val ids = loaded.map { it.id }.filter { it.isNotEmpty() }
                         read = read + ids
                         onSeen(ids)
                         com.sanobld.laststats.system.NotificationCenter.markAllRead(ids)
@@ -274,9 +289,28 @@ fun NewsPage(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(Icons.Rounded.NotificationsOff, null, Modifier.size(40.dp), tint = scheme.onSurfaceVariant)
-                    Spacer(Modifier.height(12.dp))
-                    Text(L.newsNoNewsYet, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                    when {
+                        loadingNews -> com.sanobld.laststats.ui.components.M3Loader()
+                        loadFailed -> {
+                            Icon(Icons.Rounded.CloudOff, null, Modifier.size(48.dp), tint = scheme.onSurfaceVariant)
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                tx("news_load_failed"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            androidx.compose.material3.FilledTonalButton(onClick = { attempt++ }) {
+                                Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(tx("news_retry"))
+                            }
+                        }
+                        else -> {
+                            Icon(Icons.Rounded.NotificationsOff, null, Modifier.size(40.dp), tint = scheme.onSurfaceVariant)
+                            Spacer(Modifier.height(12.dp))
+                            Text(L.newsNoNewsYet, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        }
+                    }
                 }
             } else {
                 val rows = buildList {

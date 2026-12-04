@@ -24,7 +24,9 @@ object FavoritesAuth {
     const val SECRET_LENGTH = 32
 
     suspend fun begin(username: String, apiKey: String, secret: String): FavoritesAuthStart {
-        val trimmed = secret.trim()
+        // A built-in key brings its own secret, so the person does not have to type one.
+        val typed = secret.trim()
+        val trimmed = if (typed.length == SECRET_LENGTH) typed else com.sanobld.laststats.data.remote.InternalKeys.secretFor(apiKey)
         if (trimmed.length != SECRET_LENGTH) return FavoritesAuthStart.InvalidSecret
         return try {
             val service = LastFmService(apiKey = apiKey, username = username, secret = trimmed)

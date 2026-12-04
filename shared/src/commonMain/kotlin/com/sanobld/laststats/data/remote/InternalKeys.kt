@@ -7,28 +7,42 @@ import com.sanobld.laststats.data.local.StringPref
 import kotlin.random.Random
 
 /**
- * Last.fm API keys shipped with the app (public on purpose, like the original project).
- * When the person has no key of their own, one of these is used.
+ * Built-in Last.fm API keys. They are NOT in the code: they come from GitHub secrets at build time
+ * (LS_KEYS = key1,key2,... and LS_SECRETS = secret1,secret2,... in the same order).
+ * Without LS_KEYS the pool is empty and the built-in keys stay unused.
  */
 object InternalKeys {
-    /** Key of the project. It is also in the public source code. */
-    const val PUBLIC_KEY = "4b209f5fef22138422d78a337d7518a4"
 
     private val pickedKey = StringPref("ls_internal_key")
     private val fallbackEnabled = BoolPref("ls_internal_fallback")
 
-    /** Extra keys given at build time (LS_KEYS, comma separated), plus the public one. */
+    /**
+     * Keys given at build time (LS_KEYS = key1,key2,...). Read exactly like the Flutter app,
+     * so the same GitHub secret works without any change: split on commas, trim, drop empty parts.
+     */
     val pool: List<String> by lazy {
-        (BuildKeys.LS_KEYS.split(',').map { it.trim() }.filter { it.length == 32 } + PUBLIC_KEY).distinct()
+        BuildKeys.LS_KEYS.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     }
 
-    /** True while the "use internal keys" option can be offered. */
-    const val enabled: Boolean = true
+    /** Shared secrets (LS_SECRETS), same order as LS_KEYS. Needed for favorites. Same parsing as Flutter. */
+    private val secrets: List<String> by lazy {
+        BuildKeys.LS_SECRETS.split(',').map { it.trim() }
+    }
+
+    /** Built-in keys are on only when the build got some. */
+    val enabled: Boolean get() = pool.isNotEmpty()
+
+    /** Shared secret of a built-in key, or "" when unknown. */
+    fun secretFor(key: String): String {
+        val i = pool.indexOf(key)
+        return if (i >= 0) secrets.getOrElse(i) { "" } else ""
+    }
 
     fun isInternal(key: String): Boolean = key.isNotEmpty() && pool.contains(key)
 
     /** Key to use when the person has none. Stays the same once picked. */
     fun pick(settings: SettingsStore): String {
+        if (pool.isEmpty()) return ""
         val saved = settings.get(pickedKey)
         if (saved.isNotEmpty() && pool.contains(saved)) return saved
         val chosen = pool[Random.nextInt(pool.size)]
@@ -39,7 +53,7 @@ object InternalKeys {
     /** Another key than [current], for when one is rejected. Null when there is no other. */
     fun otherThan(current: String): String? = pool.filter { it != current }.let { if (it.isEmpty()) null else it[Random.nextInt(it.size)] }
 
-    fun fallbackOn(settings: SettingsStore): Boolean = settings.get(fallbackEnabled)
+    fun fallbackOn(settings: SettingsStore): Boolean = enabled && settings.get(fallbackEnabled)
 
     fun setFallback(settings: SettingsStore, on: Boolean) {
         settings.put(fallbackEnabled, on)
@@ -48,6 +62,6 @@ object InternalKeys {
 
     /** Restores the fallback key at startup. */
     fun loadFallback(settings: SettingsStore) {
-        LastFmService.fallbackKey = if (settings.get(fallbackEnabled)) pick(settings) else ""
+        LastFmService.fallbackKey = if (enabled && settings.get(fallbackEnabled)) pick(settings) else ""
     }
 }

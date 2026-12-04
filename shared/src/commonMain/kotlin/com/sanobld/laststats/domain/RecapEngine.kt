@@ -12,7 +12,9 @@ import com.sanobld.laststats.data.model.Scrobble
 import com.sanobld.laststats.data.model.Track
 import com.sanobld.laststats.data.model.YearFriendTotal
 import com.sanobld.laststats.data.model.YearFriends
+import com.sanobld.laststats.data.model.YearCardInfo
 import com.sanobld.laststats.data.model.YearRecapData
+import com.sanobld.laststats.data.model.yearCardKey
 import com.sanobld.laststats.data.remote.LastFmService
 import com.sanobld.laststats.data.local.ScrobblesStore
 import com.sanobld.laststats.data.repository.LibraryRepository
@@ -336,6 +338,58 @@ object RecapEngine {
             RankedEntry(name = r.album, artist = r.artist, count = it.value)
         }
 
+        // Collectible cards: first listen of each top 5 item, plus its favourite track
+        // (artists, albums) or its favourite month (tracks).
+        val cardInfo = HashMap<String, YearCardInfo>()
+        run {
+            val topA = artistsSorted.take(5).map { it.key }.toSet()
+            val topT = tracksSorted.take(5).map { it.key }.toSet()
+            val topAl = albumsSorted.take(5).map { it.key }.toSet()
+            val firstA = HashMap<String, String>()
+            val firstT = HashMap<String, String>()
+            val firstAl = HashMap<String, String>()
+            val favA = HashMap<String, HashMap<String, Int>>()
+            val favAl = HashMap<String, HashMap<String, Int>>()
+            val monthT = HashMap<String, IntArray>()
+            for (i in 0 until n) {
+                val r = records[i]
+                if (r.artist.isEmpty()) continue
+                val day = dayStrs[dayIdOf[i]]
+                val parts = partsMemo[r.artist] ?: listOf(r.artist)
+                for (a in parts) if (a in topA) {
+                    firstA.getOrPut(a) { day }
+                    if (r.track.isNotEmpty()) favA.getOrPut(a) { HashMap() }.let { it[r.track] = (it[r.track] ?: 0) + 1 }
+                }
+                val tKey = if (LibraryMerge.mergeOn) tKeyMemo[r.artist + "\u0001" + r.track] ?: "" else "${r.artist} — ${r.track}"
+                if (tKey in topT) {
+                    firstT.getOrPut(tKey) { day }
+                    monthT.getOrPut(tKey) { IntArray(12) }[dts[i].monthNumber - 1]++
+                }
+                if (r.album.isNotEmpty()) {
+                    val aKey = "${r.artist} — ${r.album}"
+                    if (aKey in topAl) {
+                        firstAl.getOrPut(aKey) { day }
+                        if (r.track.isNotEmpty()) favAl.getOrPut(aKey) { HashMap() }.let { it[r.track] = (it[r.track] ?: 0) + 1 }
+                    }
+                }
+            }
+            for (a in topA) {
+                cardInfo[yearCardKey("artists", "", a)] =
+                    YearCardInfo(firstA[a].orEmpty(), favA[a]?.maxByOrNull { it.value }?.key.orEmpty())
+            }
+            for (k in topT) {
+                val r = trackRep.getValue(k)
+                val m = monthT[k]
+                val best = m?.indices?.maxByOrNull { m[it] } ?: -1
+                cardInfo[yearCardKey("tracks", r.artist, r.track)] = YearCardInfo(firstT[k].orEmpty(), if (best >= 0) "$best" else "")
+            }
+            for (k in topAl) {
+                val r = albumRep.getValue(k)
+                cardInfo[yearCardKey("albums", r.artist, r.album)] =
+                    YearCardInfo(firstAl[k].orEmpty(), favAl[k]?.maxByOrNull { it.value }?.key.orEmpty())
+            }
+        }
+
         // Active days, busiest day and longest streak of consecutive calendar days.
         val days = calendar.keys.sorted()
         var streak = 0
@@ -452,6 +506,7 @@ object RecapEngine {
         return YearRecapData(
             firstTrack = firstRec?.let { RankedEntry(name = it.track, artist = it.artist, count = 1) },
             firstTs = firstRec?.ts ?: 0L,
+            cardInfo = cardInfo,
             total = n,
             activeDays = calendar.size,
             daysInRange = daysInRange,

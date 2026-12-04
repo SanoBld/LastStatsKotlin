@@ -69,7 +69,14 @@ data class YearRecapData(
     /** First scrobble of the year and its time (unix seconds). */
     val firstTrack: RankedEntry? = null,
     val firstTs: Long = 0,
+    /** Collectible card details of the top 5 items, keyed by [yearCardKey]. */
+    val cardInfo: Map<String, YearCardInfo> = emptyMap(),
 )
+
+/** [first] is the first listen (YYYY-MM-DD); [extra] the favourite track, or the favourite month index for a track. */
+data class YearCardInfo(val first: String = "", val extra: String = "")
+
+fun yearCardKey(type: String, artist: String, name: String): String = "$type|${if (type == "artists") "" else artist}|$name"
 
 /** One friend with the scrobbles of the year. */
 data class YearFriendTotal(

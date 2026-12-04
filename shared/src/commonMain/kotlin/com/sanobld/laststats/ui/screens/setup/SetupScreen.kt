@@ -119,6 +119,10 @@ import com.sanobld.laststats.ui.theme.showApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import com.sanobld.laststats.data.repository.SourceSwitch
+import com.sanobld.laststats.data.remote.InternalKeys
+import com.sanobld.laststats.data.remote.LfmInLb
+import androidx.compose.material.icons.rounded.MergeType
+import androidx.compose.material.icons.rounded.Check
 import com.sanobld.laststats.data.repository.SwitchChoice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -128,7 +132,7 @@ import kotlinx.coroutines.launch
  * (which rebuilds every screen) does not erase the form.
  */
 internal object SetupDraft {
-    var service by mutableStateOf<String?>(null) // null: choose, "lb", "lfm"
+    var service by mutableStateOf<String?>(null) // null: choose, "lb", "lfm", "both"
     var username by mutableStateOf("")
     var displayName by mutableStateOf("")
     var apiKey by mutableStateOf("")
@@ -137,7 +141,21 @@ internal object SetupDraft {
     var rememberMe by mutableStateOf(true)
     var enableFavorites by mutableStateOf(false)
 
+    // "Both services" flow: step 0 Last.fm name, 1 ListenBrainz token, 2 main service + merge.
+    var bothStep by mutableStateOf(0)
+    var bLfmUser by mutableStateOf("")
+    var bLbName by mutableStateOf("")
+    var bLbToken by mutableStateOf("")
+    var bMain by mutableStateOf("lfm")
+    var bMerge by mutableStateOf(true)
+
     fun clear() {
+        bothStep = 0
+        bLfmUser = ""
+        bLbName = ""
+        bLbToken = ""
+        bMain = "lfm"
+        bMerge = true
         service = null
         username = ""
         displayName = ""
@@ -322,13 +340,14 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
     suspend fun lfmConnect() {
         if (loading) return
         val username = draft.username.trim()
-        val apiKey = draft.apiKey.trim()
-        if (username.isEmpty() || apiKey.isEmpty()) {
+        if (username.isEmpty()) {
             error = tx("ui_please_fill_both_field")
             return
         }
-        if (apiKey.length != 32) {
-            error = tx("ui_api_key_must_be_32_cha")
+        // The key comes from the build secrets (LS_KEYS): one built-in key, picked once and kept.
+        val apiKey = InternalKeys.pick(settings)
+        if (apiKey.isEmpty()) {
+            error = tx("lfm_key_missing_build")
             return
         }
         focusManager.clearFocus()
@@ -344,7 +363,8 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
                 handleSwitch(fromLb = true, toLb = false, username = username, key = apiKey)
             }
             CacheOwner.ensure(settings, username)
-            if (draft.enableFavorites && draft.secret.trim().isNotEmpty()) {
+            if (draft.enableFavorites) {
+                // Built-in keys bring their own secret (LS_SECRETS).
                 connectFavorites(username, apiKey, draft.secret)
                 // Leaves the message on screen for a moment before the screen changes.
                 delay(900)
@@ -370,6 +390,109 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
         } catch (e: Exception) {
             container.setOnboardingPending(false)
             error = (e.message ?: e.toString()).removePrefix("Exception: ")
+        } finally {
+            loading = false
+        }
+    }
+
+    // ── Both services: Last.fm name, ListenBrainz token, then the main service ──
+    suspend fun bothNextLfm() {
+        if (loading) return
+        val name = draft.bLfmUser.trim()
+        if (name.isEmpty()) {
+            error = tx("ui_please_fill_both_field")
+            return
+        }
+        val key = InternalKeys.pick(settings)
+        if (key.isEmpty()) {
+            error = tx("lfm_key_missing_build")
+            return
+        }
+        focusManager.clearFocus()
+        loading = true
+        error = null
+        try {
+            val info = LfmInLb.allow { LastFmService(apiKey = key, username = name).getUserInfo(name) }
+                ?: throw IllegalStateException(tx("ui_profile_not_found"))
+            draft.bLfmUser = info.name.ifEmpty { name }
+            draft.bothStep = 1
+            checkClipboard()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = (e.message ?: e.toString()).removePrefix("Exception: ")
+        } finally {
+            loading = false
+        }
+    }
+
+    suspend fun bothNextLb() {
+        if (loading) return
+        focusManager.clearFocus()
+        loading = true
+        error = null
+        clipToken = ""
+        try {
+            val r = LbAuth.validate(draft.lbToken)
+            if (!r.ok) {
+                error = lbErrorText(r)
+                return
+            }
+            draft.bLbName = r.userName
+            draft.bLbToken = r.token
+            draft.bothStep = 2
+        } finally {
+            loading = false
+        }
+    }
+
+    suspend fun bothFinish() {
+        if (loading || draft.bLbToken.isEmpty()) return
+        loading = true
+        error = null
+        try {
+            val fromLb = DataSource.lb
+            val mainLb = draft.bMain == "lb"
+            val lfmUser = draft.bLfmUser
+            val lfmKey = InternalKeys.pick(settings)
+            if (!mainLb && lfmKey.isEmpty()) {
+                error = tx("lfm_key_missing_build")
+                return
+            }
+            // Both logins are kept; the main one decides what the app reads first.
+            settings.putAll {
+                Prefs.mergeLfmUser.write(it, lfmUser)
+                Prefs.lbUsername.write(it, draft.bLbName)
+                Prefs.lbToken.write(it, draft.bLbToken)
+            }
+            val user = if (mainLb) draft.bLbName else lfmUser
+            val key = if (mainLb) draft.bLbToken else lfmKey
+            DataSource.set(settings, listenbrainz = mainLb)
+            handleSwitch(fromLb = fromLb, toLb = mainLb, username = user, key = key)
+            CacheOwner.ensure(settings, if (mainLb) "lb:$user" else user)
+            DataSource.setMerge(settings, draft.bMerge)
+            val custom = draft.displayName.trim()
+            if (custom.isNotEmpty()) settings.put(Prefs.displayName, custom)
+            container.setOnboardingPending(true)
+            if (mainLb) {
+                settings.put(Prefs.sessionOnly, false)
+                LbAuth.save(settings, container.accounts, user, key)
+            } else {
+                container.accounts.setSingle(AccountEntry(username = user, apiKey = key))
+                settings.remove(Prefs.secretKey)
+                settings.remove(Prefs.sessionKey)
+                settings.putAll {
+                    Prefs.sessionOnly.write(it, false)
+                    Prefs.username.write(it, user)
+                    Prefs.apiKey.write(it, key)
+                }
+            }
+            draft.clear()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            container.setOnboardingPending(false)
+            error = tx("lbl_err_after", mapOf("e" to (e.message ?: e.toString()).removePrefix("Exception: ")))
         } finally {
             loading = false
         }
@@ -475,6 +598,39 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
                                         draft.service = "lfm"
                                         error = null
                                     },
+                                    onBoth = {
+                                        draft.service = "both"
+                                        draft.bothStep = 0
+                                        error = null
+                                    },
+                                    open = ::open,
+                                )
+                                "both" -> BothStep(
+                                    loading = loading,
+                                    error = error,
+                                    obscure = obscureLb,
+                                    onToggleObscure = { obscureLb = !obscureLb },
+                                    onBack = {
+                                        error = null
+                                        clipToken = ""
+                                        if (draft.bothStep == 0) draft.service = null else draft.bothStep -= 1
+                                    },
+                                    onPaste = {
+                                        scope.launch {
+                                            val t = try {
+                                                clipboard.getText()?.text.orEmpty()
+                                            } catch (_: Exception) {
+                                                ""
+                                            }
+                                            if (t.trim().isNotEmpty()) {
+                                                draft.lbToken = LbAuth.clean(t)
+                                                error = null
+                                            }
+                                        }
+                                    },
+                                    onNextLfm = { scope.launch { bothNextLfm() } },
+                                    onNextLb = { scope.launch { bothNextLb() } },
+                                    onFinish = { scope.launch { bothFinish() } },
                                     open = ::open,
                                 )
                                 "lb" -> LbStep(
@@ -616,7 +772,7 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChoiceStep(onLb: () -> Unit, onLfm: () -> Unit, open: (String) -> Unit) {
+private fun ChoiceStep(onLb: () -> Unit, onLfm: () -> Unit, onBoth: () -> Unit, open: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Text(tx("svc_title"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
     Spacer(Modifier.height(4.dp))
@@ -638,6 +794,16 @@ private fun ChoiceStep(onLb: () -> Unit, onLfm: () -> Unit, open: (String) -> Un
         warn = true,
         subtitle = tx("svc_lfm_s"),
         onClick = onLfm,
+    )
+    Spacer(Modifier.height(10.dp))
+    // Third choice: both services, set up in steps (as in the original app).
+    ServiceTile(
+        icon = Icons.Rounded.MergeType,
+        title = tx("lfm_both_t"),
+        badge = "Last.fm + ListenBrainz",
+        warn = false,
+        subtitle = tx("lfm_both_s"),
+        onClick = onBoth,
     )
     Spacer(Modifier.height(6.dp))
     FlowRow(
@@ -892,43 +1058,16 @@ private fun LfmStep(
         icon = Icons.Outlined.Badge,
         hint = L.settingsDisplayNameHint,
     )
-    Spacer(Modifier.height(12.dp))
-    SetupField(
-        value = draft.apiKey,
-        onValueChange = { draft.apiKey = it },
-        label = L.setupApiKeyLabel,
-        icon = Icons.Rounded.Key,
-        hint = L.setupApiKeyHint,
-        obscure = obscureKey,
-        secret = true,
-        imeAction = if (draft.enableFavorites) ImeAction.Next else ImeAction.Done,
-        onGo = onConnect,
-        trailing = { VisibilityToggle(obscureKey, onToggleKey) },
-    )
-    Spacer(Modifier.height(10.dp))
-    PrivacyNote(L.setupApiKeyPrivacyNote)
+    // No API key to type: the app uses its built-in key from the build secrets.
     Spacer(Modifier.height(4.dp))
     SwitchRow(draft.enableFavorites, { draft.enableFavorites = it }, L.setupEnableFavorites)
     Reveal(draft.enableFavorites) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            Text(
-                L.setupFavoritesExplain,
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            SetupField(
-                value = draft.secret,
-                onValueChange = { draft.secret = it },
-                label = L.setupSecretKeyLabel,
-                icon = Icons.Rounded.FavoriteBorder,
-                obscure = obscureSecret,
-                secret = true,
-                imeAction = ImeAction.Done,
-                onGo = onConnect,
-                trailing = { VisibilityToggle(obscureSecret, onToggleSecret) },
-            )
-        }
+        Text(
+            L.setupFavoritesExplain,
+            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+        )
     }
     SwitchRow(draft.rememberMe, { draft.rememberMe = it }, L.setupRememberMe)
     Spacer(Modifier.height(12.dp))
@@ -939,6 +1078,120 @@ private fun LfmStep(
         expand = true,
         loading = loading,
     )
+    ErrorBox(error)
+}
+
+// ── Step 2c: both services ───────────────────────────────────────────────────
+
+@Composable
+private fun BothStep(
+    loading: Boolean,
+    error: String?,
+    obscure: Boolean,
+    onToggleObscure: () -> Unit,
+    onBack: () -> Unit,
+    onPaste: () -> Unit,
+    onNextLfm: () -> Unit,
+    onNextLb: () -> Unit,
+    onFinish: () -> Unit,
+    open: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val draft = SetupDraft
+    val step = draft.bothStep
+    BackRow(onBack)
+    Text(tx("lfm_both_t"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+    Spacer(Modifier.height(10.dp))
+    // Step dots
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        for (i in 0 until 3) {
+            val w by androidx.compose.animation.core.animateDpAsState(if (i == step) 24.dp else 8.dp, label = "bothDot")
+            Box(
+                Modifier.padding(horizontal = 4.dp).width(w).height(8.dp).clip(RoundedCornerShape(4.dp))
+                    .background(if (i <= step) scheme.primary else scheme.surfaceContainerHighest),
+            )
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    when (step) {
+        0 -> {
+            StepBlock(n = 1, title = tx("lfm_both_step1"), subtitle = tx("lfm_both_step1_s"), done = draft.bLfmUser.isNotBlank()) {
+                SetupField(
+                    value = draft.bLfmUser,
+                    onValueChange = { draft.bLfmUser = it },
+                    label = L.setupUsernameLabel,
+                    icon = Icons.Rounded.PersonOutline,
+                    imeAction = ImeAction.Go,
+                    onGo = onNextLfm,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            M3LabelButton(label = tx("lfm_both_next"), onClick = onNextLfm, icon = Icons.Rounded.ArrowForward, expand = true, loading = loading)
+        }
+        1 -> {
+            StepBlock(n = 2, title = tx("lfm_both_step2"), subtitle = tx("lbl_step1_s"), done = LbAuth.looksLikeToken(draft.lbToken)) {
+                Column(Modifier.fillMaxWidth()) {
+                    M3LabelButton(
+                        label = tx("lbl_open"), onClick = { open("https://listenbrainz.org/settings/") },
+                        kind = M3ButtonKind.Tonal, icon = Icons.Rounded.OpenInNew, expand = true,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SetupField(
+                        value = draft.lbToken,
+                        onValueChange = { draft.lbToken = it },
+                        label = tx("lb_token"),
+                        icon = Icons.Rounded.Key,
+                        obscure = obscure,
+                        secret = true,
+                        imeAction = ImeAction.Go,
+                        onGo = onNextLb,
+                        trailing = {
+                            Row {
+                                VisibilityToggle(obscure, onToggleObscure)
+                                androidx.compose.material3.IconButton(onClick = onPaste) {
+                                    Icon(Icons.Rounded.ContentPaste, tx("lbl_paste"))
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            M3LabelButton(label = tx("lfm_both_next"), onClick = onNextLb, icon = Icons.Rounded.ArrowForward, expand = true, loading = loading)
+        }
+        else -> {
+            StepBlock(n = 3, title = tx("lfm_both_step3"), subtitle = tx("lfm_both_step3_s"), done = false) {
+                Column(Modifier.fillMaxWidth()) {
+                    for ((id, title, asset) in listOf(Triple("lfm", "Last.fm", "lastfm"), Triple("lb", "ListenBrainz", "listenbrainz"))) {
+                        val on = draft.bMain == id
+                        M3PressCard(
+                            color = if (on) scheme.primaryContainer else scheme.surfaceContainerHigh,
+                            padding = 12.dp,
+                            onClick = { draft.bMain = id },
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                com.sanobld.laststats.ui.components.BrandIcon(
+                                    asset, if (id == "lb") Icons.Rounded.Favorite else Icons.Rounded.GraphicEq,
+                                    size = 24.dp, color = scheme.onSurface,
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                                androidx.compose.material3.RadioButton(selected = on, onClick = { draft.bMain = id })
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    SwitchRow(draft.bMerge, { draft.bMerge = it }, tx("lfm_merge_t"))
+                    Text(tx("lfm_merge_s"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            M3LabelButton(
+                label = if (loading) L.setupConnecting else tx("lb_connect"),
+                onClick = onFinish, icon = Icons.Rounded.Check, expand = true, loading = loading,
+            )
+        }
+    }
     ErrorBox(error)
 }
 
