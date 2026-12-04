@@ -97,6 +97,11 @@
 - Dashboard: the profile picture and friends' pictures use their Material You shape only (no circle); stat cards all have the same height; global trends no longer show the same artist everywhere (one entry per artist, weekly Last.fm chart)
 - Black (OLED) theme: dark cards get a thin outline so their edges show
 - Long page titles (Achievements, Music compatibility) are no longer cut
+- Licences: full open-source page (app, every library, fonts, code and design credits, data sources with their terms), updated legal notice and NOTICE file
+- Artist, album and track pages show their sources at the bottom (data, cover, preview, animated cover, lyrics, bio), like the original app; the 3D card back and the share picture show them too
+- Friend profile: back and favourite star glued top left, like the original app
+- Now playing card: the cover is looked up when Last.fm sends none, so it shows (and "Colour from the music" gets a colour)
+- Track player: the progress fills the whole button again
 - Colours from the artwork: detail pages (and their 3D card) now really take their colours from the cover; "Colour from the music" now really follows the cover of the song playing (both options did nothing before)
 - Track player redone in Material You: tonal at rest, the accent colour while it plays, with a label (Play preview / Pause); the link buttons above are smaller so the player stays on screen
 - 3D card on track pages: its play button no longer draws a shadow on the cookie outline (main suspect of the crash when the card opens)

@@ -478,7 +478,9 @@ private fun NowPlayingCard(t: com.sanobld.laststats.data.model.Track) {
         onClick = { com.sanobld.laststats.ui.navigation.DetailLauncher.open("tracks", t.name, t.artist) },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            M3NetImage(url = t.image.real, size = 64.dp, seed = t.name + t.artist)
+            // Last.fm often sends no cover for the song playing: look it up like everywhere else
+            val art by com.sanobld.laststats.ui.components.rememberResolvedImage("tracks", t.name, t.artist, t.image.real)
+            M3NetImage(url = art, size = 64.dp, seed = t.name + t.artist)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)

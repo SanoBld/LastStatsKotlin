@@ -339,21 +339,66 @@ private fun ShortcutRow(label: String, keys: String) {
 /** A library the app is built with. */
 data class OpenSourceLib(val name: String, val license: String, val url: String)
 
-/** The main libraries of the app, with the licence of each one. */
+/** Every library in the app, with its licence. */
 val OpenSourceLibs = listOf(
     OpenSourceLib("Kotlin", "Apache-2.0", "https://kotlinlang.org"),
     OpenSourceLib("Compose Multiplatform", "Apache-2.0", "https://github.com/JetBrains/compose-multiplatform"),
+    OpenSourceLib("Jetpack Compose Material 3", "Apache-2.0", "https://developer.android.com/jetpack/androidx/releases/compose-material3"),
+    OpenSourceLib("Material Symbols / Material Icons", "Apache-2.0", "https://github.com/google/material-design-icons"),
+    OpenSourceLib("androidx.graphics:graphics-shapes", "Apache-2.0", "https://developer.android.com/jetpack/androidx/releases/graphics"),
+    OpenSourceLib("MaterialKolor", "MIT", "https://github.com/jordond/MaterialKolor"),
     OpenSourceLib("kotlinx.coroutines", "Apache-2.0", "https://github.com/Kotlin/kotlinx.coroutines"),
     OpenSourceLib("kotlinx.serialization", "Apache-2.0", "https://github.com/Kotlin/kotlinx.serialization"),
     OpenSourceLib("kotlinx-datetime", "Apache-2.0", "https://github.com/Kotlin/kotlinx-datetime"),
     OpenSourceLib("Ktor", "Apache-2.0", "https://ktor.io"),
-    OpenSourceLib("Room", "Apache-2.0", "https://developer.android.com/jetpack/androidx/releases/room"),
+    OpenSourceLib("OkHttp", "Apache-2.0", "https://square.github.io/okhttp/"),
+    OpenSourceLib("Okio", "Apache-2.0", "https://square.github.io/okio/"),
+    OpenSourceLib("AndroidX Core, AppCompat, Activity, Lifecycle", "Apache-2.0", "https://developer.android.com/jetpack/androidx"),
+    OpenSourceLib("AndroidX SplashScreen, DocumentFile, WebKit, Palette", "Apache-2.0", "https://developer.android.com/jetpack/androidx"),
+    OpenSourceLib("Room / SQLite", "Apache-2.0", "https://developer.android.com/jetpack/androidx/releases/room"),
     OpenSourceLib("DataStore", "Apache-2.0", "https://developer.android.com/topic/libraries/architecture/datastore"),
     OpenSourceLib("WorkManager", "Apache-2.0", "https://developer.android.com/jetpack/androidx/releases/work"),
-    OpenSourceLib("Media3", "Apache-2.0", "https://developer.android.com/media/media3"),
+    OpenSourceLib("Media3 ExoPlayer", "Apache-2.0", "https://developer.android.com/media/media3"),
     OpenSourceLib("CameraX", "Apache-2.0", "https://developer.android.com/media/camera/camerax"),
-    OpenSourceLib("Okio", "Apache-2.0", "https://square.github.io/okio/"),
+    OpenSourceLib("ML Kit Barcode Scanning", "ML Kit Terms of Service", "https://developers.google.com/ml-kit/terms"),
+    OpenSourceLib("ZXing", "Apache-2.0", "https://github.com/zxing/zxing"),
     OpenSourceLib("JLayer", "LGPL-2.1", "https://github.com/soundlibs/jlayer"),
+)
+
+/** Fonts shipped with the app. */
+val OpenSourceFonts = listOf(
+    OpenSourceLib("Google Sans Flex", "SIL OFL 1.1", "https://fonts.google.com/specimen/Google+Sans+Flex"),
+    OpenSourceLib("Inter", "SIL OFL 1.1", "https://rsms.me/inter/"),
+    OpenSourceLib("Roboto, Roboto Slab", "SIL OFL 1.1 / Apache-2.0", "https://fonts.google.com/specimen/Roboto"),
+    OpenSourceLib("Open Sans", "SIL OFL 1.1", "https://fonts.google.com/specimen/Open+Sans"),
+    OpenSourceLib("Space Grotesk, Space Mono", "SIL OFL 1.1", "https://fonts.google.com/specimen/Space+Grotesk"),
+    OpenSourceLib("Dancing Script", "SIL OFL 1.1", "https://fonts.google.com/specimen/Dancing+Script"),
+    OpenSourceLib("Mynerve, Single Day, Spirax", "SIL OFL 1.1", "https://fonts.google.com"),
+    OpenSourceLib("Betania Patmos GDL", "SIL OFL 1.1", "https://fonts.google.com/specimen/Betania+Patmos+GDL"),
+    OpenSourceLib("Nothing Ndot 55 / 57, NType 82", "© Nothing Technology Ltd.", "https://nothing.tech"),
+)
+
+/** Code and design taken from other open-source apps (all under GPL-3.0, like LastStats). */
+val OpenSourceCode = listOf(
+    OpenSourceLib("Metrolist — menus, palettes, transitions", "GPL-3.0", "https://github.com/MetrolistGroup/Metrolist"),
+    OpenSourceLib("Tomato — floating bar, settings rows", "GPL-3.0", "https://github.com/nsh07/tomato"),
+    OpenSourceLib("LastStats (Flutter version)", "GPL-3.0", "https://github.com/SanoBld/LastStats"),
+)
+
+/** Services the app reads data from. Their data and pictures belong to them. */
+val DataServices = listOf(
+    OpenSourceLib("Last.fm", "Last.fm API Terms", "https://www.last.fm/api/tos"),
+    OpenSourceLib("ListenBrainz / MusicBrainz", "CC0 / CC BY-NC-SA", "https://metabrainz.org/social-contract"),
+    OpenSourceLib("Cover Art Archive", "Pictures © their owners", "https://coverartarchive.org"),
+    OpenSourceLib("Deezer (covers, 30 s previews)", "Deezer API Terms", "https://developers.deezer.com/termsofuse"),
+    OpenSourceLib("Apple Music / iTunes (covers, animated covers)", "Apple Media Services Terms", "https://www.apple.com/legal/internet-services/itunes/"),
+    OpenSourceLib("Spotify (links, Canvas)", "Spotify Developer Terms", "https://developer.spotify.com/terms"),
+    OpenSourceLib("YouTube Music (links, animated covers)", "YouTube Terms of Service", "https://www.youtube.com/t/terms"),
+    OpenSourceLib("TheAudioDB (artist pictures)", "TheAudioDB API Terms", "https://www.theaudiodb.com"),
+    OpenSourceLib("Wikipedia / Wikimedia Commons (texts, pictures)", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    OpenSourceLib("LRCLIB (lyrics)", "LRCLIB Terms", "https://lrclib.net"),
+    OpenSourceLib("Google Translate (bio translation)", "Google Terms of Service", "https://policies.google.com/terms"),
+    OpenSourceLib("GitHub (updates, news)", "GitHub Terms of Service", "https://docs.github.com/site-policy/github-terms/github-terms-of-service"),
 )
 
 /** Licence list of the libraries used by the app. */
@@ -361,18 +406,38 @@ val OpenSourceLibs = listOf(
 fun LicensesPage(nav: NavController) {
     val scheme = MaterialTheme.colorScheme
     SettingsPageFrame(nav, tx("about_licenses_t")) {
-        SettingsSection(L.aboutOpenSourceLibs) {
-            for (lib in OpenSourceLibs) {
-                row {
-                    SettingTile(
-                        title = lib.name,
-                        subtitle = lib.license,
-                        icon = Icons.Rounded.Gavel,
-                        trailing = { Icon(Icons.Rounded.OpenInNew, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp)) },
-                        onClick = { M3Overlay.openUrl(lib.url) },
-                    )
+        // The app itself
+        SettingsSection(tx("lic_app")) {
+            row {
+                SettingTile(
+                    title = "LastStats",
+                    subtitle = "GPL-3.0 · © 2026 Sano Bld",
+                    icon = Icons.Rounded.Gavel,
+                    trailing = { Icon(Icons.Rounded.OpenInNew, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp)) },
+                    onClick = { M3Overlay.openUrl("https://www.gnu.org/licenses/gpl-3.0.html") },
+                )
+            }
+        }
+        for ((title, list) in listOf(
+            L.aboutOpenSourceLibs to OpenSourceLibs,
+            tx("lic_fonts") to OpenSourceFonts,
+            tx("lic_code") to OpenSourceCode,
+            tx("lic_services") to DataServices,
+        )) {
+            SettingsSection(title) {
+                for (lib in list) {
+                    row {
+                        SettingTile(
+                            title = lib.name,
+                            subtitle = lib.license,
+                            icon = Icons.Rounded.Gavel,
+                            trailing = { Icon(Icons.Rounded.OpenInNew, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp)) },
+                            onClick = { M3Overlay.openUrl(lib.url) },
+                        )
+                    }
                 }
             }
         }
+        SettingsNote(Icons.Rounded.Info, tx("lic_note"), tone = 1)
     }
 }

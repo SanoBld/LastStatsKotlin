@@ -264,6 +264,7 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
                 }
             }
             com.sanobld.laststats.ui.theme.M3FadeIn { ShoutboxCard(model) }
+            SourcesFooter(model)
             Spacer(Modifier.height(48.dp))
             }
         }
@@ -391,6 +392,16 @@ fun DetailViewerPage(model: DetailModel, image: String, nav: NavController) {
                                 color = s.primary, fontWeight = FontWeight.Black, fontSize = 40.sp,
                             )
                             Text(L.detailUserPlays, color = s.onPrimaryContainer.copy(alpha = 0.8f), fontSize = 13.sp)
+                            Spacer(Modifier.height(18.dp))
+                            val srcRows = rememberSourceRows(model)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Info, null, tint = s.onPrimaryContainer.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    tx("ui_source", mapOf("source" to srcRows.map { it.first }.distinct().joinToString(" · "))),
+                                    color = s.onPrimaryContainer.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 2,
+                                )
+                            }
                         }
                     },
                     width = w, height = h, tier = tier, showTierChip = false,
@@ -446,37 +457,7 @@ fun DetailViewerPage(model: DetailModel, image: String, nav: NavController) {
 private fun DetailSourcesSheet(model: DetailModel, tier: com.sanobld.laststats.data.model.CardTier, onDismiss: () -> Unit) {
     val s = MaterialTheme.colorScheme
     val lb = com.sanobld.laststats.core.DataSource.lb
-    val artworkSource by androidx.compose.runtime.produceState("", model) {
-        val t = when (model.type) {
-            "artists" -> "artist"
-            "albums" -> "album"
-            else -> "track"
-        }
-        value = try {
-            com.sanobld.laststats.data.remote.ImageService.sourceName(
-                t, model.artist.ifEmpty { model.name },
-                album = if (t == "album") model.name else "",
-                track = if (t == "track") model.name else "",
-            )
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            ""
-        }
-    }
-    val motion = model.motionUrl.orEmpty()
-    val motionSource = when {
-        motion.contains("canvaz") || motion.contains("scdn.co") -> "Spotify"
-        motion.contains("google") || motion.contains("youtube") -> "YouTube Music"
-        else -> "Apple Music"
-    }
-    val rows = buildList {
-        add(Triple(if (lb) "ListenBrainz" else "Last.fm", if (lb) "listenbrainz" else "lastfm", tx("src_scrobbles_meta")))
-        val art = artworkSource.ifEmpty { if (lb) "MusicBrainz" else "Last.fm" }
-        add(Triple(art, brandAssetOf(art), tx("src_artwork")))
-        if (model.previewUrl != null) add(Triple("Deezer", "deezer", tx("src_audio_preview")))
-        if (motion.isNotEmpty()) add(Triple(motionSource, brandAssetOf(motionSource), tx("src_video_artwork")))
-    }
+    val rows = rememberSourceRows(model)
     val achievements = AppContainer.instance.settings.get(Prefs.achievementsEnabled)
     val plays = model.userPlays
     val next = AchievementsEngine.nextPlayThreshold(plays)
@@ -615,9 +596,11 @@ private fun DetailShare(model: DetailModel, image: String, onDone: () -> Unit) {
             },
         ) {
  com.sanobld.laststats.ui.components.ShareContent(shareWait) {
+            val srcRows = rememberSourceRows(model)
             ShareCardFrame(
                 width = width, title = model.name, badge = typeLabel(model.type),
                 footer = if (model.type == "artists") "" else model.artist,
+                sources = tx("ui_source", mapOf("source" to srcRows.map { it.first }.distinct().joinToString(" · "))),
             ) {
                 Column {
                     FillImage(image, 1000, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp))) {
@@ -690,5 +673,81 @@ internal fun TitleBubble(title: String, artist: String) {
                 )
             }
         }
+    }
+}
+
+/** Where each part of a detail page comes from: (name, logo, what it gives). */
+@Composable
+internal fun rememberSourceRows(model: DetailModel): List<Triple<String, String, String>> {
+    val lb = com.sanobld.laststats.core.DataSource.lb
+    val artworkSource by androidx.compose.runtime.produceState("", model) {
+        val t = when (model.type) {
+            "artists" -> "artist"
+            "albums" -> "album"
+            else -> "track"
+        }
+        value = try {
+            com.sanobld.laststats.data.remote.ImageService.sourceName(
+                t, model.artist.ifEmpty { model.name },
+                album = if (t == "album") model.name else "",
+                track = if (t == "track") model.name else "",
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            ""
+        }
+    }
+    val motion = model.motionUrl.orEmpty()
+    val motionSource = when {
+        motion.contains("canvaz") || motion.contains("scdn.co") -> "Spotify"
+        motion.contains("google") || motion.contains("youtube") -> "YouTube Music"
+        else -> "Apple Music"
+    }
+    val rows = buildList {
+        add(Triple(if (lb) "ListenBrainz" else "Last.fm", if (lb) "listenbrainz" else "lastfm", tx("src_scrobbles_meta")))
+        val art = artworkSource.ifEmpty { if (lb) "MusicBrainz" else "Last.fm" }
+        add(Triple(art, brandAssetOf(art), tx("src_artwork")))
+        if (model.previewUrl != null) add(Triple("Deezer", "deezer", tx("src_audio_preview")))
+        if (motion.isNotEmpty()) add(Triple(motionSource, brandAssetOf(motionSource), tx("src_video_artwork")))
+    }
+    return rows
+}
+
+/** Sources at the bottom of the page, like on the original app's posters and share cards. */
+@Composable
+internal fun SourcesFooter(model: DetailModel) {
+    val s = MaterialTheme.colorScheme
+    val base = rememberSourceRows(model)
+    val rows = buildList {
+        addAll(base)
+        if (model.lyrics.isNotEmpty()) add(Triple("LRCLIB", "", tx("src_lyrics")))
+        if (model.bio.isNotEmpty()) add(Triple(if (model.showTranslated) "Last.fm · Google Translate" else "Last.fm", "lastfm", tx("src_bio")))
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Info, null, tint = s.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(tx("src_title"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = s.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(8.dp))
+        rows.forEachIndexed { i, (name, asset, what) ->
+            val shape = RoundedCornerShape(
+                topStart = if (i == 0) 20.dp else 4.dp, topEnd = if (i == 0) 20.dp else 4.dp,
+                bottomStart = if (i == rows.lastIndex) 20.dp else 4.dp, bottomEnd = if (i == rows.lastIndex) 20.dp else 4.dp,
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(shape).background(s.surfaceContainerLow)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.sanobld.laststats.ui.components.BrandIcon(asset, Icons.Rounded.Info, size = 18.dp, color = s.primary)
+                Spacer(Modifier.width(12.dp))
+                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(what, style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(tx("src_rights"), style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant.copy(alpha = 0.8f))
     }
 }

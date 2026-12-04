@@ -368,29 +368,35 @@ fun ProfilePage(username: String, nav: NavController) {
                 )
             }
         }
-        if (info != null) {
+        // Back and favourite star glued in one Material You group, top left (as in the original app)
+        val showStar = info != null && !username.equals(me, ignoreCase = true)
+        Row(Modifier.statusBarsPadding().padding(top = 8.dp, start = 12.dp)) {
             M3TonalButton(
-                onClick = {
-                    starred = !starred
-                    FriendsRepository.setFavorite(username, starred)
-                },
-                width = 44.dp, height = 44.dp, radius = M3Corners.all(22.dp),
-                padding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                color = if (starred) s.primary else s.secondaryContainer,
-                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 8.dp, end = 12.dp),
+                onClick = { nav.pop() }, width = 44.dp, height = 44.dp,
+                radius = if (showStar) M3Corners(22.dp, 6.dp, 6.dp, 22.dp) else M3Corners.all(22.dp),
+                padding = androidx.compose.foundation.layout.PaddingValues(0.dp), color = s.secondaryContainer,
             ) {
-                Icon(
-                    if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, null,
-                    tint = if (starred) s.onPrimary else s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(22.dp),
-                )
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, tx("svc_back"), tint = s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(22.dp))
             }
-        }
-        M3TonalButton(
-            onClick = { nav.pop() }, width = 44.dp, height = 44.dp, radius = M3Corners.all(22.dp),
-            padding = androidx.compose.foundation.layout.PaddingValues(0.dp), color = s.secondaryContainer,
-            modifier = Modifier.statusBarsPadding().padding(top = 8.dp, start = 12.dp),
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, tx("svc_back"), tint = s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(22.dp))
+            if (showStar) {
+                Spacer(Modifier.width(3.dp))
+                val buzz = com.sanobld.laststats.core.rememberHaptics()
+                M3TonalButton(
+                    onClick = {
+                        buzz(com.sanobld.laststats.core.M3Haptic.Heavy)
+                        starred = !starred
+                        FriendsRepository.setFavorite(username, starred)
+                    },
+                    width = 44.dp, height = 44.dp, radius = M3Corners(6.dp, 22.dp, 22.dp, 6.dp),
+                    padding = androidx.compose.foundation.layout.PaddingValues(0.dp), color = s.secondaryContainer,
+                ) {
+                    Icon(
+                        if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, null,
+                        tint = if (starred) s.primary else s.onSecondaryContainer,
+                        modifier = Modifier.align(Alignment.Center).size(22.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -501,7 +507,8 @@ private fun NowPlayingCard(t: Track) {
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        M3NetImage(t.image.real, 56.dp, seed = t.name)
+        val art by com.sanobld.laststats.ui.components.rememberResolvedImage("tracks", t.name, t.artist, t.image.real)
+        M3NetImage(art, 56.dp, seed = t.name)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

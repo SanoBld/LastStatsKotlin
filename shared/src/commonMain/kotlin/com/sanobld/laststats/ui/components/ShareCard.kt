@@ -172,6 +172,8 @@ fun ShareCardFrame(
     badge: String? = null,
     accent: Color? = null,
     solid: Boolean = false,
+    /** Where the data and pictures come from, written small at the bottom (as in the original app). */
+    sources: String = "",
     content: @Composable () -> Unit,
 ) {
     val s = MaterialTheme.colorScheme
@@ -198,6 +200,10 @@ fun ShareCardFrame(
                 if (footer.isNotEmpty()) {
                     Spacer(Modifier.height((36f * k).dp))
                     FooterText(footer, 20f * k, s.onSurfaceVariant)
+                }
+                if (sources.isNotEmpty()) {
+                    Spacer(Modifier.height((14f * k).dp))
+                    FooterText(sources, 16f * k, s.onSurfaceVariant.copy(alpha = 0.7f))
                 }
             }
         }
@@ -231,6 +237,10 @@ fun ShareCardFrame(
                 if (footer.isNotEmpty()) {
                     Spacer(Modifier.height((24f * k).dp))
                     FooterText(footer, 18f * k, s.onSurfaceVariant)
+                }
+                if (sources.isNotEmpty()) {
+                    Spacer(Modifier.height((10f * k).dp))
+                    FooterText(sources, 14f * k, s.onSurfaceVariant.copy(alpha = 0.7f))
                 }
             }
         }

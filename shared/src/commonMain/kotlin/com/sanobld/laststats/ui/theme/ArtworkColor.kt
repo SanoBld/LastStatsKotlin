@@ -72,7 +72,7 @@ object ArtworkColor {
                 top = i
             }
         }
-        if (top < 0 || topW < 200.0) return null
+        if (top < 0 || topW < 60.0) return null
         return Color(best[top])
     }
 }

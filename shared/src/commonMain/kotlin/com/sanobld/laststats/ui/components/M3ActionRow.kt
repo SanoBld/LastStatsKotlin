@@ -159,19 +159,15 @@ fun M3PillButton(
             .clip(shape),
         contentAlignment = Alignment.Center,
     ) {
-        // Progress: a thin line at the bottom of the pill (the big lighter block looked like a glitch)
-        if (fill > 0f || active) {
+        // Progress fills the whole pill from the left (as before), clipped by the pill's shape
+        if (fill > 0f) {
             Box(
                 Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 28.dp, end = 28.dp, bottom = 8.dp)
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(50))
+                    .align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .fillMaxWidth(fill)
                     .background(fg.copy(alpha = 0.2f)),
-            ) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(fill).clip(RoundedCornerShape(50)).background(fg))
-            }
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             M3Switcher(if (busy) null else icon, durationMs = 250) { ic ->
