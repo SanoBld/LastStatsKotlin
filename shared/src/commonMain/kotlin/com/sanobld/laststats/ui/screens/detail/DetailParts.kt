@@ -199,7 +199,8 @@ fun LinksRow(model: DetailModel, leading: (@Composable () -> Unit)? = null) {
     if (state.platformLinkEnabled("spotify")) defs.add(LinkDef("Spotify", "spotify", Icons.Rounded.SpatialAudioOff, "https://open.spotify.com/search/$enc"))
     if (state.platformLinkEnabled("ytmusic")) defs.add(LinkDef("YT Music", "ytmusic", Icons.Rounded.MusicVideo, "https://music.youtube.com/search?q=$enc"))
     defs.add(LinkDef("Web", "web", Icons.Rounded.Language, "https://www.google.com/search?q=${encodeUrl("$q music")}"))
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Smaller link buttons, so the player under them stays on screen
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         if (leading != null) {
             leading()
             Spacer(Modifier.width(10.dp))
@@ -215,10 +216,10 @@ fun LinksRow(model: DetailModel, leading: (@Composable () -> Unit)? = null) {
                 onClick = { M3Overlay.openUrl(d.url) },
                 modifier = Modifier.weight(1f),
                 radius = corners,
-                height = 60.dp,
+                height = 46.dp,
                 padding = androidx.compose.foundation.layout.PaddingValues(0.dp),
             ) {
-                BrandIcon(d.asset, d.icon, Modifier.align(Alignment.Center), size = 26.dp, color = MaterialTheme.colorScheme.onSurface)
+                BrandIcon(d.asset, d.icon, Modifier.align(Alignment.Center), size = 22.dp, color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }
@@ -342,19 +343,28 @@ fun ItemTile(
     trailing: String,
     imageUrl: String,
     fraction: Float?,
+    type: String = "",
     onClick: () -> Unit,
 ) {
     val s = MaterialTheme.colorScheme
+    // Missing pictures (Last.fm gives none for artists) are looked up like everywhere else
+    val shown = if (type.isNotEmpty()) {
+        com.sanobld.laststats.ui.components.rememberResolvedImage(type, title, subtitle, imageUrl).value
+    } else {
+        imageUrl
+    }
+    // Solid tonal row (the see-through one let the page picture show behind the text)
     Row(
         Modifier.padding(bottom = 8.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp)).background(s.surface.copy(alpha = 0.55f))
+            .clip(RoundedCornerShape(24.dp)).background(s.surfaceContainer)
+            .then(com.sanobld.laststats.ui.components.oledEdge(s.surfaceContainer, RoundedCornerShape(24.dp)))
             .m3Clickable(onClick, shape = RoundedCornerShape(24.dp))
             .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("${index + 1}", Modifier.width(22.dp), textAlign = TextAlign.Center, color = s.primary, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
         Spacer(Modifier.width(8.dp))
-        M3NetImage(imageUrl, 48.dp, seed = title)
+        M3NetImage(shown, 48.dp, seed = title)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)

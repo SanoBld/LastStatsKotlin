@@ -74,11 +74,11 @@ import kotlin.random.Random
 internal class YrPulse {
     var time by mutableFloatStateOf(0f)
 
-    /** 1 right on the beat, falling to 0 before the next one. */
-    val beat: Float get() {
-        val ph = (time * 2f) % 1f
-        return exp(-ph * 6f)
-    }
+    /** Kick on each beat of the music that fades out (0..1); a slow breathing when nothing plays. */
+    var beat by mutableFloatStateOf(0f)
+
+    /** Loudness of the music now (0..1). */
+    var level by mutableFloatStateOf(0f)
 }
 
 internal val LocalYrPulse = staticCompositionLocalOf { YrPulse() }
@@ -95,13 +95,49 @@ internal val LocalYrPlay = staticCompositionLocalOf<(PvReq?) -> Unit> { {} }
 internal val LocalYrIndex = staticCompositionLocalOf { -1 }
 
 @Composable
-internal fun rememberYrPulse(enabled: Boolean): YrPulse {
+internal fun rememberYrPulse(enabled: Boolean, preview: YrPreview? = null): YrPulse {
     val p = remember { YrPulse() }
-    LaunchedEffect(enabled) {
+    // Vibrations on the beats of the song (strong beats only), not at random
+    val haptic = com.sanobld.laststats.core.rememberHaptics()
+    LaunchedEffect(enabled, preview) {
         if (!enabled) return@LaunchedEffect
         val start = withFrameNanos { it }
+        var last = start
+        var lastBeat = Int.MIN_VALUE
+        var lastBuzzAt = 0f
         while (true) {
-            withFrameNanos { p.time = (it - start) / 1_000_000_000f }
+            withFrameNanos { now ->
+                val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                last = now
+                p.time = (now - start) / 1_000_000_000f
+                val track = preview?.pulse
+                val pos = preview?.positionSec ?: -1.0
+                var tb: Float
+                var tl: Float
+                if (track != null && pos >= 0.0) {
+                    val (b, l) = pulseAt(track, pos)
+                    tb = b
+                    tl = l
+                    val bi = beatIndexAt(track, pos)
+                    if (bi >= 0 && bi != lastBeat) {
+                        lastBeat = bi
+                        if (beatStrength(track, bi) > 0.55f && p.time - lastBuzzAt > 0.25f) {
+                            lastBuzzAt = p.time
+                            haptic(com.sanobld.laststats.core.M3Haptic.Selection)
+                        }
+                    }
+                } else if (pos >= 0.0) {
+                    // Playing but no curve: a soft sway
+                    tl = 0.32f + 0.1f * sin(p.time * 2.1f)
+                    tb = 0f
+                } else {
+                    // Paused: breathing
+                    tl = 0.08f + 0.05f * sin(p.time * 0.9f)
+                    tb = 0f
+                }
+                p.level += (tl - p.level) * (1f - exp(-dt / (if (tl > p.level) 0.04f else 0.22f)))
+                p.beat = if (tb > p.beat) tb else p.beat + (tb - p.beat) * (1f - exp(-dt / 0.1f))
+            }
         }
     }
     return p

@@ -223,13 +223,11 @@ fun AccountPage(nav: NavController, username: String, keysOnly: Boolean = false)
             }
         } else {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier.size(80.dp).clip(CircleShape).background(scheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
+                // The picture in its Material You shape only (no circle around it)
+                Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
                     val url = avatar
                     if (url != null) {
-                        M3NetImage(url = url, size = 80.dp, modifier = Modifier.fillMaxWidth().height(80.dp))
+                        M3NetImage(url = url, size = 96.dp, seed = active.username)
                     } else {
                         Text(
                             active.username.take(1).uppercase(),
@@ -270,14 +268,17 @@ fun AccountPage(nav: NavController, username: String, keysOnly: Boolean = false)
                         SettingTile(
                             title = "@${acc.username}",
                             leading = {
+                                val url = avatar
                                 Box(
-                                    Modifier.size(40.dp).clip(CircleShape)
-                                        .background(if (isAct) scheme.primary else scheme.surfaceContainerHighest),
+                                    Modifier.size(44.dp).then(
+                                        if (isAct && url != null) Modifier
+                                        else Modifier.clip(com.sanobld.laststats.ui.theme.ImageShape(com.sanobld.laststats.ui.theme.shapeIndexFor(acc.username)))
+                                            .background(if (isAct) scheme.primary else scheme.surfaceContainerHighest),
+                                    ),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    val url = avatar
                                     if (isAct && url != null) {
-                                        M3NetImage(url = url, size = 40.dp, modifier = Modifier.fillMaxWidth().height(40.dp))
+                                        M3NetImage(url = url, size = 44.dp, seed = acc.username)
                                     } else {
                                         Text(
                                             acc.username.take(1).uppercase(),

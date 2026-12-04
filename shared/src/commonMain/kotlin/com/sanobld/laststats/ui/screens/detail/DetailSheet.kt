@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.detail
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -162,6 +163,8 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
         if (!shown && model.previewPlaying) model.togglePreview()
     }
     val image by rememberResolvedImage(type, name, model.artist, model.infoImage)
+    // Colours taken from the cover when "Colours from the artwork" is on
+    com.sanobld.laststats.ui.theme.ArtworkThemed(image) {
     val s = MaterialTheme.colorScheme
     val favorites = AppContainer.instance.state.favoritesEnabled
 
@@ -207,7 +210,7 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
                 Modifier.fillMaxWidth().height(imgH + 66.dp).then(
                     if (hasImage) {
                         Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                            nav.push("viewer:$type:$name:$artist") { DetailViewerPage(model, image, it) }
+                            nav.push("viewer:$type:$name:$artist") { com.sanobld.laststats.ui.theme.ArtworkThemed(image) { DetailViewerPage(model, image, it) } }
                         }
                     } else Modifier,
                 ),
@@ -245,6 +248,7 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
                             progress = model.previewFraction,
                             onTap = { model.togglePreview() },
                             tooltip = tx("ui_play_preview"),
+                            label = if (model.previewPlaying) tx("pv_pause") else tx("pv_listen"),
                         )
                     },
                 )
@@ -307,6 +311,7 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
                 }
             }
         }
+    }
     }
 }
 
@@ -563,6 +568,10 @@ private fun ViewerPlayButton(model: DetailModel) {
     Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
         // Official M3 cookie turning while it plays; no per-frame shape morph (lighter, no crash)
         val cookie = remember { com.sanobld.laststats.ui.theme.MaterialShapes.Cookie9.toShape() }
+        // No shadow on the cookie outline: a shadow on that kind of path is the main suspect of the
+        // crash when the card opens on a track page. The accent colour shows that it plays.
+        val bg by androidx.compose.animation.animateColorAsState(if (playing) s.primary else s.secondaryContainer, label = "vbg")
+        val fg = if (playing) s.onPrimary else s.onSecondaryContainer
         Box(
             Modifier.size(76.dp)
                 .graphicsLayer {
@@ -571,16 +580,14 @@ private fun ViewerPlayButton(model: DetailModel) {
                     scaleX = k
                     scaleY = k
                 }
-                .shadow(14.dp, cookie)
-                .background(s.primaryContainer, cookie)
-                .m3Clickable({ if (!model.previewLoading) model.togglePreview() }, shape = androidx.compose.foundation.shape.CircleShape),
+                .clip(cookie)
+                .background(bg)
+                .clickable { if (!model.previewLoading) model.togglePreview() },
         )
         if (model.previewLoading || model.previewBuffering) {
-            com.sanobld.laststats.ui.components.M3Spinner(Modifier.size(26.dp), color = s.onPrimaryContainer)
+            com.sanobld.laststats.ui.components.M3Spinner(Modifier.size(26.dp), color = fg)
         } else {
-            androidx.compose.animation.Crossfade(playing, label = "icon") { p ->
-                Icon(if (p) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = s.onPrimaryContainer, modifier = Modifier.size(34.dp))
-            }
+            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = fg, modifier = Modifier.size(34.dp))
         }
     }
 }
@@ -646,28 +653,28 @@ internal fun TitleBubble(title: String, artist: String) {
         }
     }
     val dim = s.onPrimaryContainer.copy(alpha = 0.75f)
-    // A title too long for the bubble scrolls by itself (marquee), pauses, then comes back.
-    val roll = rememberScrollState()
+    // A title too long for the bubble scrolls by itself (Compose marquee: steady, never stuck)
     val active = com.sanobld.laststats.ui.theme.LocalPageActive.current
     val reduced = com.sanobld.laststats.ui.theme.LocalReducedMotion.current
-    val pxPerSec = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
-    LaunchedEffect(title, artist, roll.maxValue, active, reduced) {
-        if (!active || reduced || roll.maxValue <= 0) return@LaunchedEffect
-        val ms = (roll.maxValue / pxPerSec * 1000f).toInt().coerceAtLeast(600)
-        while (true) {
-            delay(1800)
-            roll.animateScrollTo(roll.maxValue, androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.LinearEasing))
-            delay(1800)
-            roll.animateScrollTo(0, androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-        }
-    }
     Box(
         Modifier.height(h).clip(shape).background(s.primaryContainer)
             .animateContentSize(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
-            Modifier.horizontalScroll(roll).padding(horizontal = 20.dp),
+            Modifier.padding(horizontal = 20.dp).then(
+                if (active && !reduced) {
+                    Modifier.basicMarquee(
+                        iterations = Int.MAX_VALUE,
+                        initialDelayMillis = 1500,
+                        repeatDelayMillis = 1800,
+                        spacing = androidx.compose.foundation.MarqueeSpacing(48.dp),
+                        velocity = 34.dp,
+                    )
+                } else {
+                    Modifier.horizontalScroll(rememberScrollState())
+                },
+            ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

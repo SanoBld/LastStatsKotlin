@@ -116,6 +116,7 @@ fun M3PillButton(
     progress: Float = 0f,
     active: Boolean = false,
     tooltip: String? = null,
+    label: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val reduced = LocalReducedMotion.current
@@ -128,11 +129,11 @@ fun M3PillButton(
     val pressed = M3Corners.all(if (active) 10.dp else 18.dp)
     val shape = animateM3Shape(if (isDown) pressed else rest)
     val scale by animateFloatAsState(if (isDown) 0.95f else 1f, M3Motion.spatialFast(), label = "scale")
-    // Main action of the page: filled primary at rest (Material 3 Expressive), tonal while it plays.
+    // Tonal at rest, the accent colour once it plays (Material You toggle: on = accent)
     val bg by animateColorAsState(
-        if (active) scheme.primaryContainer else scheme.primary, M3Motion.effectsFast(), label = "bg",
+        if (active) scheme.primary else scheme.secondaryContainer, M3Motion.effectsFast(), label = "bg",
     )
-    val fg = if (active) scheme.onPrimaryContainer else scheme.onPrimary
+    val fg = if (active) scheme.onPrimary else scheme.onSecondaryContainer
     val fill by animateFloatAsState(progress.coerceIn(0f, 1f), M3Motion.effectsFast(), label = "fill")
     Box(
         Modifier
@@ -172,11 +173,17 @@ fun M3PillButton(
                 Box(Modifier.fillMaxHeight().fillMaxWidth(fill).clip(RoundedCornerShape(50)).background(fg))
             }
         }
-        M3Switcher(if (busy) null else icon, durationMs = 250) { ic ->
-            if (ic == null) {
-                M3Spinner(Modifier.size(22.dp), color = fg)
-            } else {
-                Icon(ic, null, tint = fg, modifier = Modifier.size(30.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            M3Switcher(if (busy) null else icon, durationMs = 250) { ic ->
+                if (ic == null) {
+                    M3Spinner(Modifier.size(22.dp), color = fg)
+                } else {
+                    Icon(ic, null, tint = fg, modifier = Modifier.size(28.dp))
+                }
+            }
+            if (label != null) {
+                androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+                androidx.compose.material3.Text(label, color = fg, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
             }
         }
     }

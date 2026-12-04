@@ -112,6 +112,35 @@ fun DashboardPage() {
     val vm = remember(username, apiKey, secret, sessionKey) {
         DashboardViewModel(LastFmService(apiKey, username, secret, sessionKey), username, scope)
     }
+    // "Colour from the music": the theme takes the main colour of the cover that is playing
+    val useMusicColour by settings.collectAsState(Prefs.useNowPlayingColor)
+    val npState by vm.state.collectFlowAsState()
+    val np = npState.nowPlaying
+    LaunchedEffect(useMusicColour, np?.name, np?.artist) {
+        if (!useMusicColour) {
+            container.state.setAccentOverride(null)
+            return@LaunchedEffect
+        }
+        if (np == null) {
+            if (!settings.get(Prefs.keepLastArtworkColor)) {
+                val fb = settings.get(Prefs.nowPlayingFallbackColor)
+                container.state.setAccentOverride(if (fb.isNotEmpty()) com.sanobld.laststats.ui.theme.accentFromString(fb) else null)
+            }
+            return@LaunchedEffect
+        }
+        val url = try {
+            com.sanobld.laststats.data.remote.ImageService.resolveTrack(np.name, np.artist, np.image.real.ifEmpty { null })
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            np.image.real
+        }
+        val c = com.sanobld.laststats.ui.theme.ArtworkColor.seedOf(url)
+        if (c != null) {
+            container.state.setAccentOverride(c)
+            settings.put(Prefs.lastArtworkColor, com.sanobld.laststats.ui.theme.colorToHex(c))
+        }
+    }
     DisposableEffect(vm) {
         vm.start()
         onDispose { vm.stop() }

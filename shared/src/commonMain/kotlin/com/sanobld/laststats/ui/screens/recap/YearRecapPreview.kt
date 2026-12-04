@@ -29,6 +29,23 @@ internal class YrPreview {
     var progress by mutableStateOf(0f)
         private set
 
+    /** Loudness and beats of the song that plays (read from its MP3), null while unknown. */
+    var pulse by mutableStateOf<PulseTrack?>(null)
+        private set
+    private val pulseCache = HashMap<String, PulseTrack?>()
+
+    /** Play position in seconds, or -1 when nothing plays. */
+    val positionSec: Double
+        get() {
+            val p = player ?: return -1.0
+            if (!started || !playing) return -1.0
+            return try {
+                p.positionMs / 1000.0
+            } catch (_: Exception) {
+                -1.0
+            }
+        }
+
     private var player: PreviewPlayer? = null
     private val cache = HashMap<String, PvRes?>()
     private var token = 0
@@ -42,6 +59,7 @@ internal class YrPreview {
     fun stop() {
         token++
         current = null
+        pulse = null
         title = ""
         cover = ""
         progress = 0f
@@ -67,6 +85,24 @@ internal class YrPreview {
         if (tok != token) return
         title = res.title
         cover = res.cover
+        pulse = pulseCache[res.url]
+        if (!pulseCache.containsKey(res.url)) {
+            // The beat of the song, so the shapes and the vibrations follow the music
+            pulse = try {
+                val r = ApiHttp.get(res.url, timeoutMs = 10_000)
+                if (r.status == 200 && r.bytes.size > 4096) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { analyzeMp3Pulse(r.bytes) }
+                } else {
+                    null
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            pulseCache[res.url] = pulse
+            if (tok != token) return
+        }
         if (userPaused) {
             pendingUrl = res.url
             return

@@ -291,10 +291,11 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
                         SettingsPages.open(nav, "account", username)
                     }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            M3CookieBadge(color = scheme.primary, size = 56.dp) {
-                                if (avatar != null) {
-                                    M3NetImage(url = avatar.orEmpty(), size = 56.dp, modifier = Modifier.fillMaxSize())
-                                } else {
+                            // Picture in its own Material You shape (it was squeezed inside a cookie)
+                            if (avatar != null) {
+                                M3NetImage(url = avatar.orEmpty(), size = 56.dp, seed = username)
+                            } else {
+                                M3CookieBadge(color = scheme.primary, size = 56.dp) {
                                     Text(
                                         if (username.isNotEmpty()) username.first().uppercase() else "?",
                                         fontSize = 22.sp, color = scheme.onPrimary, fontWeight = FontWeight.ExtraBold,

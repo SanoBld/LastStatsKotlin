@@ -488,9 +488,13 @@ internal fun ProfileMenu(state: DashboardState, username: String, unread: Int, o
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).clickable { onPick("my_profile") }.padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(68.dp).clip(CircleShape).background(sc.primaryContainer), contentAlignment = Alignment.Center) {
-                    if (avatar.isNotEmpty()) M3NetImage(url = avatar, size = 68.dp, modifier = Modifier.fillMaxSize())
-                    else Icon(Icons.Rounded.Person, null, tint = sc.onPrimaryContainer, modifier = Modifier.size(34.dp))
+                // Picture in its Material You shape only (no circle, no ring)
+                if (avatar.isNotEmpty()) {
+                    M3NetImage(url = avatar, size = 72.dp, seed = name)
+                } else {
+                    Box(Modifier.size(72.dp).clip(com.sanobld.laststats.ui.theme.ImageShape(com.sanobld.laststats.ui.theme.shapeIndexFor(name))).background(sc.primaryContainer), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Person, null, tint = sc.onPrimaryContainer, modifier = Modifier.size(34.dp))
+                    }
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {

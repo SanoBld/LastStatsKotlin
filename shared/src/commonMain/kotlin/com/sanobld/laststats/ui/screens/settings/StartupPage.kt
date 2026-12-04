@@ -1,5 +1,7 @@
 package com.sanobld.laststats.ui.screens.settings
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -63,16 +65,16 @@ fun StartupPage(nav: NavController) {
         }
         SettingsSection(L.settingsMusicPlatform) {
             row {
+                // Text and chips in one full-width block (the chips used to sit in a narrower box)
+                Column(Modifier.fillMaxWidth()) {
                 Text(
                     L.settingsMusicPlatformSub,
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 10.dp),
+                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 10.dp),
                 )
-            }
-            row {
                 FlowRow(
-                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -95,6 +97,7 @@ fun StartupPage(nav: NavController) {
                             icon = icon,
                         )
                     }
+                }
                 }
             }
         }

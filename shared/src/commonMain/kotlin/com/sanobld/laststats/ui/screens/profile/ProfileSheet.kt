@@ -220,8 +220,9 @@ fun ProfilePage(username: String, nav: NavController) {
 
     BoxWithConstraints(Modifier.fillMaxSize().background(s.surface)) {
         val maxW: Dp = maxWidth
-        // Same hero as the artist, album and track pages
-        val imgH: Dp = if (maxWidth > 700.dp) 300.dp else maxHeight * 0.40f
+        // Exactly the hero of the artist, album and track pages
+        val imgH: Dp = if (maxWidth > 700.dp) 320.dp else maxHeight * 0.44f
+        val hero = banner.ifEmpty { info?.image?.real.orEmpty() }
         Box(
             Modifier.fillMaxWidth().height(imgH + 200.dp)
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -229,19 +230,26 @@ fun ProfilePage(username: String, nav: NavController) {
                     drawContent()
                     drawRect(
                         Brush.verticalGradient(
-                            0.0f to Color.Black, 0.35f to Color(0xD9000000), 0.55f to Color(0x80000000),
-                            0.75f to Color(0x2B000000), 1.0f to Color.Transparent,
+                            0.0f to Color.Black, 0.30f to Color(0xF2000000), 0.42f to Color(0xD9000000),
+                            0.54f to Color(0xB0000000), 0.65f to Color(0x80000000), 0.76f to Color(0x52000000),
+                            0.86f to Color(0x2B000000), 0.94f to Color(0x0F000000), 1.0f to Color.Transparent,
                         ),
                         blendMode = BlendMode.DstIn,
                     )
                 },
         ) {
-            if (banner.isNotEmpty()) FillImage(banner, 1600, Modifier.fillMaxSize()) { GradientFallback(Modifier.fillMaxSize()) }
+            if (hero.isNotEmpty()) FillImage(hero, 1600, Modifier.fillMaxSize()) { GradientFallback(Modifier.fillMaxSize()) }
             else GradientFallback(Modifier.fillMaxSize())
         }
 
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Spacer(Modifier.height(imgH))
+        val scroll = rememberScrollState()
+        val collapseAtPx = with(androidx.compose.ui.platform.LocalDensity.current) { (imgH + 110.dp).toPx() }
+        val collapsed by remember(collapseAtPx) { androidx.compose.runtime.derivedStateOf { scroll.value > collapseAtPx } }
+        val barK by androidx.compose.animation.core.animateFloatAsState(
+            if (collapsed) 1f else 0f, com.sanobld.laststats.ui.theme.M3Motion.spatialDefault(), label = "profileBar",
+        )
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Spacer(Modifier.height(imgH + 66.dp))
             if (loading) {
                 Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) { M3Loader() }
             } else if (info == null) {
@@ -251,10 +259,14 @@ fun ProfilePage(username: String, nav: NavController) {
                     com.sanobld.laststats.ui.components.M3LabelButton(label = L.commonRetry, onClick = { attempt++ })
                 }
             } else {
-                Header(info, username, starred) {
-                    starred = !starred
-                    FriendsRepository.setFavorite(username, starred)
-                }
+                Header(info, username)
+                // Soft blend from the picture into the body, then a solid body (as on the detail pages)
+                Box(
+                    Modifier.fillMaxWidth().height(30.dp).background(
+                        Brush.verticalGradient(0f to s.surface.copy(alpha = 0f), 0.7f to s.surface.copy(alpha = 0.35f), 1f to s.surface),
+                    ),
+                )
+                Column(Modifier.fillMaxWidth().background(s.surface)) {
                 Stats(info)
                 if (!username.equals(me, ignoreCase = true)) {
                     M3TonalButton(
@@ -287,7 +299,7 @@ fun ProfilePage(username: String, nav: NavController) {
                         SectionHeader(L.commonTopArtists)
                         Column(Modifier.padding(horizontal = 16.dp)) {
                             d.artists.forEachIndexed { i, a ->
-                                ItemTile(i, a.name, "", if (a.playCount > 0) fmtCompact(a.playCount) else "", a.image.real, null) {
+                                ItemTile(i, a.name, "", if (a.playCount > 0) fmtCompact(a.playCount) else "", a.image.real, null, type = "artists") {
                                     DetailLauncher.open("artists", a.name, "")
                                 }
                             }
@@ -324,17 +336,55 @@ fun ProfilePage(username: String, nav: NavController) {
                         SectionHeader(L.commonRecentTracks)
                         Column(Modifier.padding(horizontal = 16.dp)) {
                             d.recent.forEachIndexed { i, t ->
-                                ItemTile(i, t.name, t.artist, if (t.nowPlaying) "▶" else timeAgo(t.playedAt), t.image.real, null) {
+                                ItemTile(i, t.name, t.artist, if (t.nowPlaying) "▶" else timeAgo(t.playedAt), t.image.real, null, type = "tracks") {
                                     DetailLauncher.open("tracks", t.name, t.artist)
                                 }
                             }
                         }
                     }
                 }
-            }
+                            }
+}
             Spacer(Modifier.height(48.dp))
         }
 
+        // Material 3 top bar that appears once the picture has scrolled away (same as the detail pages)
+        if (barK > 0.01f) {
+            Box(
+                Modifier.fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = barK.coerceIn(0f, 1f)
+                        translationY = -(1f - barK) * 24.dp.toPx()
+                    }
+                    .background(s.surfaceContainer)
+                    .statusBarsPadding()
+                    .height(60.dp),
+            ) {
+                Text(
+                    info?.displayName ?: username,
+                    Modifier.align(Alignment.CenterStart).padding(start = 72.dp, end = 72.dp),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    color = s.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (info != null) {
+            M3TonalButton(
+                onClick = {
+                    starred = !starred
+                    FriendsRepository.setFavorite(username, starred)
+                },
+                width = 44.dp, height = 44.dp, radius = M3Corners.all(22.dp),
+                padding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                color = if (starred) s.primary else s.secondaryContainer,
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 8.dp, end = 12.dp),
+            ) {
+                Icon(
+                    if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, null,
+                    tint = if (starred) s.onPrimary else s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(22.dp),
+                )
+            }
+        }
         M3TonalButton(
             onClick = { nav.pop() }, width = 44.dp, height = 44.dp, radius = M3Corners.all(22.dp),
             padding = androidx.compose.foundation.layout.PaddingValues(0.dp), color = s.secondaryContainer,
@@ -346,36 +396,31 @@ fun ProfilePage(username: String, nav: NavController) {
 }
 
 @Composable
-private fun Header(info: UserProfile, username: String, starred: Boolean, onStar: () -> Unit) {
+private fun Header(info: UserProfile, username: String) {
     val s = MaterialTheme.colorScheme
-    // Same layout as the artist, album and track pages: type pill, title bubble, then the details
+    // Same as the artist, album and track pages: type pill, title bubble
     Column(Modifier.padding(horizontal = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clip(RoundedCornerShape(20.dp)).background(s.primary).padding(horizontal = 10.dp, vertical = 3.dp)) {
                 Text(tx("prof_badge"), color = s.onPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
             }
-            Spacer(Modifier.weight(1f))
-            M3TonalButton(
-                onClick = onStar, width = 44.dp, height = 44.dp, radius = M3Corners.all(22.dp),
-                padding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                color = if (starred) s.primary else s.secondaryContainer,
-            ) {
-                Icon(
-                    if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, null,
-                    tint = if (starred) s.onPrimary else s.onSecondaryContainer, modifier = Modifier.align(Alignment.Center).size(22.dp),
-                )
+            if (info.country.isNotEmpty() && info.country != "None") {
+                Spacer(Modifier.width(6.dp))
+                Box(Modifier.clip(RoundedCornerShape(20.dp)).background(s.secondaryContainer).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                    Text(info.country, color = s.onSecondaryContainer, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        com.sanobld.laststats.ui.screens.detail.TitleBubble(info.displayName, if (info.realName.isNotEmpty()) "@${info.name}" else "")
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            M3NetImage(info.image.real, 72.dp, seed = username)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                if (info.country.isNotEmpty() && info.country != "None") Meta(Icons.Rounded.LocationOn, info.country)
-                if (info.registeredAt > 0) Meta(Icons.Rounded.CalendarMonth, L.memberSince(fmtDateDmy(info.registeredAt * 1000)))
-            }
+            M3NetImage(info.image.real, 52.dp, seed = username)
+            Spacer(Modifier.width(10.dp))
+            com.sanobld.laststats.ui.screens.detail.TitleBubble(info.displayName, if (info.realName.isNotEmpty()) "@${info.name}" else "")
+        }
+        Spacer(Modifier.height(4.dp))
+        if (info.registeredAt > 0) {
+            Spacer(Modifier.height(6.dp))
+            Meta(Icons.Rounded.CalendarMonth, L.memberSince(fmtDateDmy(info.registeredAt * 1000)))
         }
     }
 }

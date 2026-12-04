@@ -700,10 +700,12 @@ fun SettingsPageFrame(
 @Composable
 fun SettingsNote(icon: ImageVector, text: String, modifier: Modifier = Modifier, tone: Int = 0) {
     val scheme = MaterialTheme.colorScheme
-    val bg = if (tone == 0) scheme.tertiaryContainer.copy(alpha = 0.4f) else scheme.surfaceContainerHigh
-    val fg = if (tone == 0) scheme.onTertiaryContainer else scheme.onSurfaceVariant
+    // Solid colours: the see-through tint gave dark text on a dark pink (hard to read)
+    val bg = if (tone == 0) scheme.secondaryContainer else scheme.surfaceContainerHigh
+    val fg = if (tone == 0) scheme.onSecondaryContainer else scheme.onSurfaceVariant
     Row(
         modifier
+            .padding(top = 8.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(bg)

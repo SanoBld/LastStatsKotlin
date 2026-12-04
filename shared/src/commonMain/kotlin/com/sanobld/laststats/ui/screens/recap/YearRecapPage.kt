@@ -307,7 +307,7 @@ fun YearRecapPage(nav: NavController) {
     val ready = d != null && d.total > 0
     val s = if (bgMode == YrBg.Full) onImageScheme(base) else base
     val heroFg = if (heroBg == YrBg.Full) Color.White else base.onSurface
-    val pulse = rememberYrPulse(!LocalReducedMotion.current)
+    val pulse = rememberYrPulse(!LocalReducedMotion.current, preview)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(base.surface)) {
         val cardW = min(maxWidth.value - 56f, 320f).coerceIn(180f, 320f).dp
@@ -366,16 +366,7 @@ fun YearRecapPage(nav: NavController) {
                 ),
             ),
         )
-        if (!bgFull) CompositionLocalProvider(LocalYrPulse provides pulse) {
-            YrShapeField(
-                layout = if (ready && started) page else -1,
-                colors = listOf(
-                    base.primary.copy(alpha = 0.14f), base.tertiary.copy(alpha = 0.12f),
-                    base.secondary.copy(alpha = 0.12f), base.primaryContainer.copy(alpha = 0.5f),
-                ),
-                calm = !ready || !started,
-            )
-        }
+
         Crossfade(
             targetState = if (started) bgReq?.let { it to bgBand } else null,
             animationSpec = tween(450),
@@ -383,6 +374,21 @@ fun YearRecapPage(nav: NavController) {
             label = "yrBackdrop",
         ) { t ->
             if (t != null) YrBackdrop(t.first, t.second)
+        }
+        // Floating shapes, also over a full screen picture where they become see-through
+        CompositionLocalProvider(LocalYrPulse provides pulse) {
+            YrShapeField(
+                layout = if (ready && started) page else -1,
+                colors = if (bgFull && started) {
+                    listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.06f))
+                } else {
+                    listOf(
+                        base.primary.copy(alpha = 0.14f), base.tertiary.copy(alpha = 0.12f),
+                        base.secondary.copy(alpha = 0.12f), base.primaryContainer.copy(alpha = 0.5f),
+                    )
+                },
+                calm = !ready || !started,
+            )
         }
 
         CompositionLocalProvider(LocalYrPulse provides pulse) {

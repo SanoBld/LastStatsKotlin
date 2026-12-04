@@ -97,6 +97,12 @@
 - Dashboard: the profile picture and friends' pictures use their Material You shape only (no circle); stat cards all have the same height; global trends no longer show the same artist everywhere (one entry per artist, weekly Last.fm chart)
 - Black (OLED) theme: dark cards get a thin outline so their edges show
 - Long page titles (Achievements, Music compatibility) are no longer cut
+- Colours from the artwork: detail pages (and their 3D card) now really take their colours from the cover; "Colour from the music" now really follows the cover of the song playing (both options did nothing before)
+- Track player redone in Material You: tonal at rest, the accent colour while it plays, with a label (Play preview / Pause); the link buttons above are smaller so the player stays on screen
+- 3D card on track pages: its play button no longer draws a shadow on the cookie outline (main suspect of the crash when the card opens)
+- Lyrics unroll smoothly when opened and roll back up when closed
+- Friend profile pages built exactly like the artist, album and track pages: same hero and fade, type pill, title bubble, solid body, the same top bar when scrolling, favourite star at the top right
+- Year recap: the shapes and the vibrations follow the beat of the song (loudness and tempo read from the MP3, as in the original app); vibrations only on clear beats; the floating shapes stay over a full-screen picture, see-through
 - 3D card on track pages: the moving cover's player is fully guarded (released players, wrong thread), which crashed the app
 - Track page: the heart uses the official M3 circle / cookie shapes, and the play button shows its progress as a thin line instead of a lighter block; long titles scroll smoothly (marquee)
 - Friend profile pages: solid page colour under the header, solid rows with real artist and track pictures, a bar behind the back button when scrolling (same look as the artist, album and track pages)

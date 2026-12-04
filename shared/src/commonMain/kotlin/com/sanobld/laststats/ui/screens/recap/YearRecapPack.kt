@@ -143,7 +143,8 @@ internal fun YrPack(
     val pulse = LocalYrPulse.current
     val instant = LocalYrInstant.current
     val reduced = LocalReducedMotion.current
-    val haptic = LocalHapticFeedback.current
+    // App vibrations (the phone vibrator), like everywhere else
+    val haptic = com.sanobld.laststats.core.rememberHaptics()
     val scope = rememberCoroutineScope()
     val dens = LocalDensity.current
     val n = min(5, items.size)
@@ -169,11 +170,11 @@ internal fun YrPack(
         snapshotFlow { t.value }.collect { v ->
             while (dealt < small && v >= cardA(dealt) + CARD_LEN * 0.6f) {
                 dealt++
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                haptic(com.sanobld.laststats.core.M3Haptic.Selection)
             }
             if (!revealed && v >= (FLIP_A + FLIP_B) / 2) {
                 revealed = true
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                haptic(com.sanobld.laststats.core.M3Haptic.Heavy)
                 // #1 turned: its song starts and confetti falls (as in the original app)
                 com.sanobld.laststats.ui.components.showM3Confetti()
                 onReveal()
@@ -184,7 +185,7 @@ internal fun YrPack(
 
     fun openPack() {
         if (t.isRunning || t.value > 0f) return
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        haptic(com.sanobld.laststats.core.M3Haptic.Heavy)
         scope.launch {
             if (reduced) t.snapTo(1f) else t.animateTo(1f, tween(5600, easing = LinearEasing))
         }
@@ -198,7 +199,7 @@ internal fun YrPack(
         order = order.toMutableList().also { it[slot] = sel }
         sel = j
         YrPackMemory.picked[key] = j
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        haptic(com.sanobld.laststats.core.M3Haptic.Selection)
         onPick(items[j])
         scope.launch {
             if (reduced) swap.snapTo(1f) else {
@@ -278,7 +279,7 @@ internal fun YrPack(
                         val st = (p * 10).toInt()
                         if (st > cutStep) {
                             cutStep = st
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptic(com.sanobld.laststats.core.M3Haptic.Selection)
                         }
                         if (p >= 1f) openPack()
                     }
