@@ -354,7 +354,9 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
         loading = true
         error = null
         try {
-            LastFmService(apiKey = apiKey, username = username).getUserInfo()
+            // Always checked on Last.fm, even when the app still points at ListenBrainz
+            // (changing service): without this the check went to ListenBrainz ("User not found").
+            LfmInLb.allow { LastFmService(apiKey = apiKey, username = username).getUserInfo(username) }
                 ?: throw IllegalStateException(tx("ui_profile_not_found"))
 
             val wasLb = DataSource.lb
@@ -790,8 +792,8 @@ private fun ChoiceStep(onLb: () -> Unit, onLfm: () -> Unit, onBoth: () -> Unit, 
     ServiceTile(
         icon = Icons.Rounded.GraphicEq,
         title = "Last.fm",
-        badge = tx("svc_lfm_paid"),
-        warn = true,
+        badge = "",
+        warn = false,
         subtitle = tx("svc_lfm_s"),
         onClick = onLfm,
     )
@@ -1025,23 +1027,10 @@ private fun LfmStep(
     val draft = SetupDraft
 
     BackRow(onBack)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(scheme.errorContainer)
-            .padding(14.dp),
-    ) {
-        Icon(Icons.Outlined.Info, null, tint = scheme.onErrorContainer, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(tx("svc_lfm_note"), style = MaterialTheme.typography.bodySmall, color = scheme.onErrorContainer)
-    }
     Spacer(Modifier.height(14.dp))
     Text(tx("wl_title"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
     Spacer(Modifier.height(4.dp))
     Text(tx("wl_sub"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-    Spacer(Modifier.height(18.dp))
-    Text(tx("sm_key_s"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
     Spacer(Modifier.height(18.dp))
 
     SetupField(

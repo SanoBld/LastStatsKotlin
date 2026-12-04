@@ -72,7 +72,8 @@ fun FaqPage(nav: NavController) {
         for (it in items) FaqEntry(it.icon, it.question, it.answer)
         for (svc in services) {
             FaqHeader(tx("faq_${svc}_h"))
-            for (i in 1..5) {
+            // Last.fm: no questions 2 and 3 (paid API notes), as in the original app.
+            for (i in if (svc == "lfm") listOf(1, 4, 5) else (1..5).toList()) {
                 FaqEntry(
                     if (svc == "lfm") Icons.Rounded.HelpOutline else Icons.Rounded.HelpCenter,
                     tx("faq_${svc}_q$i"),
