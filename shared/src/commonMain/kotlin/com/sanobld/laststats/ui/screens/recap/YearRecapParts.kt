@@ -146,11 +146,13 @@ private fun typeIcon(type: String) = when (type) {
 
 /** Address of the picture of an item, through the same chain as the rest of the app. */
 internal suspend fun yrResolveUrl(type: String, name: String, artist: String): String = try {
-    when (type) {
+    val url = when (type) {
         "artists" -> ImageService.resolveArtist(name, null)
         "albums" -> ImageService.resolveAlbum(name, artist, null)
         else -> ImageService.resolveTrack(name, artist, null)
     }
+    // No cover for this song or album: the artist's picture, so a slide is never left without a picture
+    if (url.isEmpty() && type != "artists" && artist.isNotEmpty()) ImageService.resolveArtist(artist, null) else url
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
@@ -463,10 +465,10 @@ internal fun ScaleDownBox(width: androidx.compose.ui.unit.Dp, height: androidx.c
 
 /** One line of text that gets smaller until it fits. */
 @Composable
-private fun FitLine(text: String, color: Color, maxSize: Float, weight: FontWeight, modifier: Modifier = Modifier) {
+private fun FitLine(text: String, color: Color, maxSize: Float, weight: FontWeight, modifier: Modifier = Modifier, center: Boolean = false) {
     val measurer = rememberTextMeasurer()
     val base = LocalTextStyle.current
-    BoxWithConstraints(modifier) {
+    BoxWithConstraints(modifier, contentAlignment = if (center) Alignment.Center else Alignment.TopStart) {
         val maxPx = constraints.maxWidth
         val size = remember(text, maxPx, base) {
             var sz = maxSize
@@ -541,7 +543,7 @@ internal fun YrShareCard(
                     Spacer(Modifier.height(10.dp))
                     ScaleDownBox(332.dp, 452.dp) { slide?.invoke() }
                     Spacer(Modifier.height(14.dp))
-                    Box(Modifier.width(332.dp), contentAlignment = Alignment.CenterEnd) { ShareMark(markColor) }
+                    Box(Modifier.width(332.dp), contentAlignment = Alignment.Center) { ShareMark(markColor) }
                 }
             } else {
                 Column(Modifier.width(332.dp).fillMaxSize()) {
@@ -559,7 +561,7 @@ internal fun YrShareCard(
                         ShareList(tx("yr_top_tracks"), data.tracks, "tracks")
                         ShareList(tx("yr_top_albums"), data.albums, "albums")
                     }
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { ShareMark(markColor) }
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ShareMark(markColor) }
                 }
             }
         }
@@ -568,10 +570,11 @@ internal fun YrShareCard(
 
 @Composable
 private fun ShareHeader(name: String, title: String, c1: Color, c2: Color, size: Float) {
-    Column(Modifier.width(332.dp)) {
-        Text(name, color = c1, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // Centred, like the rest of the shared pictures
+    Column(Modifier.width(332.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(name, color = c1, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))
-        FitLine(title, c2, size, FontWeight.Black, Modifier.fillMaxWidth().height(26.dp))
+        FitLine(title, c2, size, FontWeight.Black, Modifier.fillMaxWidth().height(26.dp), center = true)
     }
 }
 

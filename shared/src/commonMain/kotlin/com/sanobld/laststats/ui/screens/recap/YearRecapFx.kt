@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -83,6 +84,9 @@ internal class YrPulse {
 
 internal val LocalYrPulse = staticCompositionLocalOf { YrPulse() }
 
+/** False when the person turned the story's vibrations off (⋮ menu). */
+internal val LocalYrHaptics = staticCompositionLocalOf { true }
+
 /** The page and the slide index each slide may read (teasers move on by themselves). */
 internal class YrNav(val current: () -> Int, val next: (Int) -> Unit)
 
@@ -95,11 +99,11 @@ internal val LocalYrPlay = staticCompositionLocalOf<(PvReq?) -> Unit> { {} }
 internal val LocalYrIndex = staticCompositionLocalOf { -1 }
 
 @Composable
-internal fun rememberYrPulse(enabled: Boolean, preview: YrPreview? = null): YrPulse {
+internal fun rememberYrPulse(enabled: Boolean, preview: YrPreview? = null, haptics: Boolean = true): YrPulse {
     val p = remember { YrPulse() }
     // Vibrations on the beats of the song (strong beats only), not at random
     val haptic = com.sanobld.laststats.core.rememberHaptics()
-    LaunchedEffect(enabled, preview) {
+    LaunchedEffect(enabled, preview, haptics) {
         if (!enabled) return@LaunchedEffect
         val start = withFrameNanos { it }
         var last = start
@@ -121,7 +125,7 @@ internal fun rememberYrPulse(enabled: Boolean, preview: YrPreview? = null): YrPu
                     val bi = beatIndexAt(track, pos)
                     if (bi >= 0 && bi != lastBeat) {
                         lastBeat = bi
-                        if (beatStrength(track, bi) > 0.55f && p.time - lastBuzzAt > 0.25f) {
+                        if (haptics && beatStrength(track, bi) > 0.55f && p.time - lastBuzzAt > 0.25f) {
                             lastBuzzAt = p.time
                             haptic(com.sanobld.laststats.core.M3Haptic.Selection)
                         }
@@ -326,35 +330,45 @@ internal fun YrBigNumber(s: ColorScheme, n: Int, shape: RoundedPolygon) {
 internal fun YrDisc(cover: String, playing: Boolean, progress: Float, ring: Color, s: ColorScheme, onTap: () -> Unit) {
     val pulse = LocalYrPulse.current
     val still = LocalReducedMotion.current
+    val k by androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0.9f, M3MotionSpring, label = "disc")
     Box(
-        Modifier.size(48.dp).m3Clickable(onTap, shape = CircleShape),
+        Modifier.size(56.dp).m3Clickable(onTap, shape = CircleShape),
         contentAlignment = Alignment.Center,
     ) {
+        // Progress of the song around the record
         Canvas(Modifier.fillMaxSize()) {
-            val w = 3.dp.toPx()
-            drawArc(ring.copy(alpha = 0.25f), 0f, 360f, false, topLeft = Offset(w / 2, w / 2),
-                size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w), style = Stroke(w))
-            drawArc(ring, -90f, 360f * progress.coerceIn(0f, 1f), false, topLeft = Offset(w / 2, w / 2),
-                size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+            val w = 4.dp.toPx()
+            val box = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+            drawArc(ring.copy(alpha = 0.22f), 0f, 360f, false, topLeft = Offset(w / 2, w / 2), size = box, style = Stroke(w))
+            drawArc(ring, -90f, 360f * progress.coerceIn(0f, 1f), false, topLeft = Offset(w / 2, w / 2), size = box, style = Stroke(w, cap = StrokeCap.Round))
         }
+        // The record: turns while it plays, beats lightly with the music
         Box(
-            Modifier.size(38.dp)
-                .graphicsLayer { if (playing && !still) rotationZ = (pulse.time * 40f) % 360f }
+            Modifier.size(44.dp)
+                .graphicsLayer {
+                    if (playing && !still) rotationZ = (pulse.time * 40f) % 360f
+                    val b = k * (1f + 0.04f * pulse.beat)
+                    scaleX = b
+                    scaleY = b
+                }
                 .clip(CircleShape).background(s.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            if (cover.isNotEmpty()) M3NetImage(url = cover, size = 38.dp, modifier = Modifier.fillMaxSize())
-            else Icon(Icons.Rounded.MusicNote, null, tint = s.onPrimaryContainer, modifier = Modifier.size(20.dp))
-            // Hole of the record
-            Box(Modifier.size(8.dp).clip(CircleShape).background(s.surface))
+            if (cover.isNotEmpty()) M3NetImage(url = cover, size = 44.dp, modifier = Modifier.fillMaxSize())
+            else Icon(Icons.Rounded.MusicNote, null, tint = s.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            Box(Modifier.size(9.dp).clip(CircleShape).background(s.surface))
         }
-        if (!playing) {
-            Box(Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(22.dp))
-            }
+        // Clear play / pause badge on the corner, always shown
+        Box(
+            Modifier.align(Alignment.BottomEnd).size(22.dp).clip(CircleShape).background(s.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = s.onPrimary, modifier = Modifier.size(15.dp))
         }
     }
 }
+
+private val M3MotionSpring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.55f, stiffness = 500f)
 
 /**
  * Material shapes floating along the edges, drifting and turning with the music

@@ -97,6 +97,12 @@
 - Dashboard: the profile picture and friends' pictures use their Material You shape only (no circle); stat cards all have the same height; global trends no longer show the same artist everywhere (one entry per artist, weekly Last.fm chart)
 - Black (OLED) theme: dark cards get a thin outline so their edges show
 - Long page titles (Achievements, Music compatibility) are no longer cut
+- Year recap: a short swipe (or a quick flick) changes slide, no need to drag half the screen
+- Year recap: the music fades in, and when a slide stays longer than the 30 s preview the song loops with a fade out / fade in; a slide whose song has no preview keeps the previous song instead of going silent; a slide without a cover shows the artist's picture
+- Year recap: vibrations can be turned off in the ⋮ menu; the Share button sits at the top in the middle; clearer play / pause disc (bigger, progress ring, play / pause badge)
+- Year recap summary card fits again with a large system font (same size as the shared picture); its header is centred
+- Shared pictures: title, footer and content centred; stat tiles always fit their text
+- Artist page: popular tracks, latest songs and top albums show their pictures
 - Licences: full open-source page (app, every library, fonts, code and design credits, data sources with their terms), updated legal notice and NOTICE file
 - Artist, album and track pages show their sources at the bottom (data, cover, preview, animated cover, lyrics, bio), like the original app; the 3D card back and the share picture show them too
 - Friend profile: back and favourite star glued top left, like the original app

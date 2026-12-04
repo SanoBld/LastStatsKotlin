@@ -43,12 +43,20 @@ private class ExoPreviewPlayer : PreviewPlayer {
         })
         player.setMediaItem(MediaItem.fromUri(url))
         player.prepare()
+        player.volume = vol
         player.playWhenReady = true
         return player
     }
 
     override fun pause() {
         runCatching { exo?.playWhenReady = false }
+    }
+
+    private var vol = 1f
+
+    override fun setVolume(v: Float) {
+        vol = v.coerceIn(0f, 1f)
+        runCatching { exo?.volume = vol }
     }
 
     override fun resume() {

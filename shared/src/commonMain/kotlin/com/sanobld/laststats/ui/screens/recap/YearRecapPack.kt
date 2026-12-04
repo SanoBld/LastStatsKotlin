@@ -144,7 +144,9 @@ internal fun YrPack(
     val instant = LocalYrInstant.current
     val reduced = LocalReducedMotion.current
     // App vibrations (the phone vibrator), like everywhere else
-    val haptic = com.sanobld.laststats.core.rememberHaptics()
+    val buzz = com.sanobld.laststats.core.rememberHaptics()
+    val hapticsOn = LocalYrHaptics.current
+    val haptic: (com.sanobld.laststats.core.M3Haptic) -> Unit = { if (hapticsOn) buzz(it) }
     val scope = rememberCoroutineScope()
     val dens = LocalDensity.current
     val n = min(5, items.size)

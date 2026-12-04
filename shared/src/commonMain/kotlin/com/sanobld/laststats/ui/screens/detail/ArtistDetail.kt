@@ -46,13 +46,14 @@ fun ArtistSections(model: DetailModel) {
                     ItemTile(
                         i, t.name, t.album, if (plays > 0) fmtCompact(plays) else "", t.image.real,
                         if (max > 0) plays.toFloat() / max else null,
+                        type = "tracks", artist = model.name,
                     ) { DetailLauncher.open("tracks", t.name, model.name) }
                     }
                 }
             } else {
                 model.recentSongs.forEachIndexed { i, t ->
                     com.sanobld.laststats.ui.theme.M3Reveal(delayMs = (i * 35).coerceAtMost(300)) {
-                    ItemTile(i, t.name, t.album, releaseDay(t.date), t.image, null) {
+                    ItemTile(i, t.name, t.album, releaseDay(t.date), t.image, null, type = "tracks", artist = model.name) {
                         DetailLauncher.open("tracks", t.name, model.name)
                     }
                     }
@@ -67,7 +68,7 @@ fun ArtistSections(model: DetailModel) {
             val max = model.topAlbums.maxOf { it.playCount }
             model.topAlbums.forEachIndexed { i, a ->
                 com.sanobld.laststats.ui.theme.M3Reveal(delayMs = (i * 35).coerceAtMost(300)) {
-                ItemTile(i, a.name, "", if (a.playCount > 0) fmtCompact(a.playCount) else "", a.image.real, if (max > 0) a.playCount.toFloat() / max else null) {
+                ItemTile(i, a.name, "", if (a.playCount > 0) fmtCompact(a.playCount) else "", a.image.real, if (max > 0) a.playCount.toFloat() / max else null, type = "albums", artist = model.name) {
                     DetailLauncher.open("albums", a.name, model.name)
                 }
                 }

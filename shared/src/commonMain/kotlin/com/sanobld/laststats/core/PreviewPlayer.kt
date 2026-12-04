@@ -22,6 +22,9 @@ interface PreviewPlayer {
     /** The stream could not be played. */
     val failed: Boolean
 
+    /** Sound level 0..1 (fade in / fade out). Platforms without it ignore it. */
+    fun setVolume(v: Float) {}
+
     /** Frees the decoder. The player cannot be used after this. */
     fun release()
 }

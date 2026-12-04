@@ -58,6 +58,7 @@ internal class YrPreview {
     /** Stops what plays and clears the title. */
     fun stop() {
         token++
+        looping = false
         current = null
         pulse = null
         title = ""
@@ -77,12 +78,24 @@ internal class YrPreview {
     suspend fun playFor(req: PvReq?) {
         // The next slide plays the same song: let it run instead of restarting it
         if (req != null && req == current && started) return
+        if (req == null) {
+            stop()
+            return
+        }
+        // Looks the new song up first: when it has no preview, the current song keeps playing
+        // (a slide is never silent because one song is missing)
+        val before = token
+        val res = lookup(req)
+        if (before != token) return
+        if (res == null) {
+            if (!started) {
+                current = req
+            }
+            return
+        }
         stop()
         current = req
-        if (req == null) return
         val tok = token
-        val res = lookup(req) ?: return
-        if (tok != token) return
         title = res.title
         cover = res.cover
         pulse = pulseCache[res.url]
@@ -110,10 +123,18 @@ internal class YrPreview {
         startUrl(res.url)
     }
 
+    private var startedAtMs = 0L
+    private var looping = false
+
+    private fun nowMs() = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+
     private fun startUrl(url: String) {
         val p = player ?: createPreviewPlayer().also { player = it }
         lastUrl = url
+        // Starts silent, then fades in (see poll)
+        p.setVolume(0f)
         p.load(url)
+        startedAtMs = nowMs()
         started = true
         playing = true
     }
@@ -146,8 +167,24 @@ internal class YrPreview {
         val p = player ?: return
         if (!started) return
         val d = p.durationMs
-        progress = if (d > 0) (p.positionMs.toFloat() / d).coerceIn(0f, 1f) else 0f
+        val pos = p.positionMs
+        progress = if (d > 0) (pos.toFloat() / d).coerceIn(0f, 1f) else 0f
+        // The slide stays longer than the 30 s preview: the song loops, fading out then back in
+        if (p.ended && !userPaused && !p.failed) {
+            val url = lastUrl
+            if (url != null) {
+                looping = true
+                startUrl(url)
+                return
+            }
+        }
         playing = !userPaused && !p.ended && !p.failed
+        if (!playing) return
+        val fadeIn = ((nowMs() - startedAtMs) / (if (looping) 1500f else 1200f)).coerceIn(0f, 1f)
+        val fadeOut = if (d > 0) ((d - pos) / 1800f).coerceIn(0f, 1f) else 1f
+        // Eased, so the sound grows and leaves softly
+        val v = minOf(fadeIn, fadeOut)
+        p.setVolume(v * v * (3f - 2f * v))
     }
 
     fun release() {

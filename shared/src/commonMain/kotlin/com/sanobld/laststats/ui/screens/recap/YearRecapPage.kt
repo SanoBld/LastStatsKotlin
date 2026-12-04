@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.recap
 
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -217,7 +218,8 @@ fun YearRecapPage(nav: NavController) {
     LaunchedEffect(Unit) {
         while (true) {
             preview.poll()
-            delay(200)
+            // Often enough for smooth fades (in at the start, out and back in when the song loops)
+            delay(60)
         }
     }
 
@@ -307,7 +309,8 @@ fun YearRecapPage(nav: NavController) {
     val ready = d != null && d.total > 0
     val s = if (bgMode == YrBg.Full) onImageScheme(base) else base
     val heroFg = if (heroBg == YrBg.Full) Color.White else base.onSurface
-    val pulse = rememberYrPulse(!LocalReducedMotion.current, preview)
+    val yrHaptics by settings.collectAsState(Prefs.yearHaptics)
+    val pulse = rememberYrPulse(!LocalReducedMotion.current, preview, yrHaptics)
 
     BoxWithConstraints(Modifier.fillMaxSize().background(base.surface)) {
         val cardW = min(maxWidth.value - 56f, 320f).coerceIn(180f, 320f).dp
@@ -391,7 +394,7 @@ fun YearRecapPage(nav: NavController) {
             )
         }
 
-        CompositionLocalProvider(LocalYrPulse provides pulse) {
+        CompositionLocalProvider(LocalYrPulse provides pulse, LocalYrHaptics provides yrHaptics) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 // Story segments
                 if (ready && started) {
@@ -408,30 +411,43 @@ fun YearRecapPage(nav: NavController) {
                         }
                     }
                 }
-                // Disc (now playing) on the left, menu and close on the right
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, end = 8.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                // Disc (now playing) on the left, share in the middle, menu and close on the right
+                Box(Modifier.fillMaxWidth().height(60.dp).padding(start = 12.dp, end = 8.dp)) {
                     if (ready && started && preview.title.isNotEmpty()) {
-                        YrDisc(preview.cover, preview.playing, preview.progress, if (onImg) Color.White else base.primary, base) { preview.toggle() }
-                        Spacer(Modifier.weight(1f))
-                    } else {
-                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.align(Alignment.CenterStart)) {
+                            YrDisc(preview.cover, preview.playing, preview.progress, if (onImg) Color.White else base.primary, base) { preview.toggle() }
+                        }
                     }
+                    if (ready && started && !last) {
+                        FilledTonalButton(
+                            onClick = { if (job == null) job = ShareJob.Slide(page) },
+                            enabled = job == null,
+                            modifier = Modifier.align(Alignment.Center),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+                        ) {
+                            Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(L.commonShare, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
                     if (ready && started && !last) {
                         Box {
                             var menu by remember { mutableStateOf(false) }
                             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, null, tint = topFg) }
                             DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(20.dp)) {
+                                // Vibrations of the story (beats, cards) on or off
                                 DropdownMenuItem(
-                                    text = { Text(L.commonShare) },
-                                    leadingIcon = { Icon(Icons.Rounded.IosShare, null) },
-                                    enabled = job == null,
-                                    onClick = {
-                                        menu = false
-                                        job = ShareJob.Slide(page)
+                                    text = { Text(tx("yr_vibrations")) },
+                                    leadingIcon = { Icon(Icons.Rounded.Vibration, null) },
+                                    trailingIcon = {
+                                        androidx.compose.material3.Switch(
+                                            checked = yrHaptics,
+                                            onCheckedChange = { settings.put(Prefs.yearHaptics, it) },
+                                            modifier = Modifier.height(24.dp),
+                                        )
                                     },
+                                    onClick = { settings.put(Prefs.yearHaptics, !yrHaptics) },
                                 )
                                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                                 for (m in YrBg.entries) {
@@ -461,6 +477,7 @@ fun YearRecapPage(nav: NavController) {
                         }
                     }
                     FilledTonalIconButton(onClick = { nav.pop() }) { Icon(Icons.Rounded.Close, null) }
+                    }
                 }
 
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -515,7 +532,16 @@ fun YearRecapPage(nav: NavController) {
                                         }
                                     },
                                 ) {
-                                    VerticalPager(pagerState, Modifier.fillMaxSize(), beyondViewportPageCount = 0) { i ->
+                                    VerticalPager(
+                                        pagerState, Modifier.fillMaxSize(), beyondViewportPageCount = 0,
+                                        // A short swipe is enough to change slide (like a story): 15 % of the
+                                        // screen or a quick flick, instead of half the screen
+                                        flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
+                                            state = pagerState,
+                                            snapPositionalThreshold = 0.15f,
+                                            snapAnimationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f),
+                                        ),
+                                    ) { i ->
                                         // Slides start their animations only once reached
                                         val reached = i <= visited || i == pagerState.targetPage
                                         Box(
@@ -597,7 +623,10 @@ private fun SummaryBlock(
     val base = MaterialTheme.colorScheme
     val scale = cardW.value / 360f
     Box(Modifier.size(cardW, cardW * 16f / 9f), contentAlignment = Alignment.Center) {
+        // Same text size as the shared picture (font scale 1): with a bigger system font the card no longer fits
+        val dens = LocalDensity.current
         Box(Modifier.requiredSize(360.dp, 640.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
+            CompositionLocalProvider(LocalDensity provides Density(dens.density, 1f)) {
             YrShareCard(
                 year = year, username = username, data = d, hours = yrHours(d.total),
                 photo = if (sumBg == "profile") photo else null,
@@ -606,6 +635,7 @@ private fun SummaryBlock(
                 heroCover = false,
                 slide = null,
             )
+            }
         }
     }
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {

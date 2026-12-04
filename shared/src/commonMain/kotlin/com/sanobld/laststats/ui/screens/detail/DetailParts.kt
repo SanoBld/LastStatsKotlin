@@ -344,12 +344,14 @@ fun ItemTile(
     imageUrl: String,
     fraction: Float?,
     type: String = "",
+    /** Artist used to find the picture when [subtitle] is not the artist (an album name, say). */
+    artist: String? = null,
     onClick: () -> Unit,
 ) {
     val s = MaterialTheme.colorScheme
     // Missing pictures (Last.fm gives none for artists) are looked up like everywhere else
     val shown = if (type.isNotEmpty()) {
-        com.sanobld.laststats.ui.components.rememberResolvedImage(type, title, subtitle, imageUrl).value
+        com.sanobld.laststats.ui.components.rememberResolvedImage(type, title, artist ?: subtitle, imageUrl).value
     } else {
         imageUrl
     }

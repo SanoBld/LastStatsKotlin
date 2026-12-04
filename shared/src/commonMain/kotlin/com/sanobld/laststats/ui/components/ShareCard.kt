@@ -120,15 +120,18 @@ fun ShareTile(label: String, value: String, modifier: Modifier = Modifier, k: Fl
         modifier
             .clip(RoundedCornerShape((18f * k).dp))
             .background(s.primaryContainer.copy(alpha = 0.7f))
-            .padding(vertical = (10f * k).dp, horizontal = (6f * k).dp),
+            .padding(vertical = (6f * k).dp, horizontal = (6f * k).dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
+        // Tight line heights: the number and its label always fit in the tile
         Text(
             value,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = s.onPrimaryContainer,
             fontSize = (18f * k).sp,
+            lineHeight = (20f * k).sp,
             fontWeight = FontWeight.Black,
         )
         Spacer(Modifier.height((2f * k).dp))
@@ -153,6 +156,7 @@ private fun FitLabel(text: String, color: Color, sizeSp: Float) {
             textAlign = TextAlign.Center,
             color = color,
             fontSize = size.sp,
+            lineHeight = (size * 1.15f).sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -187,7 +191,7 @@ fun ShareCardFrame(
             Blob(s.primary.copy(alpha = 0.12f), 330f * k, Alignment.TopEnd, 90f * k, -90f * k)
             Blob(s.tertiary.copy(alpha = 0.11f), 300f * k, Alignment.BottomStart, -80f * k, 110f * k, lobes = 12)
             Blob(s.secondary.copy(alpha = 0.08f), 220f * k, Alignment.TopEnd, 120f * k, 520f * k, lobes = 6, amplitude = 0.12f)
-            Column(Modifier.padding((64f * k).dp, (64f * k).dp, (64f * k).dp, (56f * k).dp)) {
+            Column(Modifier.padding((64f * k).dp, (64f * k).dp, (64f * k).dp, (56f * k).dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ShareMark(s.onSurfaceVariant, k = markK)
                     Spacer(Modifier.weight(1f))
@@ -224,7 +228,7 @@ fun ShareCardFrame(
         Box(Modifier.clip(RoundedCornerShape((40f * k).dp)).background(s.surfaceContainerHigh)) {
             Blob(s.primary.copy(alpha = 0.10f), 240f * k, Alignment.TopEnd, 70f * k, -70f * k)
             Blob(s.tertiary.copy(alpha = 0.10f), 220f * k, Alignment.BottomStart, -60f * k, 90f * k, lobes = 12)
-            Column(Modifier.padding((36f * k).dp)) {
+            Column(Modifier.padding((36f * k).dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ShareMark(s.onSurfaceVariant, k = markK)
                     Spacer(Modifier.weight(1f))
@@ -272,13 +276,14 @@ private fun TitleText(text: String, sizeSp: Float, color: Color) {
             lineHeight = (sizeSp * 1.1f).sp,
             letterSpacing = (-0.5f).sp,
             color = color,
+            textAlign = TextAlign.Center,
         ),
     )
 }
 
 @Composable
 private fun FooterText(text: String, sizeSp: Float, color: Color) {
-    Text(text, fontSize = sizeSp.sp, fontWeight = FontWeight.SemiBold, color = color)
+    Text(text, fontSize = sizeSp.sp, fontWeight = FontWeight.SemiBold, color = color, textAlign = TextAlign.Center)
 }
 
 /** A blob anchored to a corner. [dx] and [dy] move it in dp (positive = right and down). */
