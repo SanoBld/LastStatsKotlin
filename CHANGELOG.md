@@ -30,6 +30,14 @@
 -->
 
 
+## fix23
+- Friends of Last.fm and ListenBrainz together (option in Connections): a friend only on the second service is shown with its tag and its page reads that service.
+- Same name on both services: the app asks whether it is the same person (yes links them, no is remembered).
+- Manual link from a friend's page ("Link to a ListenBrainz / Last.fm account"), or unlink.
+- Connections: the two-service options in one settings group; merge page years shown as settings rows.
+- Recap: the hero background choice is kept between visits.
+- Links and friend choices are saved in backups.
+
 ## fix22
 - Spotify login: white page while it loads, and the reason is shown when the page cannot load.
 - First login: option to use your own Last.fm API key and secret (the built-in key stays the default).

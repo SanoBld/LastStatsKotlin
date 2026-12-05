@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.MergeType
 import androidx.compose.material.icons.rounded.Logout
@@ -139,18 +140,37 @@ fun ConnectionsPage(nav: NavController, username: String) {
             },
         )
         if (both) {
-            // New plays of the second service join the history at each sync (moved here from the API page)
+            // Options of the two services together, in one group like the other settings
             var mergeOn by remember { mutableStateOf(DataSource.merge) }
-            SettingSwitchRow(
-                icon = Icons.Rounded.MergeType,
-                title = tx("lfm_merge_t"),
-                subtitle = tx("lfm_merge_note"),
-                value = mergeOn,
-                onChanged = {
-                    DataSource.setMerge(settings, it)
-                    mergeOn = it
-                },
-            )
+            var friendsOn by remember { mutableStateOf(settings.get(Prefs.friendsCombine)) }
+            SettingsSection(tx("conn_both_section")) {
+                row {
+                    // New plays of the second service join the history at each sync
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.MergeType,
+                        title = tx("lfm_merge_t"),
+                        subtitle = tx("lfm_merge_note"),
+                        value = mergeOn,
+                        onChanged = {
+                            DataSource.setMerge(settings, it)
+                            mergeOn = it
+                        },
+                    )
+                }
+                row {
+                    // Friends of both services in one list (the same person is proposed to be shown once)
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.Group,
+                        title = tx("fl_combine_t"),
+                        subtitle = tx("fl_combine_s"),
+                        value = friendsOn,
+                        onChanged = {
+                            settings.put(Prefs.friendsCombine, it)
+                            friendsOn = it
+                        },
+                    )
+                }
+            }
         }
         if (askOff) {
             androidx.compose.material3.AlertDialog(

@@ -244,7 +244,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
     var visited by remember { mutableStateOf(0) }
 
     var bgMode by remember { mutableStateOf(YrBg.from(settings.get(Prefs.yearBg), YrBg.Full)) }
-    var heroBg by remember { mutableStateOf(YrBg.from(settings.get(Prefs.yearBg), YrBg.Full)) }
+    var heroBg by remember { mutableStateOf(YrBg.from(settings.get(Prefs.yearHeroBg).ifEmpty { settings.get(Prefs.yearBg) }, YrBg.Full)) }
     var sumBg by remember { mutableStateOf(settings.get(Prefs.yearSumBg).ifEmpty { "cover" }) }
 
     var pageCount by remember { mutableStateOf(1) }

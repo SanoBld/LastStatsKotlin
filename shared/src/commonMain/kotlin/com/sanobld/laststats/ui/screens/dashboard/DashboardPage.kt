@@ -584,6 +584,22 @@ private fun FriendsRow(friends: List<FriendEntry>) {
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    // Which service: a friend of the second service, or the same person on both
+                    val lbMain = com.sanobld.laststats.core.DataSource.lb
+                    val tag = when {
+                        f.alsoAs.isNotEmpty() -> "Last.fm + ListenBrainz"
+                        f.source == "other" -> if (lbMain) "Last.fm" else "ListenBrainz"
+                        else -> ""
+                    }
+                    if (tag.isNotEmpty()) {
+                        Text(
+                            tag, Modifier.padding(top = 3.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                                .background(if (listening) scheme.onPrimary.copy(alpha = 0.18f) else scheme.secondaryContainer)
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                            style = MaterialTheme.typography.labelSmall, color = if (listening) scheme.onPrimary else scheme.onSecondaryContainer,
+                            maxLines = 1,
+                        )
+                    }
                     // ListenBrainz gives no play count for friends: nothing rather than "0 plays".
                     if (f.playCount > 0) {
                         Text(

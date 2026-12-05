@@ -133,7 +133,7 @@ object BackupService {
         "ls_auto_update_check", "ls_beta_channel", "ls_scrobble_sync_enabled", "ls_scrobble_sync_freq_hours",
     )
 
-    private val profileKeys = setOf("ls_fav_profiles", "ls_fav_friends")
+    private val profileKeys = setOf("ls_fav_profiles", "ls_fav_friends", "ls_friends_combine", "ls_friend_links", "ls_friend_links_no")
 
     private val loginKeys = setOf(
         "ls_apikey", "ls_username", "ls_accounts", "ls_active_account", "ls_lb_token", "ls_lb_username",
@@ -146,7 +146,7 @@ object BackupService {
     /** Settings stored as a JSON array text here, and written as a real array in the file (same as the old app). */
     private val listKeys = setOf(
         "ls_section_order", "ls_stat_cards", "ls_discover_sources", "ls_discover_solo", "ls_fav_profiles",
-        "ls_fav_friends", "ls_recent_items", "ls_recent_searches", "ls_news_seen",
+        "ls_fav_friends", "ls_friend_links", "ls_friend_links_no", "ls_recent_items", "ls_recent_searches", "ls_news_seen",
     )
 
     private val json = Json { ignoreUnknownKeys = true }

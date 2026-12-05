@@ -58,6 +58,11 @@ class LastFmService(
     val username: String,
     val secret: String = "",
     val sessionKey: String = "",
+    /**
+     * Which service answers, whatever the app's main one is: "" = the main one, "lb" = always
+     * ListenBrainz, "lfm" = always Last.fm. Used for the second account (friends, profiles).
+     */
+    val route: String = "",
 ) {
     companion object {
         private const val HOST = "ws.audioscrobbler.com"
@@ -83,7 +88,8 @@ class LastFmService(
     }
 
     private suspend fun call(params: Map<String, String>): JsonElement {
-        if (DataSource.lb && !LfmInLb.active()) {
+        if (route == "lb") return LbRouting.call(params, username)
+        if (route != "lfm" && DataSource.lb && !LfmInLb.active()) {
             // ListenBrainz mode: public facts about artists, albums and songs (listeners, plays,
             // bio, tags, similar...) still come from Last.fm with a built-in key, so both modes
             // show the same data. ListenBrainz answers when Last.fm cannot.
@@ -130,7 +136,7 @@ class LastFmService(
     }
 
     private suspend fun get(params: Map<String, String>, key: String): JsonElement {
-        if (DataSource.lb && !LfmInLb.active()) throw Exception("Last.fm is disabled in ListenBrainz mode")
+        if (route != "lfm" && DataSource.lb && !LfmInLb.active()) throw Exception("Last.fm is disabled in ListenBrainz mode")
         if (!InternalKeys.enabled && InternalKeys.isInternal(key)) throw Exception(tx("lbl_key_needed"))
         val url = ApiHttp.url(HOST, PATH, params + mapOf("api_key" to key, "format" to "json"))
         var res = ApiHttp.get(url, keyLabel = keyLabel(key), timeoutMs = TIMEOUT_MS)
@@ -170,7 +176,7 @@ class LastFmService(
     }
 
     private suspend fun callSigned(params: Map<String, String>, post: Boolean = false): JsonElement {
-        if (DataSource.lb) return LbRouting.callSigned(params, apiKey)
+        if (route == "lb" || (route != "lfm" && DataSource.lb)) return LbRouting.callSigned(params, apiKey)
         val base = params + ("api_key" to apiKey)
         val full = base + mapOf("api_sig" to sign(base), "format" to "json")
         val res = if (post) {

@@ -201,7 +201,8 @@ fun ProfilePage(username: String, nav: NavController) {
     val syncing by AppContainer.instance.friendsLibrary.syncing.collectFlowAsState()
     LaunchedEffect(username, service, attempt) {
         loading = true
-        data = loadProfile(service, username)
+        // A friend found only on the second service is read from that service
+        data = loadProfile(FriendsRepository.serviceFor(username, service), username)
         loading = false
     }
     LaunchedEffect(username, service) {
@@ -305,6 +306,25 @@ fun ProfilePage(username: String, nav: NavController) {
                             Spacer(Modifier.width(8.dp))
                             Text(tx("ui_compare_music_taste"), color = s.onSecondaryContainer, fontWeight = FontWeight.Bold)
                         }
+                    }
+                    // Both services connected: say this friend is the same person on the other one
+                    if (com.sanobld.laststats.core.DataSource.canMerge(AppContainer.instance.settings)) {
+                        var linkOpen by remember { mutableStateOf(false) }
+                        M3TonalButton(
+                            onClick = { linkOpen = true },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth(),
+                            color = s.surfaceContainerHigh,
+                            radius = M3Corners.all(28.dp),
+                            height = 48.dp,
+                        ) {
+                            val linked = FriendsRepository.links()[username.lowercase()]
+                            Text(
+                                if (linked != null) "@$linked · " + (if (com.sanobld.laststats.core.DataSource.lb) "Last.fm" else "ListenBrainz")
+                                else tx("fl_link_t", mapOf("other" to if (com.sanobld.laststats.core.DataSource.lb) "Last.fm" else "ListenBrainz")),
+                                Modifier.align(Alignment.Center), color = s.onSurface, fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (linkOpen) FriendLinkDialog(username) { linkOpen = false }
                     }
                 }
                 if (syncing.contains(username.lowercase())) {

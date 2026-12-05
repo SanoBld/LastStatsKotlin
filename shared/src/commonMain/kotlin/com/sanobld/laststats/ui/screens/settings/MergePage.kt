@@ -146,26 +146,29 @@ fun MergePage(nav: NavController) {
                     if (found == 0) tx("merge_nothing") else tx("merge_found", mapOf("n" to "$found", "other" to other)),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                 )
-                for (y in years.sortedByDescending { it.year }) {
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainer)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = y.picked, onCheckedChange = { y.picked = it }, enabled = y.missing.isNotEmpty())
-                        Spacer(Modifier.width(6.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("${y.year}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(
-                                tx("merge_year", mapOf("main" to main, "n" to "${y.mainCount}", "m" to "${y.missing.size}", "other" to other)),
-                                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
-                            )
-                        }
-                        if (y.missing.isNotEmpty()) {
-                            Text(
-                                "+${y.missing.size}",
-                                color = scheme.onPrimaryContainer, fontWeight = FontWeight.Black,
-                                modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.primaryContainer).padding(horizontal = 10.dp, vertical = 4.dp),
+                // One row per year, grouped like the other settings; tap a row to tick or untick it
+                val sorted = years.sortedByDescending { it.year }
+                SettingsSection(tx("merge_years")) {
+                    for (y in sorted) {
+                        row {
+                            SettingTile(
+                                title = "${y.year}",
+                                icon = Icons.Rounded.MergeType,
+                                subtitle = tx("merge_year", mapOf("main" to main, "n" to "${y.mainCount}", "m" to "${y.missing.size}", "other" to other)),
+                                enabled = y.missing.isNotEmpty(),
+                                trailing = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (y.missing.isNotEmpty()) {
+                                            Text(
+                                                "+${y.missing.size}",
+                                                color = scheme.onPrimaryContainer, fontWeight = FontWeight.Black,
+                                                modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.primaryContainer).padding(horizontal = 10.dp, vertical = 4.dp),
+                                            )
+                                        }
+                                        Checkbox(checked = y.picked, onCheckedChange = { y.picked = it }, enabled = y.missing.isNotEmpty())
+                                    }
+                                },
+                                onClick = if (y.missing.isEmpty()) null else ({ y.picked = !y.picked }),
                             )
                         }
                     }

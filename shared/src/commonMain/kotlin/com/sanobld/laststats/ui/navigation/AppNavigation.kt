@@ -86,6 +86,8 @@ private fun MainHost() {
         com.sanobld.laststats.ui.screens.folders.FolderSheetHost(nav)
         // After a login with one service: "also connect the other one?"
         com.sanobld.laststats.ui.screens.settings.OtherServicePromptHost(nav)
+        // Same friend name on both services: "same person?"
+        com.sanobld.laststats.ui.screens.profile.FriendLinkPromptHost()
         Box(Modifier.fillMaxSize()) {
             // Under an opaque page the tabs are neither drawn nor animated (saves GPU and battery).
             val covered = nav.coverIndex >= 0

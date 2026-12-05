@@ -117,6 +117,15 @@ object Prefs {
     // ── Friends, favorites, search ───────────────────────────────────────────
     val favProfiles = ListPref("ls_fav_profiles")
     val favFriends = ListPref("ls_fav_friends")
+
+    /** Friends of both services shown together (Last.fm + ListenBrainz connected). */
+    val friendsCombine = BoolPref("ls_friends_combine", false)
+
+    /** Same person on both services: "mainName|otherName" (chosen or accepted by the person). */
+    val friendLinks = ListPref("ls_friend_links")
+
+    /** Pairs with the same name the person said are not the same person ("mainName|otherName"). */
+    val friendLinksNo = ListPref("ls_friend_links_no")
     val recentItems = ListPref("ls_recent_items")
     val recentSearches = ListPref("ls_recent_searches")
     val musicPlatform = StringPref("ls_music_platform") // comma list of spotify | ytmusic | other | all
