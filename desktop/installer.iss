@@ -9,6 +9,10 @@
 
 #define MyAppExeName "LastStats.exe"
 #define MyAppVersion GetEnv("APP_VERSION")
+#define MyAppArch GetEnv("APP_ARCH")
+#if MyAppArch == ""
+  #define MyAppArch "x64"
+#endif
 #if MyAppVersion == ""
   #define MyAppVersion "0.0.0-dev"
 #endif
@@ -22,7 +26,11 @@ AppPublisherURL=https://github.com/SanoBld/LastStats-App
 DefaultDirName={autopf}\LastStats
 DefaultGroupName=LastStats
 UninstallDisplayIcon={app}\{#MyAppExeName}
+#if MyAppArch == "arm64"
+OutputBaseFilename=LastStats-Setup-arm64
+#else
 OutputBaseFilename=LastStats-Setup
+#endif
 OutputDir=installer_output
 Compression=lzma
 SolidCompression=yes
@@ -35,8 +43,13 @@ PrivilegesRequiredOverridesAllowed=dialog
 CloseApplications=yes
 RestartApplications=yes
 VersionInfoDescription=LastStats installer
+#if MyAppArch == "arm64"
+ArchitecturesInstallIn64BitMode=arm64
+ArchitecturesAllowed=arm64
+#else
 ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
+#endif
 
 [Languages]
 Name: "english";           MessagesFile: "compiler:Default.isl"
