@@ -23,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -136,7 +138,17 @@ fun M3PillButton(
         if (active) scheme.primary else scheme.secondaryContainer, M3Motion.effectsFast(), label = "bg",
     )
     val fg = if (active) scheme.onPrimary else scheme.onSecondaryContainer
-    val fill by animateFloatAsState(progress.coerceIn(0f, 1f), M3Motion.effectsFast(), label = "fill")
+    // The player reports its position a few times a second: a linear glide as long as one report
+    // makes the fill move smoothly; a jump back (restart) snaps with a spring
+    val target = progress.coerceIn(0f, 1f)
+    var lastTarget by remember { mutableStateOf(target) }
+    val forward = target >= lastTarget
+    androidx.compose.runtime.SideEffect { lastTarget = target }
+    val fill by animateFloatAsState(
+        target,
+        if (forward) androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.LinearEasing) else M3Motion.effectsFast(),
+        label = "fill",
+    )
     Box(
         Modifier
             .fillMaxWidth()
@@ -189,30 +201,14 @@ fun M3PillButton(
         }
         // Progress fills the whole pill from the left (as before), clipped by the pill's shape
         if (fill > 0f) {
-            // While it plays, the edge of the fill is a moving wave (still edge when motion is reduced)
-            val wave = androidx.compose.animation.core.rememberInfiniteTransition(label = "wave")
-            val ph by wave.animateFloat(
-                0f, 6.2832f,
-                androidx.compose.animation.core.infiniteRepeatable<Float>(androidx.compose.animation.core.tween<Float>(1400, easing = androidx.compose.animation.core.LinearEasing)),
-                label = "ph",
+            // Progress fills the whole pill from the left, clipped by the pill's shape
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .fillMaxWidth(fill)
+                    .background(fg.copy(alpha = 0.2f)),
             )
-            val amp by animateFloatAsState(if (active && !reduced) 1f else 0f, M3Motion.effectsFast(), label = "amp")
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val edge = size.width * fill
-                val a = 5.dp.toPx() * amp
-                val path = androidx.compose.ui.graphics.Path()
-                path.moveTo(0f, 0f)
-                path.lineTo(edge, 0f)
-                val steps = 24
-                for (i in 0..steps) {
-                    val y = size.height * i / steps
-                    val x = edge + a * kotlin.math.sin(ph + y / size.height * 6.2832f * 1.2f)
-                    path.lineTo(x, y)
-                }
-                path.lineTo(0f, size.height)
-                path.close()
-                drawPath(path, fg.copy(alpha = 0.2f))
-            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             M3Switcher(if (busy) null else icon, durationMs = 250) { ic ->
@@ -226,14 +222,6 @@ fun M3PillButton(
             if (label != null) {
                 androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
                 androidx.compose.material3.Text(label, color = fg, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
-            }
-            // Small dancing bars while the song plays
-            androidx.compose.animation.AnimatedVisibility(
-                visible = active && !busy,
-                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(),
-                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkHorizontally(),
-            ) {
-                Row(Modifier.padding(start = 12.dp)) { PlayingBars(fg, still = reduced) }
             }
         }
     }
@@ -252,33 +240,6 @@ fun M3ActionRow(
         if (circle != null && pill != null) Spacer(Modifier.width(8.dp))
         if (pill != null) {
             Box(Modifier.weight(1f)) { pill() }
-        }
-    }
-}
-
-
-/** Four rounded bars that bounce like an equalizer (shown while a song plays). */
-@Composable
-fun PlayingBars(color: Color, modifier: Modifier = Modifier, still: Boolean = false) {
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "bars")
-    val ph by t.animateFloat(
-        0f, 6.2832f,
-        androidx.compose.animation.core.infiniteRepeatable<Float>(androidx.compose.animation.core.tween<Float>(1100, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "barsPh",
-    )
-    androidx.compose.foundation.Canvas(modifier.size(22.dp, 20.dp)) {
-        val n = 4
-        val gap = 3.dp.toPx()
-        val w = (size.width - gap * (n - 1)) / n
-        val speeds = floatArrayOf(1f, 2f, 1f, 3f)
-        val shifts = floatArrayOf(0f, 1.7f, 3.4f, 0.9f)
-        for (i in 0 until n) {
-            val k = if (still) 0.6f else 0.3f + 0.7f * (0.5f + 0.5f * kotlin.math.sin(ph * speeds[i] + shifts[i]))
-            val h = size.height * k
-            drawRoundRect(
-                color, androidx.compose.ui.geometry.Offset(i * (w + gap), size.height - h),
-                androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(w / 2, w / 2),
-            )
         }
     }
 }

@@ -1,6 +1,9 @@
 package com.sanobld.laststats.ui.screens.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,7 +23,6 @@ import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.remote.SpotifyCanvasService
 import com.sanobld.laststats.data.remote.SpotifyWebConst
 import com.sanobld.laststats.data.remote.SpotifyWebSession
-import com.sanobld.laststats.ui.components.PageScaffold
 import com.sanobld.laststats.ui.components.PlatformWebView
 import com.sanobld.laststats.ui.navigation.NavController
 import kotlinx.coroutines.delay
@@ -69,28 +71,47 @@ fun SpotifyLoginPage(nav: NavController, onDone: (Boolean) -> Unit) {
         }
     }
 
-    PageScaffold(title = tx("sp_login_t"), onBack = { nav.pop() }) { inner ->
-        Column(Modifier.fillMaxSize().padding(inner)) {
-            if (progress < 1f) {
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+    // The web page lives in its own window (a full screen dialog): inside the page, the
+    // page animations (scale, blur, clip layers) left the web view blank on some phones
+    val scheme = MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(scheme.surface))
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { nav.pop() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = scheme.surface) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, end = 16.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.FilledTonalIconButton(onClick = { nav.pop() }) {
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, tx("svc_back"))
+                    }
+                    androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 8.dp))
+                    Text(tx("sp_login_t"), style = MaterialTheme.typography.titleLarge)
+                }
+                if (progress < 1f) {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    )
+                }
+                Text(
+                    tx("sp_login_hint"),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
+                )
+                PlatformWebView(
+                    url = SPOTIFY_LOGIN_URL,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    userAgent = SpotifyWebConst.UA,
+                    startScript = SpotifyWebConst.HOOK,
+                    httpOnly = true,
+                    onBridgeTokens = { bearer, clientToken -> onTokens(bearer, clientToken) },
+                    onProgress = { progress = it },
                 )
             }
-            Text(
-                tx("sp_login_hint"),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
-            )
-            PlatformWebView(
-                url = SPOTIFY_LOGIN_URL,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                userAgent = SpotifyWebConst.UA,
-                startScript = SpotifyWebConst.HOOK,
-                httpOnly = true,
-                onBridgeTokens = { bearer, clientToken -> onTokens(bearer, clientToken) },
-                onProgress = { progress = it },
-            )
         }
     }
 }

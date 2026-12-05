@@ -359,7 +359,8 @@ internal fun YrDisc(cover: String, playing: Boolean, progress: Float, ring: Colo
                 .clip(CircleShape).background(s.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            if (cover.isNotEmpty()) M3NetImage(url = cover, size = 44.dp, modifier = Modifier.fillMaxSize())
+            // Plain circle crop (the record is round): no app image shape here
+            if (cover.isNotEmpty()) com.sanobld.laststats.ui.screens.detail.FillImage(cover, 160, Modifier.fillMaxSize().clip(CircleShape)) {}
             else Icon(Icons.Rounded.MusicNote, null, tint = s.onPrimaryContainer, modifier = Modifier.size(22.dp))
             Box(Modifier.size(9.dp).clip(CircleShape).background(s.surface))
         }

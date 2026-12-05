@@ -685,11 +685,13 @@ private fun PackFace(s: ColorScheme, year: Int, title: String, n: Int, w: Float,
             .drawWithContent {
                 // Gradient sliding slowly, like light moving on foil
                 val t = if (still) 0.3f else (pulse.time / 3.6f) % 1f
+                // The colours swing back and forth (smooth, no jump when the loop starts again)
+                val sw = if (still) 0.3f else 0.5f - 0.5f * kotlin.math.cos(pulse.time * 2f * PI.toFloat() / 9f)
                 drawRect(
                     Brush.linearGradient(
                         listOf(s.primaryContainer, s.tertiaryContainer, s.secondaryContainer, s.primaryContainer),
-                        start = Offset(size.width * (-0.5f + 2f * t), 0f),
-                        end = Offset(size.width * (0.5f + 2f * t), size.height),
+                        start = Offset(size.width * (-0.5f + sw), 0f),
+                        end = Offset(size.width * (0.5f + sw), size.height),
                         tileMode = TileMode.Mirror,
                     ),
                 )

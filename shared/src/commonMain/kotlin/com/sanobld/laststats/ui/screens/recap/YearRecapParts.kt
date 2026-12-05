@@ -146,7 +146,33 @@ private fun typeIcon(type: String) = when (type) {
 }
 
 /** Address of the picture of an item, through the same chain as the rest of the app. */
-internal suspend fun yrResolveUrl(type: String, name: String, artist: String): String = try {
+/** Picture links found for the story (kept while the app runs: the slides show them at once). */
+internal object YrUrls {
+    val map = HashMap<String, String>()
+    fun key(type: String, name: String, artist: String) = "$type|$name|$artist"
+}
+
+/** Finds the picture of an item and puts it on disk and in memory, so the slide shows it at once. */
+internal suspend fun yrPrefetchImage(q: PvReq) {
+    val url = yrResolveUrl(q.type, q.name, q.artist)
+    if (url.isEmpty() || com.sanobld.laststats.ui.components.ImageMemory.closest(url, 0) != null) return
+    try {
+        val bytes = com.sanobld.laststats.data.local.OfflineImageCache.bytesFor(url) ?: return
+        val bmp = kotlinx.coroutines.withContext(com.sanobld.laststats.core.IoDispatcher) {
+            com.sanobld.laststats.core.decodeImageBitmap(bytes, 360)
+        } ?: return
+        com.sanobld.laststats.ui.components.ImageMemory.put(url, 360, bmp)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+    }
+}
+
+internal suspend fun yrResolveUrl(type: String, name: String, artist: String): String = YrUrls.map[YrUrls.key(type, name, artist)] ?: yrResolveUrlNet(type, name, artist).also {
+    if (it.isNotEmpty()) YrUrls.map[YrUrls.key(type, name, artist)] = it
+}
+
+private suspend fun yrResolveUrlNet(type: String, name: String, artist: String): String = try {
     val url = when (type) {
         "artists" -> ImageService.resolveArtist(name, null)
         "albums" -> ImageService.resolveAlbum(name, artist, null)
@@ -300,7 +326,9 @@ internal fun YrHeroSlide(center: @Composable ColumnScope.() -> Unit, bottom: (@C
 internal fun YrImg(name: String, artist: String, type: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, shapeIndex: Int? = null) {
     val scheme = MaterialTheme.colorScheme
     val wait = com.sanobld.laststats.ui.components.LocalShareWait.current
-    val url by produceState("", name, artist, type) {
+    // A link found while the story was loading shows at once (no wait, no flash)
+    val url by produceState(YrUrls.map[YrUrls.key(type, name, artist)] ?: "", name, artist, type) {
+        if (value.isNotEmpty()) return@produceState
         wait?.begin()
         try {
             value = yrResolveUrl(type, name, artist)
@@ -575,12 +603,13 @@ internal fun YrShareCard(
                     ShareCardHeader(displayName, tx("yr_intro_h", mapOf("year" to "$year")), c1, c2)
                     Spacer(Modifier.height(12.dp))
                     val top = data.artists.firstOrNull()
-                    Box(Modifier.size(168.dp).clip(RoundedCornerShape(26.dp)).background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
-                        if (photo != null && cover == null) {
-                            Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        } else if (top != null) {
-                            YrImg(top.name, "", "artists", 168.dp, Modifier.fillMaxSize(), shapeIndex = 0)
+                    // The picture takes the image shape of the app (your photo, or the #1 artist)
+                    if (photo != null && cover == null) {
+                        com.sanobld.laststats.ui.components.M3ShapedBox(seed = username, size = 172.dp) {
+                            Image(photo, null, Modifier.size(172.dp), contentScale = ContentScale.Crop)
                         }
+                    } else if (top != null) {
+                        YrImg(top.name, "", "artists", 172.dp)
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {

@@ -192,10 +192,22 @@ fun LinksRow(model: DetailModel, leading: (@Composable () -> Unit)? = null) {
         else -> "recording"
     }
     val defs = ArrayList<LinkDef>()
-    defs.add(
-        if (lb) LinkDef("MusicBrainz", "musicbrainz", Icons.Rounded.Album, "https://musicbrainz.org/search?type=$mbType&query=$enc")
-        else LinkDef("Last.fm", "lastfm", Icons.Rounded.BarChart, lastFmUrl(model.type, model.name, model.artist)),
-    )
+    val lbType = when (model.type) {
+        "artists" -> "artist"
+        "albums" -> "album"
+        else -> "track"
+    }
+    val lbLink = LinkDef("ListenBrainz", "listenbrainz", Icons.Rounded.Album, "https://listenbrainz.org/search/?search_term=$enc&search_type=$lbType")
+    val lfmLink = LinkDef("Last.fm", "lastfm", Icons.Rounded.BarChart, lastFmUrl(model.type, model.name, model.artist))
+    // The main service first, then the other one when it is picked in the settings
+    if (lb) {
+        defs.add(LinkDef("MusicBrainz", "musicbrainz", Icons.Rounded.Album, "https://musicbrainz.org/search?type=$mbType&query=$enc"))
+        if (state.platformLinkEnabled("listenbrainz")) defs.add(lbLink)
+        if (state.platformLinkEnabled("lastfm")) defs.add(lfmLink)
+    } else {
+        defs.add(lfmLink)
+        if (state.platformLinkEnabled("listenbrainz")) defs.add(lbLink)
+    }
     if (state.platformLinkEnabled("spotify")) defs.add(LinkDef("Spotify", "spotify", Icons.Rounded.SpatialAudioOff, "https://open.spotify.com/search/$enc"))
     if (state.platformLinkEnabled("ytmusic")) defs.add(LinkDef("YT Music", "ytmusic", Icons.Rounded.MusicVideo, "https://music.youtube.com/search?q=$enc"))
     defs.add(LinkDef("Web", "web", Icons.Rounded.Language, "https://www.google.com/search?q=${encodeUrl("$q music")}"))

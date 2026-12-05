@@ -134,6 +134,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
@@ -227,6 +228,8 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
     var year by remember { mutableStateOf(lastYear) }
     var data by remember { mutableStateOf<YearRecapData?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var fetched by remember { mutableStateOf(false) }
+    var fetchProg by remember { mutableStateOf(0f) }
     var failed by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<Float?>(null) }
     var friends by remember { mutableStateOf<YearFriends?>(null) }
@@ -272,6 +275,8 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
         friends = null
         twinTrack = null
         loading = true
+        fetched = false
+        fetchProg = 0f
         failed = false
         progress = null
         // Not awaited: while loading the pager is not on screen, and scrolling a pager that was never
@@ -385,6 +390,40 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
         val topFg = if (onImg) Color.White else base.onSurface
         val slidesNow = rememberUpdatedState(slides)
 
+        // Real loading before the story: every picture and every song is downloaded first
+        // (songs go to temporary files deleted when the story closes), so nothing loads during it
+        LaunchedEffect(ready, year) {
+            val dd = data
+            if (!ready || fetched || dd == null) return@LaunchedEffect
+            val sl = slidesNow.value
+            val songs = sl.mapNotNull { it.preview }.distinct()
+            val pics = (
+                sl.mapNotNull { it.bg } +
+                    dd.artists.take(15).map { PvReq.of("artists", it) } +
+                    dd.tracks.take(15).map { PvReq.of("tracks", it) } +
+                    dd.albums.take(15).map { PvReq.of("albums", it) }
+                ).distinct()
+            val total = (songs.size + pics.size).coerceAtLeast(1)
+            var done = 0
+            kotlinx.coroutines.withTimeoutOrNull(90_000) {
+                kotlinx.coroutines.coroutineScope {
+                    val imgs = launch {
+                        pics.chunked(6).forEach { group ->
+                            group.map { q -> async { yrPrefetchImage(q) } }.forEach { it.await() }
+                            done += group.size
+                            fetchProg = done.toFloat() / total
+                        }
+                    }
+                    preview.prefetch(songs) {
+                        done++
+                        fetchProg = done.toFloat() / total
+                    }
+                    imgs.join()
+                }
+            }
+            fetchProg = 1f
+            fetched = true
+        }
         LaunchedEffect(page) { if (page > visited) visited = page }
         val coverColours by settings.collectAsState(Prefs.yearCoverColours)
         val colourReq = cur?.bg
@@ -545,9 +584,17 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                     }
                 }
 
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                // Loading, then the content, with a soft crossfade between them
+                val phase = when {
+                    loading -> 0
+                    ready && !fetched -> 1
+                    else -> 2
+                }
+                androidx.compose.animation.Crossfade(phase, Modifier.weight(1f).fillMaxWidth(), animationSpec = tween(450), label = "yrPhase") { ph ->
+                Box(Modifier.fillMaxSize()) {
                     when {
-                        loading -> YrLoading(base, progress)
+                        ph == 0 -> YrLoading(base, progress)
+                        ph == 1 -> YrLoading(base, fetchProg, tx("yr_prefetch"))
                         failed || !ready -> Column(
                             Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -632,6 +679,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -865,7 +913,7 @@ private fun isDark(bmp: ImageBitmap): Boolean {
 /** Loading screen: the logo in a turning shape, what is happening, and a wavy progress line. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun YrLoading(s: ColorScheme, progress: Float?) {
+private fun YrLoading(s: ColorScheme, progress: Float?, label: String = tx("yr_prep")) {
     Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         PulseBlob(130.dp, s.primaryContainer, MaterialShapes.Cookie9) {
             AppLogo(size = 64.dp, color = s.onPrimaryContainer)
@@ -873,7 +921,7 @@ private fun YrLoading(s: ColorScheme, progress: Float?) {
         Spacer(Modifier.height(28.dp))
         // Same words as the original app: what is being prepared, then the wavy line
         Text(
-            tx("yr_prep"), textAlign = TextAlign.Center, color = s.onSurface,
+            label, textAlign = TextAlign.Center, color = s.onSurface,
             fontSize = 20.sp, fontWeight = FontWeight.Black, lineHeight = 24.sp,
         )
         Spacer(Modifier.height(24.dp))

@@ -249,7 +249,16 @@ fun ProfilePage(username: String, nav: NavController) {
         val barK by androidx.compose.animation.core.animateFloatAsState(
             if (collapsed) 1f else 0f, com.sanobld.laststats.ui.theme.M3Motion.spatialDefault(), label = "profileBar",
         )
-        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        // Loading: one loader in the middle of the screen, then the page fades in
+        androidx.compose.animation.AnimatedVisibility(
+            visible = loading,
+            enter = androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(250)) +
+                androidx.compose.animation.scaleOut(targetScale = 0.8f),
+            modifier = Modifier.align(Alignment.Center),
+        ) { M3Loader() }
+        val appear by androidx.compose.animation.core.animateFloatAsState(if (loading) 0f else 1f, androidx.compose.animation.core.tween(450), label = "appear")
+        Column(Modifier.fillMaxSize().graphicsLayer { alpha = appear; translationY = (1f - appear) * 24.dp.toPx() }.verticalScroll(scroll)) {
             // Tap the picture: the profile on a 3D card, with its QR code
             val avatar = info?.image?.real.orEmpty()
             Spacer(
@@ -266,7 +275,7 @@ fun ProfilePage(username: String, nav: NavController) {
                 ),
             )
             if (loading) {
-                Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) { M3Loader() }
+                Spacer(Modifier.height(260.dp))
             } else if (info == null) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     M3EmptyState(Icons.Rounded.GraphicEq, "$username · ${L.recapNoData}")
@@ -350,6 +359,8 @@ fun ProfilePage(username: String, nav: NavController) {
         }
 
         // Material 3 top bar that appears once the picture has scrolled away (same as the detail pages)
+        // Back + star take more room than back alone: the title starts after them
+        val twoButtons = info != null && !username.equals(me, ignoreCase = true)
         if (barK > 0.01f) {
             Box(
                 Modifier.fillMaxWidth()
@@ -363,7 +374,7 @@ fun ProfilePage(username: String, nav: NavController) {
             ) {
                 Text(
                     info?.displayName ?: username,
-                    Modifier.align(Alignment.CenterStart).padding(start = 72.dp, end = 72.dp),
+                    Modifier.align(Alignment.CenterStart).padding(start = if (twoButtons) 120.dp else 72.dp, end = 16.dp),
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     color = s.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )

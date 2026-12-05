@@ -261,7 +261,6 @@ fun ApiPage(nav: NavController) {
                             merge = v
                         },
                         onAnalyze = { nav.push("settings_merge") { MergePage(it) } },
-                        onAddOther = { nav.push("settings_add_other") { AddOtherPage(it) } },
                         onClearImages = {
                             scope.launchSafely {
                                 StorageManager.clearImages()
@@ -402,14 +401,6 @@ private fun SourcesTab(
                 onClick = onAnalyze,
             )
         }
-    } else {
-        // Only one service connected: the other one can be added at any time, then merged
-        SettingTile(
-            title = tx("merge_add_other", mapOf("other" to if (DataSource.lb) "Last.fm" else "ListenBrainz")),
-            subtitle = tx("merge_add_other_s"),
-            icon = Icons.Rounded.MergeType,
-            onClick = onAddOther,
-        )
     }
 }
 

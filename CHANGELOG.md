@@ -30,6 +30,16 @@
 -->
 
 
+## fix19
+- Spotify login: the web page opens in its own full screen window (it stayed blank inside the animated page).
+- Connections page: the second service (ListenBrainz or Last.fm) has its own card (connect, then merge); removed from the API page.
+- Track pages: no more visualiser or wave; the progress fill glides smoothly.
+- Recap: real loading before the story (all pictures and songs downloaded, songs kept in temporary files until the story closes), crossfade into the content.
+- Recap share: your photo / the #1 picture takes the app's image shape.
+- Recap: "What links you" scales to fit; the pack's foil no longer jumps when its loop restarts; the top player shows the cover in a plain circle.
+- Friend pages: title no longer under the back and star buttons; loader centred, then the page fades in.
+- Startup page: ListenBrainz can be picked as a link platform.
+
 ## fix18
 - Recap share: the card packs now show in the shared picture.
 - Recap: public numbers explained in plain words (listeners, total plays, average per listener vs you).

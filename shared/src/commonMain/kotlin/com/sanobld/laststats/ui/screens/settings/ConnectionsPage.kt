@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.rounded.MergeType
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material3.Icon
@@ -91,6 +92,33 @@ fun ConnectionsPage(nav: NavController, username: String) {
                 },
             )
         }
+
+        // The second service: connect it here (the main one stays), then merge both histories
+        val settings = com.sanobld.laststats.AppContainer.instance.settings
+        val both = remember { DataSource.canMerge(settings) }
+        val otherLb = !DataSource.lb
+        val otherAcc = remember { DataSource.accounts(settings) }
+        ServiceCard(
+            logo = {
+                if (otherLb) BrandIcon("assets/icons/listenbrainz.svg", Icons.Rounded.Favorite, size = 28.dp, color = scheme.onPrimaryContainer)
+                else BrandIcon("assets/icons/lastfm.svg", Icons.Rounded.BarChart, size = 28.dp, color = scheme.onPrimaryContainer)
+            },
+            title = if (otherLb) "ListenBrainz" else "Last.fm",
+            status = if (both) "@" + (if (otherLb) otherAcc.lbUser else otherAcc.lfmUser) else tx("sp_off"),
+            connected = both,
+            description = { Text(tx("merge_add_other_s"), style = body) },
+            actions = {
+                if (both) {
+                    ActionButton(BtnStyle.Filled, Icons.Rounded.MergeType, tx("merge_title")) {
+                        nav.push("settings_merge") { MergePage(it) }
+                    }
+                } else {
+                    ActionButton(BtnStyle.Filled, Icons.Rounded.Login, tx("conn_connect")) {
+                        nav.push("settings_add_other") { AddOtherPage(it) }
+                    }
+                }
+            },
+        )
 
         ServiceCard(
             logo = { BrandIcon("assets/icons/spotify.svg", Icons.Rounded.GraphicEq, size = 28.dp, color = scheme.onPrimaryContainer) },

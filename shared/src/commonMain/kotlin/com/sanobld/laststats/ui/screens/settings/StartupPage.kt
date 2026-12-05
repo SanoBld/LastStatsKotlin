@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Info
@@ -81,6 +82,7 @@ fun StartupPage(nav: NavController) {
                     val items = listOf(
                         "all" to Icons.Rounded.DoneAll,
                         "lastfm" to Icons.Rounded.BarChart,
+                        "listenbrainz" to Icons.Rounded.Album,
                         "spotify" to Icons.Rounded.SpatialAudioOff,
                         "ytmusic" to Icons.Rounded.MusicVideo,
                     )
@@ -88,7 +90,8 @@ fun StartupPage(nav: NavController) {
                         M3Chip(
                             label = when (key) {
                                 "all" -> L.settingsShowAllPlatformLinks
-                                "lastfm" -> if (DataSource.lb) "ListenBrainz" else L.platformLastfm
+                                "lastfm" -> L.platformLastfm
+                                "listenbrainz" -> "ListenBrainz"
                                 "spotify" -> L.platformSpotify
                                 else -> L.platformYtMusic
                             },

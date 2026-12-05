@@ -48,6 +48,49 @@ internal class YrPreview {
 
     private var player: PreviewPlayer? = null
     private val cache = HashMap<String, PvRes?>()
+
+    /** Songs downloaded before the story starts: web link -> local file (deleted when the story closes). */
+    private val local = HashMap<String, String>()
+    private fun src(url: String) = local[url] ?: url
+
+    /**
+     * Downloads every song of the story before it starts (link, MP3 and beats), so nothing loads
+     * while it is watched. [onStep] is called after each song.
+     */
+    suspend fun prefetch(reqs: List<PvReq>, onStep: () -> Unit) {
+        for (q in reqs) {
+            try {
+                val res = lookup(q)
+                if (res != null && !local.containsKey(res.url)) {
+                    val r = ApiHttp.get(res.url, timeoutMs = 15_000)
+                    if (r.status == 200 && r.bytes.size > 4096) {
+                        if (!pulseCache.containsKey(res.url)) {
+                            pulseCache[res.url] = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { analyzeMp3Pulse(r.bytes) }
+                        }
+                        val name = "s" + (res.url.hashCode().toLong() and 0xffffffffL) + ".mp3"
+                        val path = com.sanobld.laststats.data.local.StorageIo.path(com.sanobld.laststats.core.appDataDirectory(), "yr_tmp", name)
+                        if (com.sanobld.laststats.data.local.StorageIo.writeAtomic(path, r.bytes)) local[res.url] = "file://$path"
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // This song will stream instead.
+            }
+            onStep()
+        }
+    }
+
+    /** Deletes the songs downloaded for the story. */
+    private fun clearLocal() {
+        try {
+            val dir = com.sanobld.laststats.data.local.StorageIo.path(com.sanobld.laststats.core.appDataDirectory(), "yr_tmp")
+            val fs = com.sanobld.laststats.data.local.StorageIo.fs
+            if (fs.exists(dir)) fs.deleteRecursively(dir)
+        } catch (_: Exception) {
+        }
+        local.clear()
+    }
     private var token = 0
     private var userPaused = false
     private var started = false
@@ -135,7 +178,7 @@ internal class YrPreview {
         lastUrl = url
         // Starts silent, then fades in (see poll)
         p.setVolume(0f)
-        p.load(url)
+        p.load(src(url))
         startedAtMs = nowMs()
         started = true
         playing = true
@@ -186,7 +229,7 @@ internal class YrPreview {
         if (playing && url != null && d > blendMs * 3 && next == null && d - pos <= blendMs + prepMs) {
             val n = createPreviewPlayer()
             n.setVolume(0f)
-            n.load(url)
+            n.load(src(url))
             n.pause()
             next = n
             nextStarted = false
@@ -244,6 +287,7 @@ internal class YrPreview {
             // Nothing more to free.
         }
         player = null
+        clearLocal()
     }
 
     private fun same(a: String, b: String) = a.trim().equals(b.trim(), ignoreCase = true)

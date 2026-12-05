@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -956,7 +957,11 @@ private fun YrLink(s: ColorScheme, meUrl: String, meLabel: String, twinUrl: Stri
     } else {
         tx("yr_link_s1", mapOf("a" to (shared.firstOrNull() ?: twin), "n" to "$sharedCount"))
     }
-    Box(Modifier.size(290.dp)) {
+    // Shrinks on narrow screens so the two pictures, the link and the artists always fit
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    val k = (maxWidth.value / 290f).coerceAtMost(1f)
+    Box(Modifier.size((290 * k).dp)) {
+    Box(Modifier.requiredSize(290.dp).align(Alignment.Center).graphicsLayer { scaleX = k; scaleY = k }) {
         // The link: draws from you to your twin, then glows on each beat
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val a = Offset(65.dp.toPx(), 65.dp.toPx())
@@ -978,6 +983,8 @@ private fun YrLink(s: ColorScheme, meUrl: String, meLabel: String, twinUrl: Stri
                 YrImg(shared[1], "", "artists", 96.dp, Modifier.graphicsLayer { rotationZ = -5f }, shapeIndex = 3)
             }
         }
+    }
+    }
     }
     Spacer(Modifier.height(22.dp))
     YrReveal(2100) {
