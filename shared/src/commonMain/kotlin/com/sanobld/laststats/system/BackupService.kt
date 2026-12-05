@@ -137,6 +137,8 @@ object BackupService {
 
     private val loginKeys = setOf(
         "ls_apikey", "ls_username", "ls_accounts", "ls_active_account", "ls_lb_token", "ls_lb_username",
+        // Second service (Last.fm + ListenBrainz together): its account goes with the logins
+        "ls_merge_lfm_user",
     )
 
     private val secretKeys = setOf("ls_secret_key", "ls_session_key")

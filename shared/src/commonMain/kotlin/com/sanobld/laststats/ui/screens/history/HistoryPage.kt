@@ -293,7 +293,7 @@ private fun ChronView(tracks: List<DayTrack>) {
     val s = MaterialTheme.colorScheme
     val groups = remember(tracks) { HistoryEngine.byHour(tracks) }
     run {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
             groups.forEachIndexed { gi, (hour, list) ->
                 item(key = "h_$hour") {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = if (gi > 0) 16.dp else 10.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -315,7 +315,7 @@ private fun ChronView(tracks: List<DayTrack>) {
 
 @Composable
 private fun ListView(tracks: List<DayTrack>) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
         itemsIndexed(tracks, key = { i, t -> "l_${t.ts}_${i}_${t.name}" }) { i, t ->
             Reveal(i) { TrackCard(t, showTime = false, showAlbumLine = false) }
         }
@@ -327,7 +327,7 @@ private fun StatsView(tracks: List<DayTrack>) {
     val artists = remember(tracks) { HistoryEngine.topCounts(tracks.map { it.artist }) }
     val albums = remember(tracks) { HistoryEngine.topCounts(tracks.map { it.album }) }
     val names = remember(tracks) { HistoryEngine.topCounts(tracks.map { it.name }) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
         item { Reveal(0) { StatSection(L.historyTopArtists, Icons.Rounded.Mic, artists) } }
         item { Spacer(Modifier.height(20.dp)); Reveal(4) { StatSection(L.historyTopAlbums, Icons.Rounded.Album, albums) } }
         item { Spacer(Modifier.height(20.dp)); Reveal(9) { StatSection(L.historyTopTracks, Icons.Rounded.MusicNote, names) } }

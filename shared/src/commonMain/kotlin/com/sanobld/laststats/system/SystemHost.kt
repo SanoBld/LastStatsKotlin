@@ -23,6 +23,7 @@ object NotifId {
     const val UPDATE = 5
     const val SYNC = 6
     const val YEAR_RECAP = 7
+    const val MERGE = 8
     const val DOWNLOAD = 20
     const val TEST = 99
 

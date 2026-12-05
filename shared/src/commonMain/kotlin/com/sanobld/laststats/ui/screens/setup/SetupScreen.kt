@@ -141,6 +141,9 @@ internal object SetupDraft {
     var rememberMe by mutableStateOf(true)
     var enableFavorites by mutableStateOf(false)
 
+    /** Use a personal Last.fm API key (and its secret) instead of the app's built-in one. */
+    var ownKey by mutableStateOf(false)
+
     // "Both services" flow: step 0 Last.fm name, 1 ListenBrainz token, 2 main service + merge.
     var bothStep by mutableStateOf(0)
     var bLfmUser by mutableStateOf("")
@@ -161,6 +164,7 @@ internal object SetupDraft {
         displayName = ""
         apiKey = ""
         secret = ""
+        ownKey = false
         lbToken = ""
         rememberMe = true
         enableFavorites = false
@@ -345,8 +349,18 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
             error = tx("ui_please_fill_both_field")
             return
         }
-        // The key comes from the build secrets (LS_KEYS): one built-in key, picked once and kept.
-        val apiKey = InternalKeys.pick(settings)
+        // Built-in key from the build secrets (LS_KEYS), or the person's own key when chosen.
+        val own = draft.ownKey && draft.apiKey.isNotBlank()
+        if (draft.ownKey && draft.apiKey.trim().length != 32) {
+            error = tx("setup_own_key_bad")
+            return
+        }
+        // A secret only works with the key it was made with: with an own key, the own secret
+        if (own && draft.enableFavorites && draft.secret.trim().length != 32) {
+            error = tx("setup_own_secret_needed")
+            return
+        }
+        val apiKey = if (own) draft.apiKey.trim() else InternalKeys.pick(settings)
         if (apiKey.isEmpty()) {
             error = tx("lfm_key_missing_build")
             return
@@ -387,6 +401,8 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
                 Prefs.username.write(it, username)
                 Prefs.apiKey.write(it, apiKey)
             }
+            // Own key: its secret is kept too (the built-in key brings its own)
+            if (own && draft.secret.trim().length == 32) settings.put(Prefs.secretKey, draft.secret.trim())
             draft.clear()
             com.sanobld.laststats.ui.screens.settings.OtherServicePrompt.pending = true
         } catch (e: CancellationException) {
@@ -1049,8 +1065,40 @@ private fun LfmStep(
         icon = Icons.Outlined.Badge,
         hint = L.settingsDisplayNameHint,
     )
-    // No API key to type: the app uses its built-in key from the build secrets.
+    // By default no key to type (built-in key). A personal key and secret can be used instead.
     Spacer(Modifier.height(4.dp))
+    SwitchRow(draft.ownKey, { draft.ownKey = it }, tx("setup_own_key"))
+    Reveal(draft.ownKey) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                tx("setup_own_key_s"),
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+            SetupField(
+                value = draft.apiKey,
+                onValueChange = { draft.apiKey = it.trim() },
+                label = tx("acct_api_key_label"),
+                icon = Icons.Rounded.PersonOutline,
+                obscure = obscureKey,
+                secret = true,
+                trailing = { VisibilityToggle(obscureKey, onToggleKey) },
+            )
+            Spacer(Modifier.height(10.dp))
+            SetupField(
+                value = draft.secret,
+                onValueChange = { draft.secret = it.trim() },
+                label = tx("acct_secret_key_label"),
+                icon = Icons.Rounded.PersonOutline,
+                hint = tx("setup_own_secret_hint"),
+                obscure = obscureSecret,
+                secret = true,
+                trailing = { VisibilityToggle(obscureSecret, onToggleSecret) },
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+    }
     SwitchRow(draft.enableFavorites, { draft.enableFavorites = it }, L.setupEnableFavorites)
     Reveal(draft.enableFavorites) {
         Text(

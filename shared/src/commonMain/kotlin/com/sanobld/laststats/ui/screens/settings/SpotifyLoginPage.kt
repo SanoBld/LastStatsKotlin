@@ -48,6 +48,7 @@ fun SpotifyLoginPage(nav: NavController, onDone: (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     var done by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
+    var webError by remember { mutableStateOf<String?>(null) }
 
     // A page closed with the back arrow reports a failed login.
     DisposableEffect(Unit) {
@@ -112,7 +113,15 @@ fun SpotifyLoginPage(nav: NavController, onDone: (Boolean) -> Unit) {
                     httpOnly = true,
                     onBridgeTokens = { bearer, clientToken -> onTokens(bearer, clientToken) },
                     onProgress = { progress = it },
+                    onError = { webError = it },
                 )
+                // Shows why the page stays empty, so the problem can be reported
+                webError?.let {
+                    Text(
+                        tx("sp_web_error", mapOf("e" to it)), color = scheme.error, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
             }
         }
     }

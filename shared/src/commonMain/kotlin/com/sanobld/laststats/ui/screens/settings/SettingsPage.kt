@@ -268,7 +268,7 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(if (wide) gap else 2.dp),
         ) {

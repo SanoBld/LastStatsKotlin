@@ -15,5 +15,6 @@ actual fun PlatformWebView(
     onBridgeTokens: ((String, String) -> Unit)?,
     onProgress: (Float) -> Unit,
     onPageFinished: (url: String, page: WebPage) -> Unit,
+    onError: (String) -> Unit,
 ) {
 }

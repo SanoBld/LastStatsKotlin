@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -163,7 +164,7 @@ private fun ProfileShare(username: String, displayName: String, image: String, s
         onDone()
     }
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        Box(Modifier.drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }) {
+        Box(Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }) {
             com.sanobld.laststats.ui.components.ShareContent(shareWait) {
                 ShareCardFrame(width = 360.dp, title = displayName, footer = "@$username", sources = tx("ui_source", mapOf("source" to source))) {
                     Column {

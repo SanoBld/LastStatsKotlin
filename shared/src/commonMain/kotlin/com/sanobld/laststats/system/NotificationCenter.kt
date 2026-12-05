@@ -289,6 +289,47 @@ object NotificationCenter {
         )
     }
 
+    // ── History merge (Last.fm + ListenBrainz) ───────────────────────────────
+
+    /** Analysis of both histories, year [done] of [total]: a progress bar (Android 16 style where it exists). */
+    fun showMergeProgress(done: Int, total: Int) {
+        try {
+            if (!host.supported) return
+            post(
+                NotificationSpec(
+                    id = NotifId.MERGE, channel = NotifChannel.Sync, title = tx("merge_title"),
+                    body = tx("merge_loading", mapOf("n" to "$done", "t" to "$total")),
+                    style = NotifStyle.Plain, ongoing = true, autoCancel = false, onlyAlertOnce = true,
+                    progress = done, progressMax = total.coerceAtLeast(1), indeterminate = total <= 0,
+                ),
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    /** The analysis is over: how many plays can be added. */
+    fun showMergeDone(found: Int) {
+        try {
+            if (!host.supported) return
+            val title = tx("merge_title")
+            val body = if (found == 0) tx("merge_nothing") else tx("merge_ready", mapOf("n" to "$found"))
+            post(
+                NotificationSpec(
+                    id = NotifId.MERGE, channel = NotifChannel.Sync, title = title, body = body,
+                    style = NotifStyle.Plain, payload = payload("sync", title, body),
+                ),
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    fun cancelMerge() {
+        try {
+            if (host.supported) host.cancel(NotifId.MERGE)
+        } catch (_: Exception) {
+        }
+    }
+
     fun cancelSyncProgress() {
         if (host.supported) host.cancel(NotifId.SYNC)
     }

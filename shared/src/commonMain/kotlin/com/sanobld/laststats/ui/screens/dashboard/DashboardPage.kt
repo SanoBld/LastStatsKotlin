@@ -209,7 +209,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
     val bigName = nickname.ifEmpty { name }
 
     M3Refresh(onRefresh = { onRefresh() }) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
             item(key = "header") {
                 val openNews = {
                     nav.push("news") { n ->

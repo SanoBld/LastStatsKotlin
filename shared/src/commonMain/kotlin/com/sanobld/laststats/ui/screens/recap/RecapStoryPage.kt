@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -522,8 +523,9 @@ private fun ShareRecap(d: RecapData, periodLabel: String, username: String, peri
         onDone()
     }
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+        // Unbounded height: a card taller than the screen is still drawn (and shared) whole
         Box(
-            Modifier.drawWithContent {
+            Modifier.wrapContentSize(androidx.compose.ui.Alignment.TopCenter, unbounded = true).drawWithContent {
                 layer.record { this@drawWithContent.drawContent() }
                 drawLayer(layer)
             },

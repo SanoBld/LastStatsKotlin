@@ -182,9 +182,11 @@ private fun NarrowLayout(
             }
         },
     ) { inner: PaddingValues ->
-        // Floating bar: the page goes on under the bar (its top part) and fades out behind it
-        val under = if (floating) 44.dp else 0.dp
-        Box(Modifier.fillMaxSize().padding(bottom = (inner.calculateBottomPadding() - under).coerceAtLeast(0.dp))) {
+        // Floating bar: the page goes on under the whole bar and fades out behind it; the pages add
+        // the bar's height as space at their end (LocalBottomBarSpace), so nothing stays hidden
+        val barSpace = inner.calculateBottomPadding()
+        Box(Modifier.fillMaxSize().padding(bottom = if (floating) 0.dp else barSpace)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalBottomBarSpace provides if (floating) barSpace + 8.dp else 0.dp) {
             TabsStatusBar(selectedIndex) {
                 M3FadeThroughStack(
                     index = selectedIndex,
@@ -192,9 +194,13 @@ private fun NarrowLayout(
                     modifier = Modifier.fillMaxSize(),
                 ) { page -> pageContent(page) }
             }
+            }
         }
     }
 }
+
+/** Room taken by the floating bar at the bottom: tab pages add it at the end of their lists. */
+val LocalBottomBarSpace = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 /**
  * The original bottom bar (Material 3 Expressive short navigation bar), refreshed: tinted container
@@ -270,7 +276,9 @@ private fun ExpressiveTabToolbar(selectedIndex: Int, showLabels: Boolean, onSele
             // Soft fade under the bar (clear at the top, the page colour at the bottom edge)
             .background(
                 androidx.compose.ui.graphics.Brush.verticalGradient(
-                    0f to scheme.surface.copy(alpha = 0f), 0.45f to scheme.surface.copy(alpha = 0.75f), 1f to scheme.surface,
+                    // Only a fade: clear at the top, getting stronger down to the very bottom (no solid band)
+                    0f to scheme.surface.copy(alpha = 0f), 0.5f to scheme.surface.copy(alpha = 0.3f),
+                    0.8f to scheme.surface.copy(alpha = 0.6f), 1f to scheme.surface.copy(alpha = 0.85f),
                 ),
             )
             .padding(top = 20.dp, bottom = bottomInset + 12.dp),

@@ -26,4 +26,6 @@ expect fun PlatformWebView(
     onBridgeTokens: ((String, String) -> Unit)? = null,
     onProgress: (Float) -> Unit = {},
     onPageFinished: (url: String, page: WebPage) -> Unit = { _, _ -> },
+    /** The page could not load (no network, blocked, web engine crashed): a short reason. */
+    onError: (String) -> Unit = {},
 )

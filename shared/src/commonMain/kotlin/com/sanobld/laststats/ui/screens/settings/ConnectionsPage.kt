@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sanobld.laststats.core.DataSource
+import com.sanobld.laststats.data.local.Prefs
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.remote.MotionArtworkService
 import com.sanobld.laststats.data.remote.SpotifyCanvasService
@@ -93,11 +94,28 @@ fun ConnectionsPage(nav: NavController, username: String) {
             )
         }
 
-        // The second service: connect it here (the main one stays), then merge both histories
+        // The second service: connect it here (the main one stays), then merge both histories.
+        // Both services get the same options: merge (either one into the app's history), disconnect.
         val settings = com.sanobld.laststats.AppContainer.instance.settings
-        val both = remember { DataSource.canMerge(settings) }
+        var both by remember { mutableStateOf(DataSource.canMerge(settings)) }
         val otherLb = !DataSource.lb
-        val otherAcc = remember { DataSource.accounts(settings) }
+        val otherAcc = remember(both) { DataSource.accounts(settings) }
+        var askOff by remember { mutableStateOf(false) }
+        if (both) {
+            // Both are connected: say it clearly, with the merge right there
+            androidx.compose.material3.Surface(
+                color = scheme.tertiaryContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            ) {
+                androidx.compose.foundation.layout.Row(Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    BrandIcon("assets/icons/lastfm.svg", Icons.Rounded.BarChart, size = 24.dp, color = scheme.onTertiaryContainer)
+                    Text(" + ", color = scheme.onTertiaryContainer, style = MaterialTheme.typography.titleMedium)
+                    BrandIcon("assets/icons/listenbrainz.svg", Icons.Rounded.Favorite, size = 24.dp, color = scheme.onTertiaryContainer)
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+                    Text(tx("conn_both_on"), color = scheme.onTertiaryContainer, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                }
+            }
+        }
         ServiceCard(
             logo = {
                 if (otherLb) BrandIcon("assets/icons/listenbrainz.svg", Icons.Rounded.Favorite, size = 28.dp, color = scheme.onPrimaryContainer)
@@ -106,12 +124,13 @@ fun ConnectionsPage(nav: NavController, username: String) {
             title = if (otherLb) "ListenBrainz" else "Last.fm",
             status = if (both) "@" + (if (otherLb) otherAcc.lbUser else otherAcc.lfmUser) else tx("sp_off"),
             connected = both,
-            description = { Text(tx("merge_add_other_s"), style = body) },
+            description = { Text(tx(if (both) "conn_other_on" else "merge_add_other_s"), style = body) },
             actions = {
                 if (both) {
                     ActionButton(BtnStyle.Filled, Icons.Rounded.MergeType, tx("merge_title")) {
                         nav.push("settings_merge") { MergePage(it) }
                     }
+                    ActionButton(BtnStyle.Outlined, Icons.Rounded.Logout, tx("conn_disconnect")) { askOff = true }
                 } else {
                     ActionButton(BtnStyle.Filled, Icons.Rounded.Login, tx("conn_connect")) {
                         nav.push("settings_add_other") { AddOtherPage(it) }
@@ -119,6 +138,43 @@ fun ConnectionsPage(nav: NavController, username: String) {
                 }
             },
         )
+        if (both) {
+            // New plays of the second service join the history at each sync (moved here from the API page)
+            var mergeOn by remember { mutableStateOf(DataSource.merge) }
+            SettingSwitchRow(
+                icon = Icons.Rounded.MergeType,
+                title = tx("lfm_merge_t"),
+                subtitle = tx("lfm_merge_note"),
+                value = mergeOn,
+                onChanged = {
+                    DataSource.setMerge(settings, it)
+                    mergeOn = it
+                },
+            )
+        }
+        if (askOff) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { askOff = false },
+                title = { Text(tx("conn_other_off_t", mapOf("other" to if (otherLb) "ListenBrainz" else "Last.fm"))) },
+                text = { Text(tx("conn_other_off_s")) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton({
+                        askOff = false
+                        // Forgets the second account only; the main one and the saved history stay
+                        if (otherLb) {
+                            settings.remove(Prefs.lbUsername)
+                            settings.remove(Prefs.lbToken)
+                        } else {
+                            settings.remove(Prefs.mergeLfmUser)
+                        }
+                        DataSource.setMerge(settings, false)
+                        both = false
+                        M3Overlay.toast(tx("conn_other_off_done"))
+                    }) { Text(tx("conn_disconnect")) }
+                },
+                dismissButton = { androidx.compose.material3.TextButton({ askOff = false }) { Text(tx("common_cancel")) } },
+            )
+        }
 
         ServiceCard(
             logo = { BrandIcon("assets/icons/spotify.svg", Icons.Rounded.GraphicEq, size = 28.dp, color = scheme.onPrimaryContainer) },

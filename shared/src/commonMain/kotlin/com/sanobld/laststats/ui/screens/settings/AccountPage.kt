@@ -337,6 +337,27 @@ fun AccountPage(nav: NavController, username: String, keysOnly: Boolean = false)
                 }
             }
 
+            // The second service, right under the main profile (when it is connected too)
+            val acc2 = remember { DataSource.accounts(settings) }
+            val second = if (lb) acc2.lfmUser else acc2.lbUser
+            if (DataSource.canMerge(settings) && second.isNotEmpty()) {
+                SettingsSection(if (lb) L.acctLastfmProfileSection else tx("acct_lb_profile")) {
+                    row {
+                        SettingTile(
+                            title = "@$second",
+                            icon = Icons.Rounded.OpenInNew,
+                            subtitle = if (lb) "last.fm/user/$second" else "listenbrainz.org/user/$second",
+                            onClick = {
+                                M3Overlay.openUrl(
+                                    if (lb) "https://www.last.fm/user/${encodeUser(second)}"
+                                    else "https://listenbrainz.org/user/${encodeUser(second)}/",
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+
             SettingsSection(tx("acct_switch")) {
                 row {
                     SettingTile(

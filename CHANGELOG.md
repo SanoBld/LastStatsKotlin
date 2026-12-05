@@ -30,6 +30,18 @@
 -->
 
 
+## fix22
+- Spotify login: white page while it loads, and the reason is shown when the page cannot load.
+- First login: option to use your own Last.fm API key and secret (the built-in key stays the default).
+- Connections: both services on the same level (banner when both are on, merge, disconnect the second one, merge switch moved here from the API page).
+- Account page: the second service's profile under the main one.
+- Merge: the analysis runs in the background with a progress notification and a "done" notification.
+- ListenBrainz mode: artist, album and song facts (listeners, plays, bio, tags) also come from Last.fm with a built-in key.
+- Shares (recap, detail, charts, achievements, profile): cards taller than the screen are no longer cut.
+- Floating nav bar: only a fade, no solid band; tab pages end with room for the bar (the calendar is no longer hidden).
+- Music calendar: whole-pixel cells, the last column is no longer cut.
+- Backup: the second service's account is saved with the logins.
+
 ## fix19
 - Spotify login: the web page opens in its own full screen window (it stayed blank inside the animated page).
 - Connections page: the second service (ListenBrainz or Last.fm) has its own card (connect, then merge); removed from the API page.

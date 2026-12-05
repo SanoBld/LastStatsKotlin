@@ -384,24 +384,6 @@ private fun SourcesTab(
             )
         }
     }
-    if (canMerge) {
-        FoldCard(title = tx("lfm_merge_t"), subtitle = tx("lfm_merge_s"), icon = Icons.Rounded.MergeType) {
-            SettingSwitchRow(
-                icon = Icons.Rounded.MergeType,
-                title = tx("lfm_merge_t"),
-                subtitle = tx("lfm_merge_note"),
-                value = merge,
-                onChanged = onMerge,
-            )
-            // Loads both histories, shows what is missing on each side, the person picks what to add
-            SettingTile(
-                title = tx("merge_title"),
-                subtitle = tx("merge_open_s"),
-                icon = Icons.Rounded.MergeType,
-                onClick = onAnalyze,
-            )
-        }
-    }
 }
 
 @Composable

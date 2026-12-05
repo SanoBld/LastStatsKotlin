@@ -272,7 +272,7 @@ private fun Results(state: SearchState, vm: SearchViewModel, onOpen: (SearchHit)
             else -> if (state.tab == SearchTab.ALL) {
                 val order = remember(state.all, q) { SearchEngine.sectionOrder(state.all, q) }
                 if (order.isEmpty()) NoResults()
-                else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp)) {
+                else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
                     item(key = "best") { BestCard(state, order.first(), vm, onOpen) }
                     for (c in order) {
                         item(key = "title_$c") {
@@ -299,7 +299,7 @@ private fun Results(state: SearchState, vm: SearchViewModel, onOpen: (SearchHit)
                     snapshotFlow { ls.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 >= ls.layoutInfo.totalItemsCount - 4 }
                         .distinctUntilChanged().collect { if (it) vm.loadMore() }
                 }
-                LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
                     items(state.results.size, key = { "m_${state.results[it].key}" }) { i ->
                         val h = state.results[i]
                         com.sanobld.laststats.ui.theme.M3Reveal(delayMs = if (i < 10) i * 30 else 0) { HitRow(
@@ -374,7 +374,7 @@ private fun Home(state: SearchState, vm: SearchViewModel, q: String, onOpen: (Se
             EmptyState(state.tab)
             return
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
             if (state.recentItems.isNotEmpty()) {
                 item { SectionTitle(tx("sr_from_recent"), onClear = { vm.clearRecentItems() }) }
                 item {
@@ -399,7 +399,7 @@ private fun Home(state: SearchState, vm: SearchViewModel, q: String, onOpen: (Se
     val sugg = remember(q, state.recents, names) { SearchEngine.suggestions(q, state.recents, names) }
     val order = remember(state.all, q) { SearchEngine.sectionOrder(state.all, q) }
     val best: SearchHit? = if (state.searching) null else if (state.tab == SearchTab.ALL) order.firstOrNull()?.let { state.all[it]?.firstOrNull() } else state.results.firstOrNull()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
         if (sugg.isNotEmpty()) {
             item { SectionTitle(tx("sr_suggestions")) }
             item {

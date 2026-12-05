@@ -55,15 +55,23 @@ actual fun PlatformWebView(
     onBridgeTokens: ((String, String) -> Unit)?,
     onProgress: (Float) -> Unit,
     onPageFinished: (url: String, page: WebPage) -> Unit,
+    onError: (String) -> Unit,
 ) {
     val tokens by rememberUpdatedState(onBridgeTokens)
     val progress by rememberUpdatedState(onProgress)
     val finished by rememberUpdatedState(onPageFinished)
+    val failed by rememberUpdatedState(onError)
 
     AndroidView(
         modifier = modifier,
         factory = { context ->
             WebView(context).apply {
+                // A white page while it loads (a dark empty view looked like nothing was there)
+                setBackgroundColor(android.graphics.Color.WHITE)
+                layoutParams = android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                )
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.javaScriptCanOpenWindowsAutomatically = true
@@ -95,6 +103,19 @@ actual fun PlatformWebView(
                             view.evaluateJavascript(script) { raw -> onResult(decodeJsResult(raw)) }
                         }
                         finished(url.orEmpty(), page)
+                    }
+
+                    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                        if (request.isForMainFrame) failed("${error.errorCode}: ${error.description}")
+                    }
+
+                    override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                        if (request.isForMainFrame) failed("HTTP ${response.statusCode}")
+                    }
+
+                    override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                        failed("web engine stopped")
+                        return true
                     }
 
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

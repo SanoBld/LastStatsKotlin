@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Photo
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -589,8 +590,9 @@ private fun DetailShare(model: DetailModel, image: String, onDone: () -> Unit) {
         onDone()
     }
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+        // Unbounded height: a card taller than the screen is still drawn (and shared) whole
         Box(
-            Modifier.drawWithContent {
+            Modifier.wrapContentSize(androidx.compose.ui.Alignment.TopCenter, unbounded = true).drawWithContent {
                 layer.record { this@drawWithContent.drawContent() }
                 drawLayer(layer)
             },

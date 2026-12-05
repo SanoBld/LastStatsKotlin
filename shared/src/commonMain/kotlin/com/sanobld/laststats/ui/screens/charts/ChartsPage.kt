@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -193,7 +194,7 @@ private fun ChartsContent(state: ChartsState, vm: ChartsViewModel, service: Last
         M3Refresh(onRefresh = { vm.load(); delay(700) }, modifier = Modifier.weight(1f).alpha(dim)) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = maxWidth >= 840.dp
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 48.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 48.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
                     HistoryBanner(state) { scope.launchSafely { ScrobblesRepository.loadAll(service) } }
                     val sections = chartSections(state, wide, today) { scope.launchSafely { ScrobblesRepository.loadAll(service) } }
                     var held: Section? = null
@@ -221,7 +222,7 @@ private fun ChartsContent(state: ChartsState, vm: ChartsViewModel, service: Last
 
     if (pickExport) {
         ModalBottomSheet(onDismissRequest = { pickExport = false }) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
                 Text(tx("ui_export_a_chart"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
                 for (k in kinds) {
                     Row(
@@ -261,8 +262,9 @@ private fun ChartExport(title: String, state: ChartsState, id: String, today: Lo
         onDone()
     }
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+        // Unbounded height: a card taller than the screen is still drawn (and shared) whole
         Box(
-            Modifier.drawWithContent {
+            Modifier.wrapContentSize(androidx.compose.ui.Alignment.TopCenter, unbounded = true).drawWithContent {
                 layer.record { this@drawWithContent.drawContent() }
                 drawLayer(layer)
             },

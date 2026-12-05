@@ -50,47 +50,83 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** What the other service has that the main one is missing, for one year. */
-private class MergeYear(val year: Int, val mainCount: Int, val missing: List<Scrobble>) {
+internal class MergeYear(val year: Int, val mainCount: Int, val missing: List<Scrobble>) {
     var picked by mutableStateOf(missing.isNotEmpty())
 }
 
 /**
- * Joining Last.fm and ListenBrainz: loads both histories year by year, shows what each one is
- * missing, and only adds the years the person keeps ticked. Then the merge stays on for new scrobbles.
+ * The merge analysis runs in the app (not in the page): the page can be left, a notification
+ * shows the progress and says when it is done. Coming back to the page shows the result.
  */
+internal object MergeJob {
+    val years = mutableStateListOf<MergeYear>()
+    var step by mutableStateOf(0f)
+    var total by mutableStateOf(1)
+    var loading by mutableStateOf(false)
+    var done by mutableStateOf(false)
+    var error by mutableStateOf("")
+    private var job: kotlinx.coroutines.Job? = null
+
+    fun start() {
+        if (loading) return
+        val container = AppContainer.instance
+        val settings = container.settings
+        years.clear()
+        step = 0f
+        error = ""
+        done = false
+        loading = true
+        job = container.appScope.launch {
+            val list = ScrobblesStore.getCachedYears()
+            total = list.size.coerceAtLeast(1)
+            try {
+                for ((i, y) in list.withIndex()) {
+                    com.sanobld.laststats.system.NotificationCenter.showMergeProgress(i, total)
+                    val base = ScrobblesStore.getRecords(y).orEmpty()
+                    val (from, to) = com.sanobld.laststats.data.repository.ScrobblesRepository.yearRange(y)
+                    val fetched = HistoryMerge.fetchOther(settings, from, to)
+                    years.add(MergeYear(y, base.size, HistoryMerge.fill(base, fetched)))
+                    step = (i + 1f) / total
+                }
+            } catch (e: CancellationException) {
+                com.sanobld.laststats.system.NotificationCenter.cancelMerge()
+                loading = false
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: tx("merge_error")
+            }
+            loading = false
+            done = true
+            com.sanobld.laststats.system.NotificationCenter.showMergeDone(years.sumOf { it.missing.size })
+        }
+    }
+
+    fun reset() {
+        job?.cancel()
+        job = null
+        years.clear()
+        loading = false
+        done = false
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MergePage(nav: NavController) {
     val settings = AppContainer.instance.settings
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    val years = remember { mutableStateListOf<MergeYear>() }
-    var step by remember { mutableStateOf(0f) }
-    var total by remember { mutableStateOf(1) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf("") }
+    val years = MergeJob.years
+    val step = MergeJob.step
+    val total = MergeJob.total
+    val loading = MergeJob.loading || !MergeJob.done
+    val error = MergeJob.error
     var saving by remember { mutableStateOf(false) }
     val other = if (DataSource.lb) "Last.fm" else "ListenBrainz"
     val main = if (DataSource.lb) "ListenBrainz" else "Last.fm"
 
-    LaunchedEffect(Unit) {
-        val list = ScrobblesStore.getCachedYears()
-        total = list.size.coerceAtLeast(1)
-        try {
-            for ((i, y) in list.withIndex()) {
-                val base = ScrobblesStore.getRecords(y).orEmpty()
-                val (from, to) = com.sanobld.laststats.data.repository.ScrobblesRepository.yearRange(y)
-                val fetched = HistoryMerge.fetchOther(settings, from, to)
-                years.add(MergeYear(y, base.size, HistoryMerge.fill(base, fetched)))
-                step = (i + 1f) / total
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = e.message ?: tx("merge_error")
-        }
-        loading = false
-    }
+    // Starts the analysis once (it keeps running if the page is left)
+    LaunchedEffect(Unit) { if (!MergeJob.loading && !MergeJob.done) MergeJob.start() }
 
     SettingsPageFrame(nav, tx("merge_title")) {
         Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -99,6 +135,10 @@ fun MergePage(nav: NavController) {
                 // Loads every year of both services before proposing anything
                 Text(tx("merge_loading", mapOf("n" to "${years.size}", "t" to "$total")), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 LinearWavyProgressIndicator(progress = { step }, modifier = Modifier.fillMaxWidth())
+                // The analysis goes on without the page; a notification says when it is done
+                androidx.compose.material3.OutlinedButton(onClick = { nav.pop() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(tx("merge_background"))
+                }
             } else {
                 if (error.isNotEmpty()) Text(error, color = scheme.error)
                 val found = years.sumOf { it.missing.size }
@@ -139,6 +179,7 @@ fun MergePage(nav: NavController) {
                                 val add = years.filter { it.picked }.flatMap { it.missing }
                                 ScrobblesStore.addNew(add)
                                 DataSource.setMerge(settings, true)
+                                MergeJob.reset()
                                 M3Overlay.toast(tx("merge_done", mapOf("n" to "${add.size}")))
                                 nav.pop()
                             } catch (e: CancellationException) {

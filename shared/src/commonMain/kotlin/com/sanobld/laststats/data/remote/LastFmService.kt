@@ -68,6 +68,13 @@ class LastFmService(
         /** Key used when the person's own key is refused (set from the settings). */
         var fallbackKey: String = ""
 
+        /** Public Last.fm calls also used in ListenBrainz mode (nothing about the person). */
+        private val lbPublicFromLfm = setOf(
+            "artist.getInfo", "album.getInfo", "track.getInfo",
+            "artist.getTopTags", "artist.getSimilar", "artist.getTopTracks", "artist.getTopAlbums",
+            "track.getSimilar", "track.getTopTags", "album.getTopTags",
+        )
+
         /** "builtin1", "builtin2"... for the shipped keys, "user" for the person's own. */
         fun keyLabel(key: String): String {
             val i = InternalKeys.pool.indexOf(key)
@@ -76,7 +83,24 @@ class LastFmService(
     }
 
     private suspend fun call(params: Map<String, String>): JsonElement {
-        if (DataSource.lb && !LfmInLb.active()) return LbRouting.call(params, username)
+        if (DataSource.lb && !LfmInLb.active()) {
+            // ListenBrainz mode: public facts about artists, albums and songs (listeners, plays,
+            // bio, tags, similar...) still come from Last.fm with a built-in key, so both modes
+            // show the same data. ListenBrainz answers when Last.fm cannot.
+            val m = params["method"].orEmpty()
+            val key = InternalKeys.pool.firstOrNull { it.isNotEmpty() }
+            if (m in lbPublicFromLfm && key != null && InternalKeys.enabled) {
+                try {
+                    val lfm = LastFmService(apiKey = key, username = "")
+                    return LfmInLb.allow { lfm.call(params - "username") }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Falls back to ListenBrainz below.
+                }
+            }
+            return LbRouting.call(params, username)
+        }
         // Answers are kept for a while (memory + disk): opening a page again shows its data at once
         // instead of downloading it again. A failed download falls back to the last answer.
         val bucket = LfmCache.bucketOf(params["method"].orEmpty()) ?: return callRaw(params)

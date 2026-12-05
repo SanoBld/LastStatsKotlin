@@ -134,7 +134,7 @@ fun RankingsPage() {
 
     if (picking) {
         ModalBottomSheet(onDismissRequest = { picking = false }) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
                 SheetTitle(L.rankingsAllYears)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (y in listOf(0) + years) {
@@ -199,7 +199,7 @@ private fun RankListView(type: String, list: RankList, state: RankListState, key
             .distinctUntilChanged()
             .collect { if (it) list.loadMore() }
     }
-    LazyColumn(Modifier.fillMaxSize(), listState) {
+    LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
         if (hasPodium) {
             item(key = "podium_$key") { com.sanobld.laststats.ui.theme.M3Reveal { Podium(items.take(3), type) } }
         }

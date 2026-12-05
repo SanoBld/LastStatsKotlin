@@ -201,9 +201,18 @@ private fun HeatGrid(data: Map<String, Int>, rs: LocalDate, re: LocalDate, maxVa
     val gridStart = rs.minus(sunday, DateTimeUnit.DAY)
     val days = (re.toEpochDays() - gridStart.toEpochDays()).toInt() + 1
     val weeks = (days + 6) / 7
-    val avail = inner - LABEL_W
-    val cell = ((avail - GAP * (weeks - 1)) / weeks).coerceIn(MIN_CELL, MAX_CELL)
-    val step = cell + GAP
+    val avail = inner - LABEL_W - 2.dp
+    // Whole pixels for the cell and the gap: rounding each of the ~53 columns used to add a few
+    // pixels each, so the last column was cut in half at the right edge
+    val dens = androidx.compose.ui.platform.LocalDensity.current
+    val gapPx = with(dens) { GAP.toPx() }.let { kotlin.math.ceil(it) }
+    val cellPx = with(dens) {
+        val raw = (avail.toPx() - gapPx * (weeks - 1)) / weeks
+        kotlin.math.floor(raw.coerceIn(MIN_CELL.toPx(), MAX_CELL.toPx()))
+    }
+    val cell = with(dens) { cellPx.toDp() }
+    val step = with(dens) { (cellPx + gapPx).toDp() }
+    val gap = with(dens) { gapPx.toDp() }
     val months = HashMap<Int, String>()
     for (col in 0 until weeks) {
         for (row in 0 until 7) {
@@ -225,7 +234,7 @@ private fun HeatGrid(data: Map<String, Int>, rs: LocalDate, re: LocalDate, maxVa
             }
         }
         Box(Modifier.weight(1f).horizontalScroll(scroll)) {
-            Column(Modifier.width(step * weeks - GAP)) {
+            Column(Modifier.width(step * weeks - gap)) {
                 Box(Modifier.height(20.dp).fillMaxWidth()) {
                     for ((col, name) in months) {
                         Text(name, Modifier.offset(x = step * col), maxLines = 1, softWrap = false, fontSize = 11.sp, color = s.onSurfaceVariant)
@@ -233,11 +242,11 @@ private fun HeatGrid(data: Map<String, Int>, rs: LocalDate, re: LocalDate, maxVa
                 }
                 Row {
                     for (col in 0 until weeks) {
-                        Column(Modifier.padding(end = if (col == weeks - 1) 0.dp else GAP)) {
+                        Column(Modifier.padding(end = if (col == weeks - 1) 0.dp else gap)) {
                             for (row in 0 until 7) {
                                 val d = gridStart.plus(col * 7 + row, DateTimeUnit.DAY)
                                 if (d < rs || d > re) {
-                                    Spacer(Modifier.size(width = cell, height = cell + GAP))
+                                    Spacer(Modifier.size(width = cell, height = cell + gap))
                                 } else {
                                     val count = data[dayKey(d)] ?: 0
                                     var level = 0
@@ -245,7 +254,7 @@ private fun HeatGrid(data: Map<String, Int>, rs: LocalDate, re: LocalDate, maxVa
                                         val r = sqrt(count.toDouble() / maxVal)
                                         level = if (r > 0.75) 4 else if (r > 0.5) 3 else if (r > 0.25) 2 else 1
                                     }
-                                    Box(Modifier.padding(bottom = GAP).size(cell).clip(RoundedCornerShape(3.dp)).background(levelColor(s, level)))
+                                    Box(Modifier.padding(bottom = gap).size(cell).clip(RoundedCornerShape(3.dp)).background(levelColor(s, level)))
                                 }
                             }
                         }
