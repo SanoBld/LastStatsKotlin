@@ -332,6 +332,22 @@ internal fun YrAvatar(url: String, label: String, size: androidx.compose.ui.unit
     }
 }
 
+/** Profile picture in a plain circle (no Material shape), with the first letter when missing. */
+@Composable
+internal fun YrAvatarCircle(url: String, label: String, size: androidx.compose.ui.unit.Dp) {
+    val s = MaterialTheme.colorScheme
+    Box(Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape)) {
+        FillImage(url, (size.value * 3).toInt().coerceAtLeast(96), Modifier.size(size)) {
+            Box(Modifier.size(size).background(s.primaryContainer), contentAlignment = Alignment.Center) {
+                Text(
+                    if (label.isEmpty()) "?" else label.take(1).uppercase(),
+                    color = s.onPrimaryContainer, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Black,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun CoverImage(url: String, modifier: Modifier, fallback: @Composable () -> Unit) {
     val a = remember(url) { Animatable(0f) }
@@ -502,8 +518,9 @@ internal fun YrShareCard(
     val single = slide != null
     val band = if (single) 170.dp else 118.dp
     val onCover = cover != null
-    val c1 = if (onCover) Color.White else if (photo == null) yrSoft(scheme) else if (photoDark) Color.White else Color(0xFF111111)
-    val c2 = if (onCover) Color.White else if (photo == null) scheme.onSurface else if (photoDark) Color.White else Color(0xFF111111)
+    val photoBand = photo != null && single
+    val c1 = if (onCover) Color.White else if (!photoBand) yrSoft(scheme) else if (photoDark) Color.White else Color(0xFF111111)
+    val c2 = if (onCover) Color.White else if (!photoBand) scheme.onSurface else if (photoDark) Color.White else Color(0xFF111111)
 
     Box(Modifier.size(360.dp, 640.dp).clip(RoundedCornerShape(28.dp)).background(shareSolidColor(scheme))) {
         if (cover != null) {
@@ -511,7 +528,7 @@ internal fun YrShareCard(
                 YrCardCover(cover, heroCover, band)
             }
         }
-        if (photo != null) {
+        if (photo != null && single) {
             Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(band)) {
                 Box(Modifier.fillMaxSize().fadeBottom(0xE6).clipToBounds(), contentAlignment = Alignment.Center) {
                     Image(photo, null, Modifier.requiredSize(360.dp, 360.dp), contentScale = ContentScale.Crop)
@@ -546,25 +563,69 @@ internal fun YrShareCard(
                     Box(Modifier.width(332.dp), contentAlignment = Alignment.Center) { ShareMark(markColor) }
                 }
             } else {
-                Column(Modifier.width(332.dp).fillMaxSize()) {
-                    ShareHeader(displayName, tx("yr_intro_h", mapOf("year" to "$year")), c1, c2, 23f)
-                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) {
-                        Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ShareTile(tx("yr_scrobbles"), yrFmt(data.total), Modifier.weight(1f))
-                            ShareTile(
-                                tx("yr_card_hours").replace(Regex("\\s*[\\(（][^\\)）]*[\\)）]"), ""),
-                                yrFmt(hours), Modifier.weight(1f),
-                            )
-                            ShareTile(tx("yr_card_streak"), "${data.longestStreak}", Modifier.weight(1f))
+                // Summary like a Wrapped card: a square picture, then two columns of tops, then the numbers
+                Column(Modifier.width(332.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(displayName, color = c1, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(2.dp))
+                    FitLine(tx("yr_intro_h", mapOf("year" to "$year")), c2, 21f, FontWeight.Black, Modifier.fillMaxWidth().height(24.dp), center = true)
+                    Spacer(Modifier.height(10.dp))
+                    val top = data.artists.firstOrNull()
+                    Box(Modifier.size(168.dp).clip(RoundedCornerShape(26.dp)).background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
+                        if (photo != null && cover == null) {
+                            Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        } else if (top != null) {
+                            YrImg(top.name, "", "artists", 168.dp, Modifier.fillMaxSize(), shapeIndex = 0)
                         }
-                        ShareList(tx("yr_top_artists"), data.artists, "artists")
-                        ShareList(tx("yr_top_tracks"), data.tracks, "tracks")
-                        ShareList(tx("yr_top_albums"), data.albums, "albums")
                     }
+                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        ShareTop5(tx("yr_top_artists"), data.artists.map { it.name }, Modifier.weight(1f))
+                        ShareTop5(tx("yr_top_tracks"), data.tracks.map { it.name }, Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        ShareFact(tx("yr_card_hours").replace(Regex("\\s*[\\(（][^\\)）]*[\\)）]"), ""), yrFmt(hours), Modifier.weight(1f))
+                        ShareFact(tx("yr_scrobbles"), yrFmt(data.total), Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        ShareFact(tx("yr_top_albums"), data.albums.firstOrNull()?.name ?: "—", Modifier.weight(1f), small = true)
+                        ShareFact(tx("yr_card_streak"), "${data.longestStreak}", Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.weight(1f))
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ShareMark(markColor) }
                 }
             }
         }
+    }
+}
+
+/** One top-5 column of the summary card: a small label, then "1 Name" lines. */
+@Composable
+private fun ShareTop5(label: String, names: List<String>, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier) {
+        Text(label, color = yrSoft(scheme), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Spacer(Modifier.height(3.dp))
+        names.take(5).forEachIndexed { i, n ->
+            Text(
+                "${i + 1} $n", color = scheme.primary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp,
+            )
+        }
+    }
+}
+
+/** A labelled number (or name) of the summary card. */
+@Composable
+private fun ShareFact(label: String, value: String, modifier: Modifier, small: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier) {
+        Text(label, color = yrSoft(scheme), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(
+            value, color = scheme.primary, fontSize = if (small) 17.sp else 26.sp, fontWeight = FontWeight.Black,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = if (small) 20.sp else 28.sp,
+        )
     }
 }
 

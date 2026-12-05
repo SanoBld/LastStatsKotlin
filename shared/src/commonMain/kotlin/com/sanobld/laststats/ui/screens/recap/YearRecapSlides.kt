@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -94,8 +95,8 @@ internal fun buildYearSlides(
     var cur: PvReq? = null
     // Song of the slide before: a sealed pack keeps it playing until its #1 card turns
     var lastPv: PvReq? = null
-    fun add(hero: Boolean = false, interactive: Boolean = false, bg: PvReq? = null, content: @Composable () -> Unit) {
-        out.add(YrSlideDef(hero, bg ?: cur ?: bgFallback, cur, content, interactive))
+    fun add(hero: Boolean = false, interactive: Boolean = false, bg: PvReq? = null, noBg: Boolean = false, content: @Composable () -> Unit) {
+        out.add(YrSlideDef(hero, if (noBg) null else bg ?: cur ?: bgFallback, cur, content, interactive))
         if (cur != null) lastPv = cur
         cur = null
     }
@@ -337,7 +338,9 @@ internal fun buildYearSlides(
         val pick = items.getOrNull(YrPackMemory.picked[key] ?: 0) ?: items.first()
         // Sealed: the song of the slide before keeps playing; the card's song is the drop
         cur = if (YrPackMemory.opened[key] == true) songOf(type, pick) else lastPv
-        add(interactive = true, bg = PvReq.of(type, pick)) {
+        // Sealed: no picture behind (it would tell who is #1) and the song of the slide before goes on
+        val opened = YrPackMemory.opened[key] == true
+        add(interactive = true, bg = PvReq.of(type, pick), noBg = !opened) {
             val play = LocalYrPlay.current
             YrPack(
                 key, year, type, title, label, items,
@@ -353,6 +356,12 @@ internal fun buildYearSlides(
         teaser(tx("yr_artists_t", mapOf("n" to yrFmt(d.uniqueArtists))), tx("yr_pack_intro"), Icons.Rounded.Person, yrPulseShapes[2])
     }
     pack("artists", d.artists, tx("yr_pack_title"), tx("yr_top_artists"))
+
+    // Your #1 artist in the world: public Last.fm stats next to your own plays
+    d.artists.firstOrNull()?.let { top ->
+        cur = lastPv
+        add(bg = PvReq.of("artists", top)) { YrWorldSlide(s, top) }
+    }
 
     // Musical status: soul mate, love triangle, explorer or loyal (as in the original app)
     if (d.artists.isNotEmpty()) {
@@ -916,10 +925,17 @@ private fun YrLink(s: ColorScheme, meUrl: String, meLabel: String, twinUrl: Stri
     }
     @Composable
     fun person(url: String, label: String, parity: Int) {
-        Box(Modifier.size(130.dp), contentAlignment = Alignment.Center) {
-            PulseBlob(130.dp, s.primary.copy(alpha = 0.35f), MaterialShapes.Cookie9, parity = parity)
-            Box(Modifier.size(108.dp).clip(androidx.compose.foundation.shape.CircleShape).background(s.surface), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(100.dp).clip(androidx.compose.foundation.shape.CircleShape)) { YrAvatar(url, label, 100.dp) }
+        // Just the profile picture in a circle, with a thin ring that beats with the music
+        Box(
+            Modifier.size(118.dp).graphicsLayer {
+                val k = 1f + 0.03f * pulse.beat * (if (parity == 0) 1f else 0.8f)
+                scaleX = k
+                scaleY = k
+            }.clip(androidx.compose.foundation.shape.CircleShape).background(s.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(110.dp).clip(androidx.compose.foundation.shape.CircleShape)) {
+                YrAvatarCircle(url, label, 110.dp)
             }
         }
     }
@@ -957,5 +973,54 @@ private fun YrLink(s: ColorScheme, meUrl: String, meLabel: String, twinUrl: Stri
             boldMarks(sentence, s.primary), textAlign = TextAlign.Center,
             color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp,
         )
+    }
+}
+
+/** Public Last.fm numbers of the #1 artist (listeners, plays) and the share of them that is yours. */
+@Composable
+private fun YrWorldSlide(s: ColorScheme, top: RankedEntry) {
+    val service = LocalYrService.current
+    val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Artist?>(null, top.name) {
+        value = try {
+            service?.getArtistInfo(top.name)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+    YrSlide {
+        Label(s, tx("yr_world_h", mapOf("name" to top.name)))
+        Spacer(Modifier.height(18.dp))
+        YrReveal(200, pop = true) { YrImg(top.name, "", "artists", 150.dp, shapeIndex = 4) }
+        Spacer(Modifier.height(22.dp))
+        val a = info
+        if (a == null || a.listeners <= 0) {
+            com.sanobld.laststats.ui.components.M3LoadingIndicator(size = 48.dp)
+        } else {
+            YrCountUp(
+                a.listeners.toInt(),
+                TextStyle(color = s.primary, fontSize = 52.sp, fontWeight = FontWeight.Black, lineHeight = 52.sp),
+                durationMs = 1200,
+            )
+            Text(tx("yr_world_listeners"), color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.height(14.dp))
+            YrReveal(1100) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        tx("yr_world_plays", mapOf("n" to yrFmt(a.playCount.toInt().coerceAtLeast(0)))),
+                        textAlign = TextAlign.Center, color = yrSoft(s), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    )
+                    if (a.playCount > 0 && top.count > 0) {
+                        val oneIn = (a.playCount / top.count).coerceAtLeast(1)
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            boldMarks(tx("yr_world_share", mapOf("mine" to yrFmt(top.count), "k" to yrFmt(oneIn.toInt()))), s.primary),
+                            textAlign = TextAlign.Center, color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

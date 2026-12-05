@@ -189,6 +189,14 @@ private fun NarrowLayout(
                     modifier = Modifier.fillMaxSize(),
                 ) { page -> pageContent(page) }
             }
+            if (floating) {
+                // Floating bar: the page fades softly into the bottom instead of stopping on a hard edge
+                val bg = MaterialTheme.colorScheme.surface
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(48.dp)
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg))),
+                )
+            }
         }
     }
 }
@@ -262,7 +270,10 @@ private fun ExpressiveTabToolbar(selectedIndex: Int, showLabels: Boolean, onSele
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = bottomInset + 12.dp), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().background(scheme.surface).padding(top = 4.dp, bottom = bottomInset + 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         // Narrow phones: icons only, so the five tabs always fit.
         val roomForLabel = maxWidth >= 390.dp
         HorizontalFloatingToolbar(

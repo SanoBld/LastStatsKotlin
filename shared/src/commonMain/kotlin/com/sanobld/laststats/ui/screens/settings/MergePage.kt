@@ -1,0 +1,162 @@
+package com.sanobld.laststats.ui.screens.settings
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MergeType
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.sanobld.laststats.AppContainer
+import com.sanobld.laststats.core.DataSource
+import com.sanobld.laststats.core.tx
+import com.sanobld.laststats.data.local.ScrobblesStore
+import com.sanobld.laststats.data.model.Scrobble
+import com.sanobld.laststats.domain.HistoryMerge
+import com.sanobld.laststats.ui.components.M3Overlay
+import com.sanobld.laststats.ui.navigation.NavController
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+/** What the other service has that the main one is missing, for one year. */
+private class MergeYear(val year: Int, val mainCount: Int, val missing: List<Scrobble>) {
+    var picked by mutableStateOf(missing.isNotEmpty())
+}
+
+/**
+ * Joining Last.fm and ListenBrainz: loads both histories year by year, shows what each one is
+ * missing, and only adds the years the person keeps ticked. Then the merge stays on for new scrobbles.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun MergePage(nav: NavController) {
+    val settings = AppContainer.instance.settings
+    val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val years = remember { mutableStateListOf<MergeYear>() }
+    var step by remember { mutableStateOf(0f) }
+    var total by remember { mutableStateOf(1) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    val other = if (DataSource.lb) "Last.fm" else "ListenBrainz"
+    val main = if (DataSource.lb) "ListenBrainz" else "Last.fm"
+
+    LaunchedEffect(Unit) {
+        val list = ScrobblesStore.getCachedYears()
+        total = list.size.coerceAtLeast(1)
+        try {
+            for ((i, y) in list.withIndex()) {
+                val base = ScrobblesStore.getRecords(y).orEmpty()
+                val (from, to) = com.sanobld.laststats.data.repository.ScrobblesRepository.yearRange(y)
+                val fetched = HistoryMerge.fetchOther(settings, from, to)
+                years.add(MergeYear(y, base.size, HistoryMerge.fill(base, fetched)))
+                step = (i + 1f) / total
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message ?: tx("merge_error")
+        }
+        loading = false
+    }
+
+    SettingsPageFrame(nav, tx("merge_title")) {
+        Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(tx("merge_intro", mapOf("main" to main, "other" to other)), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            if (loading) {
+                // Loads every year of both services before proposing anything
+                Text(tx("merge_loading", mapOf("n" to "${years.size}", "t" to "$total")), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                LinearWavyProgressIndicator(progress = { step }, modifier = Modifier.fillMaxWidth())
+            } else {
+                if (error.isNotEmpty()) Text(error, color = scheme.error)
+                val found = years.sumOf { it.missing.size }
+                Text(
+                    if (found == 0) tx("merge_nothing") else tx("merge_found", mapOf("n" to "$found", "other" to other)),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                )
+                for (y in years.sortedByDescending { it.year }) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainer)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = y.picked, onCheckedChange = { y.picked = it }, enabled = y.missing.isNotEmpty())
+                        Spacer(Modifier.width(6.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("${y.year}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                tx("merge_year", mapOf("main" to main, "n" to "${y.mainCount}", "m" to "${y.missing.size}", "other" to other)),
+                                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+                            )
+                        }
+                        if (y.missing.isNotEmpty()) {
+                            Text(
+                                "+${y.missing.size}",
+                                color = scheme.onPrimaryContainer, fontWeight = FontWeight.Black,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.primaryContainer).padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Button(
+                    onClick = {
+                        saving = true
+                        scope.launch {
+                            try {
+                                val add = years.filter { it.picked }.flatMap { it.missing }
+                                ScrobblesStore.addNew(add)
+                                DataSource.setMerge(settings, true)
+                                M3Overlay.toast(tx("merge_done", mapOf("n" to "${add.size}")))
+                                nav.pop()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                M3Overlay.toast(tx("merge_error"))
+                            }
+                            saving = false
+                        }
+                    },
+                    enabled = !saving,
+                    modifier = Modifier.fillMaxWidth().height(52.dp).navigationBarsPadding(),
+                ) {
+                    Icon(Icons.Rounded.MergeType, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tx("merge_confirm"), fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}

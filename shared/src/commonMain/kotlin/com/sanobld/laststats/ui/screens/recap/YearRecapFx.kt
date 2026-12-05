@@ -95,6 +95,9 @@ internal val LocalYrNav = staticCompositionLocalOf { YrNav({ 0 }, {}) }
 /** Plays a song now, but only when the slide asking is the one on screen. */
 internal val LocalYrPlay = staticCompositionLocalOf<(PvReq?) -> Unit> { {} }
 
+/** Last.fm service of the story (public stats of the artists and songs). */
+internal val LocalYrService = staticCompositionLocalOf<com.sanobld.laststats.data.remote.LastFmService?> { null }
+
 /** Index of the slide being built, given by the page around each slide. */
 internal val LocalYrIndex = staticCompositionLocalOf { -1 }
 

@@ -30,6 +30,14 @@
 -->
 
 
+## fix14
+- Recap: option "Couleurs de la pochette" (⋮), on by default; gate screen colour per year.
+- Recap: loop crossfade at constant level; sealed pack without background/music, open sound, #1 card plays its song.
+- Recap: new slide with public Last.fm stats of your #1 artist; "Ce qui vous lie" avatars in circles.
+- Recap: final share redesigned (picture, top 5 artists | top 5 tracks, hours, scrobbles, album, streak), centred.
+- Settings: connect Last.fm + ListenBrainz, merge page that analyses both histories and adds selected years.
+- Android 16 native progress notifications; floating nav bar with a soft fade instead of the white bar.
+
 ## v5.0.0
 
 ### Highlights

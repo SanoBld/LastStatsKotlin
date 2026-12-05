@@ -59,6 +59,14 @@ object NotificationBuilder {
     }
 
     fun build(context: Context, spec: NotificationSpec): Notification {
+        // Android 16: the new native progress style (rounded, coloured bar, live chip in the status bar)
+        if (Build.VERSION.SDK_INT >= 36 && (spec.progress >= 0 || spec.indeterminate)) {
+            try {
+                return buildProgress36(context, spec)
+            } catch (_: Throwable) {
+                // falls back to the classic bar below
+            }
+        }
         val b = NotificationCompat.Builder(context, spec.channel.id)
             .setSmallIcon(R.drawable.ic_stat_laststats)
             .setColor(spec.colorArgb)
@@ -95,6 +103,39 @@ object NotificationBuilder {
                 else -> broadcast(context, spec, a, code)
             }
             b.addAction(0, label(a), pending)
+        }
+        return b.build()
+    }
+
+    @android.annotation.TargetApi(36)
+    private fun buildProgress36(context: Context, spec: NotificationSpec): Notification {
+        val max = spec.progressMax.coerceAtLeast(1)
+        val style = Notification.ProgressStyle()
+            .setStyledByProgress(true)
+            .setProgressSegments(listOf(Notification.ProgressStyle.Segment(max).setColor(spec.colorArgb)))
+        if (spec.indeterminate) style.setProgressIndeterminate(true) else style.setProgress(spec.progress.coerceIn(0, max))
+        val b = Notification.Builder(context, spec.channel.id)
+            .setSmallIcon(R.drawable.ic_stat_laststats)
+            .setColor(spec.colorArgb)
+            .setContentTitle(spec.title)
+            .setContentText(spec.body)
+            .setAutoCancel(spec.autoCancel)
+            .setOngoing(spec.ongoing)
+            .setOnlyAlertOnce(spec.onlyAlertOnce)
+            .setContentIntent(openApp(context, spec, null, spec.id * 16))
+            .setStyle(style)
+            .addExtras(Bundle().apply { putString(NotifIntents.PAYLOAD, spec.payload) })
+        if (!spec.indeterminate) {
+            // Percent shown in the status bar chip while it downloads
+            b.setShortCriticalText("${(spec.progress.toLong() * 100 / max)} %")
+        }
+        spec.actions.forEachIndexed { index, a ->
+            val code = spec.id * 16 + 1 + index
+            val pending = when (a) {
+                NotifAction.Install, NotifAction.DownloadUpdate -> openApp(context, spec, a, code)
+                else -> broadcast(context, spec, a, code)
+            }
+            b.addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, label(a), pending).build())
         }
         return b.build()
     }

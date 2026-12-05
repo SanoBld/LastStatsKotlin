@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.recap
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.material3.DropdownMenuItem
@@ -164,6 +165,43 @@ private fun onImageScheme(b: ColorScheme): ColorScheme = b.copy(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun YearRecapPage(nav: NavController) {
+    // Colours of the story: the year's own colour on the "ready?" screen, then (option in the ⋮ menu)
+    // the colour of the cover on screen, like the posters with "Colours from the artwork"
+    var seed by remember { mutableStateOf<Color?>(null) }
+    val app = MaterialTheme.colorScheme
+    val settings = AppContainer.instance.settings
+    val harmony by settings.collectAsState(Prefs.colorHarmony)
+    val oled by settings.collectAsState(Prefs.oledMode)
+    val dark = app.surface.luminance() < 0.5f
+    val target = remember(seed, dark, harmony, oled, app) {
+        val sd = seed
+        if (sd == null) app else {
+            val sc = com.sanobld.laststats.ui.theme.buildAppScheme(sd, dark, harmony)
+            if (dark && oled) com.sanobld.laststats.ui.theme.applyOled(sc, harmony) else sc
+        }
+    }
+    var from by remember { mutableStateOf(app) }
+    var shown by remember { mutableStateOf(app) }
+    val k = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(target) {
+        from = shown
+        k.snapTo(0f)
+        k.animateTo(1f, androidx.compose.animation.core.tween(700)) {
+            shown = com.sanobld.laststats.ui.theme.lerpScheme(from, target, value)
+        }
+        shown = target
+    }
+    MaterialTheme(colorScheme = shown, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        YearRecapBody(nav) { seed = it }
+    }
+}
+
+/** A colour of its own for each year (the "ready?" screen of 2025 is not the one of 2026). */
+private fun yearSeed(year: Int): Color =
+    Color.hsv(((year * 67) % 360).toFloat(), 0.62f, 0.86f)
+
+@Composable
+private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
     val base = MaterialTheme.colorScheme
     val container = AppContainer.instance
     val settings = container.settings
@@ -346,6 +384,18 @@ fun YearRecapPage(nav: NavController) {
         val slidesNow = rememberUpdatedState(slides)
 
         LaunchedEffect(page) { if (page > visited) visited = page }
+        val coverColours by settings.collectAsState(Prefs.yearCoverColours)
+        val colourReq = cur?.bg
+        LaunchedEffect(started, ready, year, colourReq, coverColours) {
+            when {
+                !started || !ready -> onSeed(yearSeed(year))
+                !coverColours -> onSeed(null)
+                colourReq != null -> {
+                    val url = yrResolveUrl(colourReq.type, colourReq.name, colourReq.artist)
+                    com.sanobld.laststats.ui.theme.ArtworkColor.seedOf(url)?.let { onSeed(it) }
+                }
+            }
+        }
         LaunchedEffect(page, ready, started) {
             if (!ready || !started) {
                 preview.stop()
@@ -394,7 +444,7 @@ fun YearRecapPage(nav: NavController) {
             )
         }
 
-        CompositionLocalProvider(LocalYrPulse provides pulse, LocalYrHaptics provides yrHaptics) {
+        CompositionLocalProvider(LocalYrPulse provides pulse, LocalYrHaptics provides yrHaptics, LocalYrService provides service) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 // Story segments
                 if (ready && started) {
@@ -448,6 +498,19 @@ fun YearRecapPage(nav: NavController) {
                                         )
                                     },
                                     onClick = { settings.put(Prefs.yearHaptics, !yrHaptics) },
+                                )
+                                val coverOn by settings.collectAsState(Prefs.yearCoverColours)
+                                DropdownMenuItem(
+                                    text = { Text(tx("yr_cover_colours")) },
+                                    leadingIcon = { Icon(Icons.Rounded.Palette, null) },
+                                    trailingIcon = {
+                                        androidx.compose.material3.Switch(
+                                            checked = coverOn,
+                                            onCheckedChange = { settings.put(Prefs.yearCoverColours, it) },
+                                            modifier = Modifier.height(24.dp),
+                                        )
+                                    },
+                                    onClick = { settings.put(Prefs.yearCoverColours, !coverOn) },
                                 )
                                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                                 for (m in YrBg.entries) {

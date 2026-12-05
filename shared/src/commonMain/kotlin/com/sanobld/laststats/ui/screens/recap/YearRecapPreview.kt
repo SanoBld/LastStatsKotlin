@@ -59,6 +59,8 @@ internal class YrPreview {
     fun stop() {
         token++
         looping = false
+        next?.release()
+        next = null
         current = null
         pulse = null
         title = ""
@@ -163,33 +165,65 @@ internal class YrPreview {
         }
     }
 
+    // Second player used to blend the end of the song into its start (seamless loop)
+    private var next: PreviewPlayer? = null
+    private var blendStartMs = 0L
+    private val blendMs = 2200L
+
     fun poll() {
         val p = player ?: return
         if (!started) return
         val d = p.durationMs
         val pos = p.positionMs
         progress = if (d > 0) (pos.toFloat() / d).coerceIn(0f, 1f) else 0f
-        // The slide stays longer than the 30 s preview: the song loops, fading out then back in
-        if (p.ended && !userPaused && !p.failed) {
-            val url = lastUrl
-            if (url != null) {
-                looping = true
-                startUrl(url)
-                return
-            }
-        }
         playing = !userPaused && !p.ended && !p.failed
+        val url = lastUrl
+        // The slide stays longer than the 30 s preview: near the end the same song starts again
+        // underneath and the two are mixed at a constant loudness (no dip, no swell).
+        if (playing && url != null && d > blendMs * 2 && next == null && d - pos <= blendMs) {
+            val n = createPreviewPlayer()
+            n.setVolume(0f)
+            n.load(url)
+            next = n
+            blendStartMs = nowMs()
+        }
+        val n = next
+        if (n != null) {
+            val a = ((nowMs() - blendStartMs).toFloat() / blendMs).coerceIn(0f, 1f)
+            // Equal-power mix: cos / sin keep the sum of both at the same level
+            p.setVolume(kotlin.math.cos(a * kotlin.math.PI.toFloat() / 2))
+            n.setVolume(kotlin.math.sin(a * kotlin.math.PI.toFloat() / 2))
+            if (userPaused) n.pause()
+            if (a >= 1f || p.ended) {
+                n.setVolume(1f)
+                p.release()
+                player = n
+                next = null
+                looping = true
+            }
+            return
+        }
+        if (p.ended && !userPaused && !p.failed && url != null) {
+            // Length unknown: restart the song when it ends
+            looping = true
+            startUrl(url)
+            return
+        }
         if (!playing) return
-        val fadeIn = ((nowMs() - startedAtMs) / (if (looping) 1500f else 1200f)).coerceIn(0f, 1f)
-        val fadeOut = if (d > 0) ((d - pos) / 1800f).coerceIn(0f, 1f) else 1f
-        // Eased, so the sound grows and leaves softly
-        val v = minOf(fadeIn, fadeOut)
-        p.setVolume(v * v * (3f - 2f * v))
+        if (!looping) {
+            // First start only: the song fades in
+            val v = ((nowMs() - startedAtMs) / 1200f).coerceIn(0f, 1f)
+            p.setVolume(v * v * (3f - 2f * v))
+        } else {
+            p.setVolume(1f)
+        }
     }
 
     fun release() {
         token++
         try {
+            next?.release()
+            next = null
             player?.release()
         } catch (_: Exception) {
             // Nothing more to free.

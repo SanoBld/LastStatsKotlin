@@ -182,4 +182,5 @@ object Prefs {
     val yearBg = StringPref("ls_year_bg")
     val yearHeroBg = StringPref("ls_year_hero_bg")
     val yearHaptics = BoolPref("ls_year_haptics", true)
+    val yearCoverColours = BoolPref("ls_year_cover_colours", true)
 }

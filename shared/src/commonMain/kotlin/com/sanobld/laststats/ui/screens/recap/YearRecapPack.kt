@@ -187,6 +187,8 @@ internal fun YrPack(
 
     fun openPack() {
         if (t.isRunning || t.value > 0f) return
+        // Little tear and pop sound as the pack opens
+        YrSound.packOpen()
         haptic(com.sanobld.laststats.core.M3Haptic.Heavy)
         scope.launch {
             if (reduced) t.snapTo(1f) else t.animateTo(1f, tween(5600, easing = LinearEasing))
