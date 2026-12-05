@@ -65,10 +65,19 @@ actual object SpotifyWebSession {
                         if (!early) view.evaluateJavascript(SpotifyWebConst.HOOK, null)
                     }
                 }
+                // A hidden web view has no size and may have its timers paused (another web view
+                // of the app can pause them for all): give it a phone-sized page and wake it up,
+                // or the web player never runs its search and no token comes.
+                w.layout(0, 0, 1080, 2200)
+                w.onResume()
+                w.resumeTimers()
+                w.settings.loadWithOverviewMode = true
+                w.settings.useWideViewPort = true
+                cm.setAcceptThirdPartyCookies(w, true)
                 w.loadUrl(SpotifyWebConst.SEARCH_PAGE)
             }
-            val t = withTimeoutOrNull(25_000) { tok.await() } ?: return null
-            val q = withTimeoutOrNull(10_000) { tpl.await() }
+            val t = withTimeoutOrNull(30_000) { tok.await() } ?: return null
+            val q = withTimeoutOrNull(15_000) { tpl.await() }
             return SpotifyTokens(t.first, t.second, q)
         } catch (_: Exception) {
             return null

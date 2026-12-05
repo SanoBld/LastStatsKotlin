@@ -84,6 +84,8 @@ private fun MainHost() {
         com.sanobld.laststats.ui.screens.profile.InstallProfileOpener(nav)
         com.sanobld.laststats.ui.screens.compare.InstallTasteCompareOpener(nav)
         com.sanobld.laststats.ui.screens.folders.FolderSheetHost(nav)
+        // After a login with one service: "also connect the other one?"
+        com.sanobld.laststats.ui.screens.settings.OtherServicePromptHost(nav)
         Box(Modifier.fillMaxSize()) {
             // Under an opaque page the tabs are neither drawn nor animated (saves GPU and battery).
             val covered = nav.coverIndex >= 0

@@ -30,6 +30,14 @@
 -->
 
 
+## fix18
+- Recap share: the card packs now show in the shared picture.
+- Recap: public numbers explained in plain words (listeners, total plays, average per listener vs you).
+- Share cards: one header for all, smaller #1 picture so #5 is no longer squeezed, names in the accent colour, new profile card.
+- Song loop: the next copy is loaded early and really mixed with the end (the second player no longer steals the audio focus and stops the first).
+- Spotify videos: the hidden Spotify page gets a size and its timers woken up, so the token comes.
+- Connecting a service proposes the other one; after connecting it, an offer to merge both histories.
+
 ## fix17
 - Friend pages: albums as a list (no more odd 2-by-2 grid); tap the picture for the 3D card with a QR code; share with QR (app, web or none).
 - QR codes are now made in the app (new encoder), so the QR scanner has something to scan.

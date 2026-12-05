@@ -361,7 +361,7 @@ internal fun buildYearSlides(
     // Your #1 artist in the world: public Last.fm stats next to your own plays
     d.artists.firstOrNull()?.let { top ->
         cur = lastPv
-        add(bg = PvReq.of("artists", top)) { YrWorldSlide(s, top) }
+        add(bg = PvReq.of("artists", top)) { YrWorldSlide(s, top, year) }
     }
 
     // Musical status: soul mate, love triangle, explorer or loyal (as in the original app)
@@ -457,7 +457,7 @@ internal fun buildYearSlides(
     // Your #1 song next to the whole world (Last.fm public numbers)
     d.tracks.firstOrNull()?.let { top ->
         cur = lastPv
-        add(bg = PvReq.of("tracks", top)) { YrSongWorldSlide(s, top) }
+        add(bg = PvReq.of("tracks", top)) { YrSongWorldSlide(s, top, year) }
     }
     // Hidden gem: the song of your top 15 that the fewest people listen to
     if (d.tracks.size >= 5) {
@@ -990,7 +990,7 @@ private fun YrLink(s: ColorScheme, meUrl: String, meLabel: String, twinUrl: Stri
 
 /** Public Last.fm numbers of the #1 artist (listeners, plays) and the share of them that is yours. */
 @Composable
-private fun YrWorldSlide(s: ColorScheme, top: RankedEntry) {
+private fun YrWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
     val service = LocalYrService.current
     val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Artist?>(null, top.name) {
         value = try {
@@ -1015,31 +1015,19 @@ private fun YrWorldSlide(s: ColorScheme, top: RankedEntry) {
                 TextStyle(color = s.primary, fontSize = 52.sp, fontWeight = FontWeight.Black, lineHeight = 52.sp),
                 durationMs = 1200,
             )
-            Text(tx("yr_world_listeners"), color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            Text(
+                tx("yr_world_listeners_x", mapOf("name" to top.name)), color = s.onPrimaryContainer, fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
+            )
             Spacer(Modifier.height(14.dp))
-            YrReveal(1100) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        tx("yr_world_plays", mapOf("n" to yrFmt(a.playCount.toInt().coerceAtLeast(0)))),
-                        textAlign = TextAlign.Center, color = yrSoft(s), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                    )
-                    if (a.playCount > 0 && top.count > 0) {
-                        val oneIn = (a.playCount / top.count).coerceAtLeast(1)
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            boldMarks(tx("yr_world_share", mapOf("mine" to yrFmt(top.count), "k" to yrFmt(oneIn.toInt()))), s.primary),
-                            textAlign = TextAlign.Center, color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp,
-                        )
-                    }
-                }
-            }
+            YrReveal(1100) { YrWorldExplain(s, a.playCount, a.listeners, top.count, year, "yr_world_plays_x") }
         }
     }
 }
 
 /** Your #1 song: how many people play it on Last.fm, and how much more you play it than them. */
 @Composable
-private fun YrSongWorldSlide(s: ColorScheme, top: RankedEntry) {
+private fun YrSongWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
     val service = LocalYrService.current
     val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Track?>(null, top.name, top.artist) {
         value = try {
@@ -1067,22 +1055,9 @@ private fun YrSongWorldSlide(s: ColorScheme, top: RankedEntry) {
                 TextStyle(color = s.primary, fontSize = 48.sp, fontWeight = FontWeight.Black, lineHeight = 48.sp),
                 durationMs = 1200,
             )
-            Text(tx("yr_world_listeners"), color = s.onPrimaryContainer, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-            val avg = if (t.listeners > 0) t.playCount.toDouble() / t.listeners else 0.0
-            if (avg > 0 && top.count > 0) {
-                Spacer(Modifier.height(14.dp))
-                YrReveal(1100) {
-                    val times = top.count / avg
-                    val key = if (times >= 1.5) "yr_song_world_more" else "yr_song_world_avg"
-                    Text(
-                        boldMarks(
-                            tx(key, mapOf("avg" to yrFmt(kotlin.math.round(avg).toInt().coerceAtLeast(1)), "mine" to yrFmt(top.count), "x" to "${kotlin.math.round(times).toInt()}")),
-                            s.primary,
-                        ),
-                        textAlign = TextAlign.Center, color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp,
-                    )
-                }
-            }
+            Text(tx("yr_song_listeners_x"), color = s.onPrimaryContainer, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(14.dp))
+            YrReveal(1100) { YrWorldExplain(s, t.playCount, t.listeners, top.count, year, "yr_song_plays_x") }
         }
     }
 }
@@ -1123,6 +1098,39 @@ private fun YrGemSlide(s: ColorScheme, tracks: List<RankedEntry>) {
                 Text(
                     boldMarks(tx("yr_gem_text", mapOf("n" to yrFmt(g.second.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()), "mine" to yrFmt(g.first.count))), s.primary),
                     textAlign = TextAlign.Center, color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Plain words for the public numbers: how many plays all the listeners made, how many times
+ * one listener plays it on average, and how you compare (your plays of this year).
+ */
+@Composable
+private fun YrWorldExplain(s: ColorScheme, plays: Long, listeners: Long, mine: Int, year: Int, playsKey: String) {
+    fun f(v: Long) = yrFmt(v.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (plays > 0) {
+            Text(
+                boldMarks(tx(playsKey, mapOf("n" to f(plays))), s.primary),
+                textAlign = TextAlign.Center, color = s.onPrimaryContainer, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp,
+            )
+        }
+        if (plays > 0 && listeners > 0 && mine > 0) {
+            val avg = plays.toDouble() / listeners
+            Spacer(Modifier.height(10.dp))
+            Text(
+                boldMarks(tx("yr_world_avg", mapOf("avg" to f(kotlin.math.round(avg).toLong().coerceAtLeast(1)), "mine" to yrFmt(mine), "year" to "$year")), s.primary),
+                textAlign = TextAlign.Center, color = s.onPrimaryContainer, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp,
+            )
+            val x = mine / avg
+            if (x >= 1.5) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    boldMarks(tx("yr_world_more", mapOf("x" to "${kotlin.math.round(x).toInt()}")), s.primary),
+                    textAlign = TextAlign.Center, color = s.onPrimaryContainer, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                 )
             }
         }

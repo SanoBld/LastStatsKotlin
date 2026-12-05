@@ -261,7 +261,7 @@ fun ApiPage(nav: NavController) {
                             merge = v
                         },
                         onAnalyze = { nav.push("settings_merge") { MergePage(it) } },
-                        onAddOther = { nav.push("settings_add_account") { com.sanobld.laststats.ui.screens.setup.SetupScreen() } },
+                        onAddOther = { nav.push("settings_add_other") { AddOtherPage(it) } },
                         onClearImages = {
                             scope.launchSafely {
                                 StorageManager.clearImages()

@@ -305,6 +305,7 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
                 settings.put(Prefs.sessionOnly, false)
                 LbAuth.save(settings, container.accounts, r.userName, r.token)
                 draft.clear()
+                com.sanobld.laststats.ui.screens.settings.OtherServicePrompt.pending = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -387,6 +388,7 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
                 Prefs.apiKey.write(it, apiKey)
             }
             draft.clear()
+            com.sanobld.laststats.ui.screens.settings.OtherServicePrompt.pending = true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

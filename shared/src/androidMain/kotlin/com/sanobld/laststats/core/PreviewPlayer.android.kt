@@ -14,22 +14,26 @@ private class ExoPreviewPlayer : PreviewPlayer {
     private var hasEnded = false
 
     override fun load(url: String) {
+        if (exo != null) live--
         runCatching { exo?.release() }
         exo = null
         hasFailed = false
         hasEnded = false
         // Always on the main looper: a player touched from two threads crashed the app
-        val player = runCatching { build(url) }.getOrNull()
-        if (player == null) hasFailed = true
+        // Only the first live player takes the audio focus: a second one (the loop of the
+        // year recap mixes two) would take it from the first, which then stops dead
+        val focus = live == 0
+        val player = runCatching { build(url, focus) }.getOrNull()
+        if (player == null) hasFailed = true else live++
         exo = player
     }
 
-    private fun build(url: String): ExoPlayer {
+    private fun build(url: String, focus: Boolean): ExoPlayer {
         val player = ExoPlayer.Builder(AndroidPlatform.app)
             .setLooper(android.os.Looper.getMainLooper())
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-                true,
+                focus,
             )
             .build()
         player.addListener(object : Player.Listener {
@@ -70,8 +74,14 @@ private class ExoPreviewPlayer : PreviewPlayer {
     override val failed: Boolean get() = hasFailed
 
     override fun release() {
+        if (exo != null) live--
         runCatching { exo?.release() }
         exo = null
+    }
+
+    private companion object {
+        /** Players alive right now (all on the main thread). */
+        var live = 0
     }
 }
 

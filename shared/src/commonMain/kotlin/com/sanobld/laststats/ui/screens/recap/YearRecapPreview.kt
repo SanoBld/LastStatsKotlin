@@ -168,7 +168,9 @@ internal class YrPreview {
     // Second player used to blend the end of the song into its start (seamless loop)
     private var next: PreviewPlayer? = null
     private var blendStartMs = 0L
-    private val blendMs = 2200L
+    private val blendMs = 4000L
+    private val prepMs = 4000L
+    private var nextStarted = false
 
     fun poll() {
         val p = player ?: return
@@ -178,23 +180,36 @@ internal class YrPreview {
         progress = if (d > 0) (pos.toFloat() / d).coerceIn(0f, 1f) else 0f
         playing = !userPaused && !p.ended && !p.failed
         val url = lastUrl
-        // The slide stays longer than the 30 s preview: near the end the same song starts again
-        // underneath and the two are mixed at a constant loudness (no dip, no swell).
-        if (playing && url != null && d > blendMs * 2 && next == null && d - pos <= blendMs) {
+        // The slide stays longer than the 30 s preview: the same song is loaded again a few
+        // seconds before the end (paused, so it is ready), starts under the end of the first one,
+        // and both are mixed at a constant loudness: a real transition, no cut, no dip.
+        if (playing && url != null && d > blendMs * 3 && next == null && d - pos <= blendMs + prepMs) {
             val n = createPreviewPlayer()
             n.setVolume(0f)
             n.load(url)
+            n.pause()
             next = n
-            blendStartMs = nowMs()
+            nextStarted = false
         }
         val n = next
         if (n != null) {
-            val a = ((nowMs() - blendStartMs).toFloat() / blendMs).coerceIn(0f, 1f)
+            if (userPaused) {
+                n.pause()
+                return
+            }
+            if (!nextStarted && (d - pos <= blendMs || p.ended)) {
+                n.resume()
+                nextStarted = true
+                blendStartMs = nowMs()
+            }
+            if (!nextStarted) return
+            // The mix only moves on once the new copy is really heard
+            if (n.positionMs <= 0L) blendStartMs = nowMs()
+            val a = if (p.ended) 1f else ((nowMs() - blendStartMs).toFloat() / blendMs).coerceIn(0f, 1f)
             // Equal-power mix: cos / sin keep the sum of both at the same level
             p.setVolume(kotlin.math.cos(a * kotlin.math.PI.toFloat() / 2))
             n.setVolume(kotlin.math.sin(a * kotlin.math.PI.toFloat() / 2))
-            if (userPaused) n.pause()
-            if (a >= 1f || p.ended) {
+            if (a >= 1f && n.positionMs > 0L) {
                 n.setVolume(1f)
                 p.release()
                 player = n

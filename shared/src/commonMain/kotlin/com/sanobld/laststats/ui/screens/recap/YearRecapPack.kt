@@ -213,7 +213,9 @@ internal fun YrPack(
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // In the share picture the slide has no fixed height (it is measured freely): give it one,
+    // or the cards are laid out in an endless box and nothing shows
+    BoxWithConstraints(if (instant) Modifier.fillMaxWidth().height(452.dp) else Modifier.fillMaxSize()) {
         val cw = maxWidth.value
         val ch = maxHeight.value
         val avail = max(200f, ch - if (instant) 0f else 12f)
