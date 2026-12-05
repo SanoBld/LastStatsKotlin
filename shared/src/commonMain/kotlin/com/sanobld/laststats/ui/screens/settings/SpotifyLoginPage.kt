@@ -1,6 +1,8 @@
 package com.sanobld.laststats.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -77,7 +79,7 @@ fun SpotifyLoginPage(nav: NavController, onDone: (Boolean) -> Unit) {
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(scheme.surface))
     androidx.compose.ui.window.Dialog(
         onDismissRequest = { nav.pop() },
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
         androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = scheme.surface) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -86,7 +88,7 @@ fun SpotifyLoginPage(nav: NavController, onDone: (Boolean) -> Unit) {
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
                     androidx.compose.material3.FilledTonalIconButton(onClick = { nav.pop() }) {
-                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, tx("svc_back"))
+                        androidx.compose.material3.Icon(Icons.AutoMirrored.Rounded.ArrowBack, tx("svc_back"))
                     }
                     androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 8.dp))
                     Text(tx("sp_login_t"), style = MaterialTheme.typography.titleLarge)
