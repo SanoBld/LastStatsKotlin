@@ -43,6 +43,34 @@ object OtherServicePrompt {
     var pending by mutableStateOf(false)
 }
 
+/**
+ * Connects the second service without changing the main one. Returns the error text, or null
+ * when the account is saved (shared by the settings page and the welcome tour).
+ */
+internal suspend fun connectOtherService(
+    settings: com.sanobld.laststats.data.local.SettingsStore,
+    toLb: Boolean,
+    input: String,
+): String? {
+    if (toLb) {
+        val r = LbAuth.validate(input)
+        if (!r.ok) return tx("lbl_err_invalid")
+        settings.putAll {
+            Prefs.lbUsername.write(it, r.userName)
+            Prefs.lbToken.write(it, r.token)
+        }
+        return null
+    }
+    val name = input.trim()
+    val key = InternalKeys.pick(settings)
+    if (name.isEmpty() || key.isEmpty()) return tx("ui_profile_not_found")
+    val info = LfmInLb.allow { LastFmService(apiKey = key, username = name).getUserInfo(name) }
+        ?: return tx("ui_profile_not_found")
+    settings.put(Prefs.mergeLfmUser, info.name.ifEmpty { name })
+    if (settings.get(Prefs.apiKey).isEmpty()) settings.put(Prefs.apiKey, key)
+    return null
+}
+
 /** Name of the service that is not the main one. */
 private fun otherName(): String = if (DataSource.lb) "Last.fm" else "ListenBrainz"
 
@@ -95,32 +123,8 @@ fun AddOtherPage(nav: NavController) {
         error = null
         scope.launch {
             try {
-                if (toLb) {
-                    val r = LbAuth.validate(input)
-                    if (!r.ok) {
-                        error = tx("lbl_err_invalid")
-                        return@launch
-                    }
-                    settings.putAll {
-                        Prefs.lbUsername.write(it, r.userName)
-                        Prefs.lbToken.write(it, r.token)
-                    }
-                } else {
-                    val name = input.trim()
-                    val key = InternalKeys.pick(settings)
-                    if (name.isEmpty() || key.isEmpty()) {
-                        error = tx("ui_profile_not_found")
-                        return@launch
-                    }
-                    val info = LfmInLb.allow { LastFmService(apiKey = key, username = name).getUserInfo(name) }
-                    if (info == null) {
-                        error = tx("ui_profile_not_found")
-                        return@launch
-                    }
-                    settings.put(Prefs.mergeLfmUser, info.name.ifEmpty { name })
-                    if (settings.get(Prefs.apiKey).isEmpty()) settings.put(Prefs.apiKey, key)
-                }
-                askMerge = true
+                val e = connectOtherService(settings, toLb, input)
+                if (e != null) error = e else askMerge = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -11,8 +11,8 @@ import com.sanobld.laststats.data.remote.UpdateService
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.onDownload
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.Clock
 import okio.FileSystem
@@ -76,30 +76,47 @@ object UpdateInstaller {
             NotificationCenter.showDownloadProgress(title, 0.0)
             var total = 0L
             var got = 0L
-            val bytes = client.get(url) {
+            // The body goes straight to the file in small pieces. Keeping the whole package in memory
+            // (twice, with a copy) ran out of memory on phones just as the download reached 100 %.
+            client.prepareGet(url) {
                 onDownload { sent, length ->
-                    got = sent
                     total = length ?: 0L
                     val p = if (total > 0) sent.toDouble() / total else null
-                    onProgress(p)
+                    // Never shows 100 % before the file is fully written
+                    onProgress(p?.coerceAtMost(0.99))
                     val now = Clock.System.now().toEpochMilliseconds()
                     if (now - lastTick > 500) {
                         lastTick = now
-                        NotificationCenter.showDownloadProgress(title, p)
+                        NotificationCenter.showDownloadProgress(title, p?.coerceAtMost(0.99))
                     }
                 }
-            }.let { res ->
+            }.execute { res ->
                 if (res.status.value != 200) throw IllegalStateException("http ${res.status.value}")
-                res.bodyAsBytes()
+                val channel = res.bodyAsChannel()
+                val buffer = ByteArray(64 * 1024)
+                fs.write(file) {
+                    while (true) {
+                        val n = channel.readAvailable(buffer, 0, buffer.size)
+                        if (n < 0) break
+                        if (n > 0) {
+                            write(buffer, 0, n)
+                            got += n
+                        }
+                    }
+                }
             }
-            if (total > 0 && bytes.size.toLong() != total) throw IllegalStateException("incomplete")
-            fs.write(file) { write(bytes) }
+            if (total > 0 && got != total) throw IllegalStateException("incomplete")
             onProgress(1.0)
             return file
         } catch (e: CancellationException) {
             NotificationCenter.cancelDownload()
             throw e
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
+            // Any failure (also out of memory or a full disk) ends in the "failed" sheet, never a crash
+            try {
+                fs.delete(file)
+            } catch (_: Throwable) {
+            }
             NotificationCenter.showDownloadDone(title, tx("ntf_dl_failed"))
             return null
         }

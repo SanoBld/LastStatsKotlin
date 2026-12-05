@@ -40,11 +40,6 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Install WiX (needed for the installer)
-        shell: pwsh
-        continue-on-error: true
-        run: choco install wixtoolset -y --no-progress
-
       - name: Build
         shell: bash
         env:
@@ -69,25 +64,24 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # The installer is optional: the portable zip is always produced.
-      - name: Build installer
-        shell: bash
-        continue-on-error: true
+      # Same installer as the Flutter app: Inno Setup (per user, silent update switches).
+      - name: Build installer (Inno Setup)
+        shell: pwsh
         env:
           IN_VERSION: ${{ inputs.version }}
-          LS_KEYS: ${{ secrets.LS_KEYS }}
-          LS_SECRETS: ${{ secrets.LS_SECRETS }}
         run: |
-          VERSION="${IN_VERSION:-0.0.0-dev.${{ github.run_number }}}"
-          ./gradlew :desktop:packageExe -PversionName="$VERSION" -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
+          $v = if ($env:IN_VERSION) { $env:IN_VERSION } else { "0.0.0-dev.${{ github.run_number }}" }
+          $env:APP_VERSION = $v
+          choco install innosetup -y --no-progress
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' desktop\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
 
       - name: Collect files
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path "desktop/build/compose/binaries/main/app/LastStats" -DestinationPath "dist/laststats-windows${{ matrix.suffix }}.zip"
-          $exe = Get-ChildItem "desktop/build/compose/binaries/main/exe/*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($exe) { Copy-Item $exe.FullName "dist/LastStats-Setup${{ matrix.suffix }}.exe" } else { Write-Host "No installer built" }
+          Copy-Item "desktop/installer_output/LastStats-Setup.exe" "dist/LastStats-Setup${{ matrix.suffix }}.exe"
           Get-ChildItem dist
 
       - uses: actions/upload-artifact@v4

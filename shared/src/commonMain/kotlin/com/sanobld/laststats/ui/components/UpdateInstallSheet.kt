@@ -142,7 +142,7 @@ fun UpdateInstallSheet(request: UpdateRequest, onDismiss: () -> Unit) {
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
         }
         if (request.save) {
             if (savedAt != null) {

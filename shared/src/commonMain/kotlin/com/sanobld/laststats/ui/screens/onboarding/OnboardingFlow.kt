@@ -150,7 +150,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private const val PAGES = 10
+private const val PAGES = 11
 
 /**
  * First download that runs behind the tour: the main data (30 %) and the scrobble history (70 %).
@@ -191,7 +191,7 @@ private object OnboardingSync {
 }
 
 /**
- * Welcome tour shown once after the first sign-in: ten steps, every choice saved at once.
+ * Welcome tour shown once after the first sign-in: eleven steps (the first one connects the other service and offers the merge), every choice saved at once.
  * Skip and Finish only close the tour. The first download runs behind it with its progress shown on top.
  */
 @Composable
@@ -280,15 +280,16 @@ fun OnboardingFlow() {
                 label = "onboardingPage",
             ) { index ->
                 when (index) {
-                    0 -> AppearanceStep()
-                    1 -> CoversStep()
-                    2 -> NotificationsStep()
-                    3 -> DashboardStep()
-                    4 -> LibraryStep()
-                    5 -> StartupStep()
-                    6 -> MusicPlatformStep()
-                    7 -> SyncBatteryStep()
-                    8 -> UpdatesStep()
+                    0 -> ServicesStep(syncDone)
+                    1 -> AppearanceStep()
+                    2 -> CoversStep()
+                    3 -> NotificationsStep()
+                    4 -> DashboardStep()
+                    5 -> LibraryStep()
+                    6 -> StartupStep()
+                    7 -> MusicPlatformStep()
+                    8 -> SyncBatteryStep()
+                    9 -> UpdatesStep()
                     else -> FavoritesStep()
                 }
             }
@@ -514,6 +515,124 @@ private fun Segmented(options: List<Triple<String, ImageVector, String>>, select
     }
 }
 
+// ── Step 1: the other service and the merge ─────────────────────────────────
+
+@Composable
+private fun ServicesStep(historyReady: Boolean) {
+    val settings = AppContainer.instance.settings
+    val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val lfmUser by settings.collectAsState(Prefs.mergeLfmUser)
+    val lbUser by settings.collectAsState(Prefs.lbUsername)
+    val lbToken by settings.collectAsState(Prefs.lbToken)
+    val mainUser by settings.collectAsState(Prefs.username)
+    val both = remember(lfmUser, lbUser, lbToken, mainUser) { DataSource.canMerge(settings) }
+    val toLb = !DataSource.lb
+    val other = if (DataSource.lb) "Last.fm" else "ListenBrainz"
+    var input by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Step(
+        Icons.Rounded.MergeType,
+        if (both) tx("merge_title") else tx("merge_add_other", mapOf("other" to other)),
+        if (both) tx("conn_other_on") else tx("merge_add_other_s"),
+    ) {
+        if (!both) {
+            Text(
+                if (toLb) tx("merge_lb_help") else tx("merge_lfm_help"),
+                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+            )
+            if (toLb) {
+                M3LabelButton(
+                    label = tx("merge_lb_get"),
+                    onClick = {
+                        try {
+                            uri.openUri("https://listenbrainz.org/settings/")
+                        } catch (_: Exception) {
+                        }
+                    },
+                    kind = M3ButtonKind.Text,
+                    height = 40.dp,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.material3.OutlinedTextField(
+                value = input,
+                onValueChange = { input = it; error = null },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(if (toLb) tx("merge_lb_token") else tx("merge_lfm_user")) },
+                isError = error != null,
+                supportingText = error?.let { e -> { Text(e) } },
+            )
+            Spacer(Modifier.height(12.dp))
+            M3LabelButton(
+                label = tx("merge_connect"),
+                enabled = !busy && input.isNotBlank(),
+                onClick = {
+                    focus.clearFocus()
+                    busy = true
+                    error = null
+                    scope.launch {
+                        try {
+                            error = com.sanobld.laststats.ui.screens.settings.connectOtherService(settings, toLb, input)
+                            if (error == null) input = ""
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            error = e.message ?: tx("merge_error")
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+            )
+        } else {
+            val job = com.sanobld.laststats.ui.screens.settings.MergeJob
+            Text(tx("conn_both_on"), fontWeight = FontWeight.Bold, color = scheme.primary)
+            Spacer(Modifier.height(12.dp))
+            when {
+                job.loading -> {
+                    Text(
+                        tx("merge_loading", mapOf("n" to "${job.years.size}", "t" to "${job.total}")),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(tx("merge_background"), fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                }
+                job.done -> {
+                    val found = job.years.sumOf { it.missing.size }
+                    Text(
+                        if (found == 0) tx("merge_nothing") else tx("merge_found", mapOf("n" to "$found", "other" to other)),
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                    )
+                    if (found > 0) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(tx("onb_svc_pick"), fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    }
+                }
+                else -> {
+                    Text(tx("merge_open_s"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                    Spacer(Modifier.height(10.dp))
+                    M3LabelButton(
+                        label = tx("merge_ask_yes"),
+                        enabled = historyReady,
+                        onClick = { job.start() },
+                        icon = Icons.Rounded.MergeType,
+                    )
+                    if (!historyReady) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(tx("onb_svc_wait"), fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ── Step 1: appearance ───────────────────────────────────────────────────────
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -544,7 +663,7 @@ private fun AppearanceStep() {
         if (PlatformCaps.dynamicColor) {
             OnbSwitch(
                 title = L.settingsDynamicColor,
-                sub = L.onboardDynamicColorSub,
+                sub = if (PlatformCaps.name == "desktop") tx("my_desktop_s") else L.onboardDynamicColorSub,
                 value = dynamic,
                 onChange = { settings.put(Prefs.useDynamicColor, it) },
             )

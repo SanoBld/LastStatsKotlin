@@ -48,7 +48,8 @@ compose.desktop {
         )
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm)
+            // Windows: the installer is made with Inno Setup (desktop/installer.iss), not jpackage
+            targetFormats(TargetFormat.Dmg, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "LastStats"
             packageVersion = packageVersionName
             description = "Last.fm statistics companion"
@@ -60,10 +61,6 @@ compose.desktop {
             windows {
                 iconFile.set(project.file("icons/icon.ico"))
                 menuGroup = "LastStats"
-                shortcut = true
-                dirChooser = true
-                perUserInstall = true
-                upgradeUuid = "6f1c3a52-8d1e-4b7a-9a52-3d6c0a9b7e11"
             }
             macOS {
                 iconFile.set(project.file("icons/icon.icns"))

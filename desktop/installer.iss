@@ -1,0 +1,68 @@
+; LastStats Windows installer (Inno Setup), same installer as the Flutter app.
+; Compiled by .github/workflows/build-desktop.yml, after ./gradlew :desktop:createDistributable
+;
+; Usage: ISCC.exe desktop\installer.iss      (APP_VERSION env var = e.g. "5.0.0")
+;
+; The in-app updater downloads LastStats-Setup.exe and starts it with
+; /SILENT /SUPPRESSMSGBOXES /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS: those switches are Inno Setup's.
+; Installed for the current user (no admin prompt), so a silent update never stops on a UAC window.
+
+#define MyAppExeName "LastStats.exe"
+#define MyAppVersion GetEnv("APP_VERSION")
+#if MyAppVersion == ""
+  #define MyAppVersion "0.0.0-dev"
+#endif
+
+[Setup]
+AppId={{6F1C3A52-8D1E-4B7A-9A52-3D6C0A9B7E11}
+AppName=LastStats
+AppVersion={#MyAppVersion}
+AppPublisher=SanoBld
+AppPublisherURL=https://github.com/SanoBld/LastStats-App
+DefaultDirName={autopf}\LastStats
+DefaultGroupName=LastStats
+UninstallDisplayIcon={app}\{#MyAppExeName}
+OutputBaseFilename=LastStats-Setup
+OutputDir=installer_output
+Compression=lzma
+SolidCompression=yes
+SetupIconFile=icons\icon.ico
+WizardStyle=modern
+DisableProgramGroupPage=yes
+; Per-user install by default (no admin rights); the person can still pick "all users" in the dialog
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+CloseApplications=yes
+RestartApplications=yes
+VersionInfoDescription=LastStats installer
+ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed=x64compatible
+
+[Languages]
+Name: "english";           MessagesFile: "compiler:Default.isl"
+Name: "french";            MessagesFile: "compiler:Languages\French.isl"
+Name: "spanish";           MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "german";            MessagesFile: "compiler:Languages\German.isl"
+Name: "italian";           MessagesFile: "compiler:Languages\Italian.isl"
+Name: "portuguese";        MessagesFile: "compiler:Languages\Portuguese.isl"
+Name: "japanese";          MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "russian";           MessagesFile: "compiler:Languages\Russian.isl"
+Name: "arabic";            MessagesFile: "compiler:Languages\Arabic.isl"
+; Chinese (Simplified) is not bundled with Inno Setup: left out, as in the Flutter app.
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Files]
+Source: "build\compose\binaries\main\app\LastStats\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Icons]
+Name: "{group}\LastStats"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\{cm:UninstallProgram,LastStats}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\LastStats"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
+[Run]
+; Normal install: "Launch LastStats" tick box on the last page
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,LastStats}"; Flags: nowait postinstall skipifsilent
+; Silent update started by the app: the app closed itself first, so open it again when done
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WizardSilent

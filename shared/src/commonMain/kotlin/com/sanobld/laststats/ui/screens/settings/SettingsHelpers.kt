@@ -236,7 +236,12 @@ class SettingsSectionScope {
 
 /** A titled group of rows with joined rounded corners. It slides in the first time it shows. */
 @Composable
-fun SettingsSection(label: String, modifier: Modifier = Modifier, content: SettingsSectionScope.() -> Unit) {
+fun SettingsSection(
+    label: String,
+    modifier: Modifier = Modifier,
+    footer: String? = null,
+    content: SettingsSectionScope.() -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val scope = SettingsSectionScope().apply(content)
     val reduce = LocalReducedMotion.current
@@ -260,6 +265,15 @@ fun SettingsSection(label: String, modifier: Modifier = Modifier, content: Setti
         )
         scope.rows.forEachIndexed { i, r ->
             M3SegmentTile(index = i, count = scope.rows.size) { r() }
+        }
+        // A short note under the group: plain text on the page, not a card of its own
+        if (!footer.isNullOrEmpty()) {
+            Text(
+                footer,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
+            )
         }
     }
 }

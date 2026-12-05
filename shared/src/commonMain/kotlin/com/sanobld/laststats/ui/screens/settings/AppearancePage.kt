@@ -395,7 +395,7 @@ fun AppearancePage(nav: NavController) {
             }
         }
 
-        SettingsSection(L.settingsDynamicColor) {
+        SettingsSection(L.settingsDynamicColor, footer = L.settingsMusicColorNote) {
             row {
                 SettingSwitchRow(
                     Icons.Rounded.Colorize, L.settingsMaterialYou, useDynamic,
@@ -403,7 +403,7 @@ fun AppearancePage(nav: NavController) {
                         settings.put(Prefs.useDynamicColor, v)
                         if (v) settings.put(Prefs.useNowPlayingColor, false)
                     },
-                    subtitle = L.settingsMaterialYouSub,
+                    subtitle = if (com.sanobld.laststats.core.PlatformCaps.name == "desktop") tx("my_desktop_s") else L.settingsMaterialYouSub,
                 )
             }
             row {
@@ -411,14 +411,6 @@ fun AppearancePage(nav: NavController) {
                     Icons.Rounded.Album, L.settingsMusicColor, useNowPlaying,
                     if (useDynamic) null else ({ v -> settings.put(Prefs.useNowPlayingColor, v) }),
                     subtitle = if (useDynamic) L.settingsMusicColorLocked else L.settingsMusicColorSub,
-                )
-            }
-            row {
-                Text(
-                    L.settingsMusicColorNote,
-                    style = text.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 12.dp),
                 )
             }
             if (useNowPlaying && !useDynamic) {

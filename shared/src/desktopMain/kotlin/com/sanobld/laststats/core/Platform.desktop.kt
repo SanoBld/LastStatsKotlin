@@ -13,7 +13,7 @@ import java.util.Locale
 
 actual object PlatformCaps {
     actual val name: String = "desktop"
-    actual val dynamicColor: Boolean = false
+    actual val dynamicColor: Boolean = true
     actual val blur: Boolean = true
 }
 

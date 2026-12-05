@@ -30,6 +30,16 @@
 -->
 
 
+## fix24
+- Update: the app no longer crashes when the download reaches 100 % (the package is now written to disk in small pieces instead of being held twice in memory; any failure ends on the "failed" sheet).
+- Windows: same Inno Setup installer as the Flutter app (per user, silent update, reopens the app). The old setup stayed open in the Task Manager because the updater's switches were not understood.
+- Windows, macOS, Linux: "Material You" now follows the accent colour of the system, and keeps following it while the app is open.
+- Recap on computer: the songs and the pack sound are heard again (local files were opened with an invalid address on Windows, and the WAV sound was sent to the MP3 decoder). Fades and the loop blend work.
+- Welcome tour: step 1 connects the other service (Last.fm or ListenBrainz) and offers the merge right away; the pop-up after the login is gone.
+- Service choice: the Last.fm card showed an empty pill; it now says "Paid API" and an empty pill is never drawn.
+- Appearance: the note under "Color from music" is plain text under the group instead of a small card.
+- Release notes list the desktop files.
+
 ## fix23
 - Friends of Last.fm and ListenBrainz together (option in Connections): a friend only on the second service is shown with its tag and its page reads that service.
 - Same name on both services: the app asks whether it is the same person (yes links them, no is remembered).

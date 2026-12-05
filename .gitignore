@@ -27,3 +27,4 @@ iosApp/build/
 iosApp/*.xcodeproj/
 iosApp/Sources/Info.plist
 *.ipa
+desktop/installer_output/

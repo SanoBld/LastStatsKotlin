@@ -207,6 +207,19 @@ jobs:
             | `app-armeabi-v7a-release.apk` | Older 32-bit phones |
             | `app-x86_64-release.apk` | Emulators / x86 tablets |
 
+            ### Desktop
+            | File | Platform |
+            |------|----------|
+            | `LastStats-Setup.exe` | **Windows (x64) — recommended installer** (also used by the in-app updater) |
+            | `laststats-windows.zip` | Windows (x64), portable / no install |
+            | `laststats-linux.deb` / `laststats-linux-arm64.deb` | **Linux (Debian/Ubuntu/Mint) — recommended** |
+            | `laststats-linux.rpm` / `laststats-linux-arm64.rpm` | **Linux (Fedora/openSUSE/RHEL) — recommended** |
+            | `LastStats.AppImage` / `LastStats-arm64.AppImage` | Linux x64 / ARM64, any distro (portable) |
+            | `laststats-linux.zip` / `laststats-linux-arm64.zip` | Linux, manual install |
+            | `LastStats-macos-arm64.dmg` | **macOS Apple Silicon (M1 and later) — recommended installer** |
+            | `LastStats-macos-x64.dmg` | **macOS Intel — recommended installer** |
+            | `laststats-macos-arm64.zip` / `laststats-macos-x64.zip` | macOS, manual install |
+
       # Discord: same script as the news workflow (full changelog, bold, lists, tables)
       - name: Send Discord Beta Notification
         if: needs.resolve.outputs.prerelease == 'true'

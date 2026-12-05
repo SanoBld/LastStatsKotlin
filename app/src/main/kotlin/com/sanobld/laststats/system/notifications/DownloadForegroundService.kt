@@ -43,6 +43,12 @@ class DownloadForegroundService : Service() {
             }
             ServiceCompat.startForeground(this, spec.id, notification, type)
         } catch (_: Throwable) {
+            // startForegroundService() obliges the service to call startForeground(): without it Android
+            // kills the app. A plain call (no type) first, and only then give up.
+            try {
+                startForeground(spec.id, notification)
+            } catch (_: Throwable) {
+            }
             stopSelf()
         }
         return START_NOT_STICKY
@@ -50,7 +56,10 @@ class DownloadForegroundService : Service() {
 
     override fun onDestroy() {
         // Detach, so the final "done" notification posted with the same id is not removed by the stop.
-        stopForeground(STOP_FOREGROUND_DETACH)
+        try {
+            stopForeground(STOP_FOREGROUND_DETACH)
+        } catch (_: Throwable) {
+        }
         super.onDestroy()
     }
 

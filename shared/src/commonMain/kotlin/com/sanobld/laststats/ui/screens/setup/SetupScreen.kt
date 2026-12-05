@@ -309,7 +309,7 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
                 settings.put(Prefs.sessionOnly, false)
                 LbAuth.save(settings, container.accounts, r.userName, r.token)
                 draft.clear()
-                com.sanobld.laststats.ui.screens.settings.OtherServicePrompt.pending = true
+                // The other service (and the merge) is offered by the first step of the welcome tour
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -404,7 +404,7 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
             // Own key: its secret is kept too (the built-in key brings its own)
             if (own && draft.secret.trim().length == 32) settings.put(Prefs.secretKey, draft.secret.trim())
             draft.clear()
-            com.sanobld.laststats.ui.screens.settings.OtherServicePrompt.pending = true
+            // The other service (and the merge) is offered by the first step of the welcome tour
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -810,8 +810,8 @@ private fun ChoiceStep(onLb: () -> Unit, onLfm: () -> Unit, onBoth: () -> Unit, 
     ServiceTile(
         icon = Icons.Rounded.GraphicEq,
         title = "Last.fm",
-        badge = "",
-        warn = false,
+        badge = tx("svc_lfm_paid"),
+        warn = true,
         subtitle = tx("svc_lfm_s"),
         onClick = onLfm,
     )

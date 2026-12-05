@@ -189,7 +189,7 @@ internal fun ServiceTile(
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.align(Alignment.CenterVertically),
                     )
-                    Box(
+                    if (badge.isNotBlank()) Box(
                         Modifier
                             .align(Alignment.CenterVertically)
                             .clip(RoundedCornerShape(16.dp))
