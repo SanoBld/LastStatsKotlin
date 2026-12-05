@@ -230,14 +230,23 @@ fun NewsPage(
     Surface(Modifier.fillMaxSize(), color = scheme.surface) {
         Column(Modifier.fillMaxSize()) {
             M3AppBar(title = L.newsWhatsNew, onBack = onBack, actions = {
-                if (anyUnread) {
-                    IconButton(onClick = {
-                        haptic(M3Haptic.Light)
-                        val ids = loaded.map { it.id }.filter { it.isNotEmpty() }
-                        read = read + ids
-                        onSeen(ids)
-                        com.sanobld.laststats.system.NotificationCenter.markAllRead(ids)
-                    }) { Icon(Icons.Rounded.DoneAll, tx("ntf_act_read_all")) }
+                // "Read all": a small labelled button, shown while something is unread
+                androidx.compose.animation.AnimatedVisibility(anyUnread) {
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = {
+                            haptic(M3Haptic.Light)
+                            val ids = loaded.map { it.id }.filter { it.isNotEmpty() }
+                            read = read + ids
+                            onSeen(ids)
+                            com.sanobld.laststats.system.NotificationCenter.markAllRead(ids)
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.height(36.dp),
+                    ) {
+                        Icon(Icons.Rounded.DoneAll, null, Modifier.size(18.dp))
+                        androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                        Text(tx("news_read_all"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
+                    }
                 }
                 if (translating) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { M3Spinner(Modifier.size(24.dp)) }

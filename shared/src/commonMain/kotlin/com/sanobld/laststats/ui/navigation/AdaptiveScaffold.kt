@@ -75,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sanobld.laststats.AppContainer
@@ -181,21 +182,15 @@ private fun NarrowLayout(
             }
         },
     ) { inner: PaddingValues ->
-        Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
+        // Floating bar: the page goes on under the bar (its top part) and fades out behind it
+        val under = if (floating) 44.dp else 0.dp
+        Box(Modifier.fillMaxSize().padding(bottom = (inner.calculateBottomPadding() - under).coerceAtLeast(0.dp))) {
             TabsStatusBar(selectedIndex) {
                 M3FadeThroughStack(
                     index = selectedIndex,
                     count = AppTab.NARROW_COUNT,
                     modifier = Modifier.fillMaxSize(),
                 ) { page -> pageContent(page) }
-            }
-            if (floating) {
-                // Floating bar: the page fades softly into the bottom instead of stopping on a hard edge
-                val bg = MaterialTheme.colorScheme.surface
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(48.dp)
-                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg))),
-                )
             }
         }
     }
@@ -271,7 +266,14 @@ private fun ExpressiveTabToolbar(selectedIndex: Int, showLabels: Boolean, onSele
     val motion = MaterialTheme.motionScheme
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     BoxWithConstraints(
-        Modifier.fillMaxWidth().background(scheme.surface).padding(top = 4.dp, bottom = bottomInset + 12.dp),
+        Modifier.fillMaxWidth()
+            // Soft fade under the bar (clear at the top, the page colour at the bottom edge)
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to scheme.surface.copy(alpha = 0f), 0.45f to scheme.surface.copy(alpha = 0.75f), 1f to scheme.surface,
+                ),
+            )
+            .padding(top = 20.dp, bottom = bottomInset + 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         // Narrow phones: icons only, so the five tabs always fit.

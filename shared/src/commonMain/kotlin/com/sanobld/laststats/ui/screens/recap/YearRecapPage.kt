@@ -146,7 +146,7 @@ fun openYearRecap(nav: NavController) {
 }
 
 private sealed interface ShareJob {
-    data object Summary : ShareJob
+    class Summary(val kind: String) : ShareJob
     class Slide(val index: Int) : ShareJob
 }
 
@@ -192,7 +192,9 @@ fun YearRecapPage(nav: NavController) {
         shown = target
     }
     MaterialTheme(colorScheme = shown, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        YearRecapBody(nav) { seed = it }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides shown.onSurface) {
+            YearRecapBody(nav) { seed = it }
+        }
     }
 }
 
@@ -363,7 +365,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                         settings.put(Prefs.yearSumBg, it)
                     },
                     sharing = job != null,
-                    onShare = { job = ShareJob.Summary },
+                    onShare = { job = ShareJob.Summary(it) },
                     onStyle = { styleOpen = true },
                 )
             }
@@ -639,18 +641,20 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
         val j = job
         if (j != null && d != null) {
             val idx = if (j is ShareJob.Slide) j.index.coerceIn(0, max(count - 1, 0)) else count - 1
+            val kind = (j as? ShareJob.Summary)?.kind ?: "summary"
             val def = slides.getOrNull(idx)
             val slideMode = if (def?.hero == true) heroBg else bgMode
             val cover = if (j is ShareJob.Slide) (if (slideMode != YrBg.None) def?.bg else null) else null
             YrShareDialog(
                 single = j is ShareJob.Slide,
                 year = year, username = me, d = d,
-                photo = if (j is ShareJob.Summary && sumBg == "profile") photo else null,
+                photo = if (j is ShareJob.Summary) yrSumPhoto(kind, sumBg, photo) else null,
                 photoDark = photoDark,
-                cover = if (j is ShareJob.Summary) (if (sumBg == "cover" || (sumBg == "profile" && photo == null)) d.artists.firstOrNull()?.let { PvReq.of("artists", it) } else null) else cover,
+                cover = if (j is ShareJob.Summary) yrSumCover(kind, sumBg, photo, d) else cover,
+                kind = kind,
                 heroCover = j is ShareJob.Slide && cover != null && slideMode == YrBg.Full,
                 slideContent = if (j is ShareJob.Slide) def?.content else null,
-                fileName = if (j is ShareJob.Slide) "laststats_year_${me}_${year}_${idx + 1}.png" else "laststats_year_${me}_$year.png",
+                fileName = if (j is ShareJob.Slide) "laststats_year_${me}_${year}_${idx + 1}.png" else "laststats_year_${me}_${year}_$kind.png",
                 onDone = { job = null },
             )
         }
@@ -668,7 +672,31 @@ private fun YearMenu(open: Boolean, years: List<Int>, selected: Int, onDismiss: 
     )
 }
 
-/** The last slide: the card, what to show behind it, and the share and style buttons. */
+/** Cards that can be shared from the last slide, one per page. */
+private val SumKinds = listOf("summary", "profile", "artists", "tracks", "albums")
+
+/** Picture used by a share card for the background choice [bg] ("cover" = the #1, "profile", "none"). */
+private fun yrSumPhoto(kind: String, bg: String, photo: ImageBitmap?): ImageBitmap? = when {
+    kind == "profile" -> if (bg != "none") photo else null
+    bg == "profile" -> photo
+    else -> null
+}
+
+private fun yrSumCover(kind: String, bg: String, photo: ImageBitmap?, d: YearRecapData): PvReq? {
+    if (kind == "profile" || bg == "none") return null
+    if (bg == "profile" && photo != null) return null
+    return when (kind) {
+        "tracks" -> d.tracks.firstOrNull()?.let { PvReq.of("tracks", it) }
+        "albums" -> d.albums.firstOrNull()?.let { PvReq.of("albums", it) }
+        else -> d.artists.firstOrNull()?.let { PvReq.of("artists", it) }
+    }
+}
+
+/**
+ * The last slide: several 9:16 cards to swipe (summary, profile, top artists, tracks, albums),
+ * what to show behind each one, and the share and style buttons.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SummaryBlock(
     cardW: Dp,
@@ -680,34 +708,65 @@ private fun SummaryBlock(
     sumBg: String,
     onSumBg: (String) -> Unit,
     sharing: Boolean,
-    onShare: () -> Unit,
+    onShare: (String) -> Unit,
     onStyle: () -> Unit,
 ) {
     val base = MaterialTheme.colorScheme
-    val scale = cardW.value / 360f
-    Box(Modifier.size(cardW, cardW * 16f / 9f), contentAlignment = Alignment.Center) {
-        // Same text size as the shared picture (font scale 1): with a bigger system font the card no longer fits
-        val dens = LocalDensity.current
-        Box(Modifier.requiredSize(360.dp, 640.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
-            CompositionLocalProvider(LocalDensity provides Density(dens.density, 1f)) {
-            YrShareCard(
-                year = year, username = username, data = d, hours = yrHours(d.total),
-                photo = if (sumBg == "profile") photo else null,
-                photoDark = photoDark,
-                cover = if (sumBg == "cover") d.artists.firstOrNull()?.let { PvReq.of("artists", it) } else null,
-                heroCover = false,
-                slide = null,
-            )
+    val kinds = remember(d) {
+        SumKinds.filter {
+            when (it) {
+                "tracks" -> d.tracks.isNotEmpty()
+                "albums" -> d.albums.isNotEmpty()
+                "artists" -> d.artists.isNotEmpty()
+                else -> true
             }
         }
     }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-        M3Chip(tx("yr_sum_cover"), sumBg == "cover", { onSumBg("cover") })
-        if (photo != null) M3Chip(tx("yr_sum_profile"), sumBg == "profile", { onSumBg("profile") })
+    val pager = androidx.compose.foundation.pager.rememberPagerState { kinds.size }
+    val kind = kinds.getOrElse(pager.currentPage) { "summary" }
+    val cardH = cardW * 16f / 9f
+    val scale = cardW.value / 360f
+    // Same text size as the shared picture (font scale 1): with a bigger system font the card no longer fits
+    val dens = LocalDensity.current
+    androidx.compose.foundation.pager.HorizontalPager(
+        pager, Modifier.fillMaxWidth().height(cardH),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp),
+        pageSpacing = 12.dp,
+    ) { i ->
+        val k = kinds[i]
+        BoxWithConstraints(Modifier.fillMaxWidth().height(cardH), contentAlignment = Alignment.Center) {
+            // Fits the page (never wider than the room the pager gives)
+            val fit = min(scale, min(maxWidth.value / 360f, maxHeight.value / 640f))
+            Box(Modifier.requiredSize(360.dp, 640.dp).graphicsLayer { scaleX = fit; scaleY = fit }) {
+                CompositionLocalProvider(LocalDensity provides Density(dens.density, 1f)) {
+                    YrShareCard(
+                        year = year, username = username, data = d, hours = yrHours(d.total),
+                        photo = yrSumPhoto(k, sumBg, photo), photoDark = photoDark,
+                        cover = yrSumCover(k, sumBg, photo, d), heroCover = false, slide = null, kind = k,
+                    )
+                }
+            }
+        }
+    }
+    // Page dots and the name of the card
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        kinds.forEachIndexed { i, _ ->
+            val on = i == pager.currentPage
+            val w by androidx.compose.animation.core.animateDpAsState(if (on) 18.dp else 6.dp, label = "dot")
+            Box(Modifier.padding(horizontal = 3.dp).size(w, 6.dp).clip(RoundedCornerShape(3.dp)).background(if (on) base.primary else base.primary.copy(alpha = 0.3f)))
+        }
+    }
+    // What goes behind the card, worded for the card on screen
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        if (kind != "profile") M3Chip(tx("yr_bg_top1"), sumBg == "cover" || (sumBg == "profile" && photo == null), { onSumBg("cover") })
+        if (photo != null) M3Chip(tx("yr_bg_photo"), sumBg == "profile" || (kind == "profile" && sumBg == "cover"), { onSumBg("profile") })
         M3Chip(tx("yr_sum_none"), sumBg == "none", { onSumBg("none") })
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = onShare, enabled = !sharing) {
+        Button(onClick = { onShare(kind) }, enabled = !sharing) {
             if (sharing) M3Spinner(Modifier.size(18.dp), color = base.onPrimary)
             else Icon(Icons.Rounded.IosShare, null)
             Spacer(Modifier.width(8.dp))
@@ -734,6 +793,7 @@ private fun YrShareDialog(
     heroCover: Boolean,
     slideContent: (@Composable () -> Unit)?,
     fileName: String,
+    kind: String = "summary",
     onDone: () -> Unit,
 ) {
     val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
@@ -767,7 +827,7 @@ private fun YrShareDialog(
  com.sanobld.laststats.ui.components.ShareContent(shareWait) {
                     YrShareCard(
                         year = year, username = username, data = d, hours = yrHours(d.total),
-                        photo = photo, photoDark = photoDark, cover = cover, heroCover = heroCover, slide = slideContent,
+                        photo = photo, photoDark = photoDark, cover = cover, heroCover = heroCover, slide = slideContent, kind = kind,
                     )
                 }
 }

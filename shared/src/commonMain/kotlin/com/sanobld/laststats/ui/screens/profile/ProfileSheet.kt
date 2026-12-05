@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -249,7 +250,21 @@ fun ProfilePage(username: String, nav: NavController) {
             if (collapsed) 1f else 0f, com.sanobld.laststats.ui.theme.M3Motion.spatialDefault(), label = "profileBar",
         )
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            Spacer(Modifier.height(imgH + 66.dp))
+            // Tap the picture: the profile on a 3D card, with its QR code
+            val avatar = info?.image?.real.orEmpty()
+            Spacer(
+                Modifier.fillMaxWidth().height(imgH + 66.dp).then(
+                    if (info != null && avatar.isNotEmpty()) {
+                        Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
+                            nav.push("profileViewer:$username") {
+                                com.sanobld.laststats.ui.theme.ArtworkThemed(avatar) {
+                                    ProfileViewerPage(username, info.displayName, avatar, info.playCount, it)
+                                }
+                            }
+                        }
+                    } else Modifier,
+                ),
+            )
             if (loading) {
                 Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) { M3Loader() }
             } else if (info == null) {
@@ -307,28 +322,14 @@ fun ProfilePage(username: String, nav: NavController) {
                     }
                     if (d.albums.isNotEmpty()) {
                         SectionHeader(L.commonAlbums)
-                        FlowRow(
-                            Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            maxItemsInEachRow = 3,
-                        ) {
-                            for (a in d.albums) {
-                                Column(
-                                    Modifier.width(((maxW - 32.dp - 24.dp) / 3)).m3Clickable(
-                                        { DetailLauncher.open("albums", a.name, a.artist) }, shape = RoundedCornerShape(20.dp),
-                                    ),
-                                ) {
-                                    M3ShapedBox(Modifier.fillMaxWidth(), seed = a.name) {
-                                        M3NetImage(a.image.real, ((maxW - 56.dp) / 3), seed = a.name)
-                                    }
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    Text(
-                                        "${fmtCompact(a.playCount)} ${L.commonPlays}", maxLines = 1, fontSize = 11.sp,
-                                        color = s.onSurfaceVariant, overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                        // Same list as the other pages (picture, name, artist, plays)
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            val max = d.albums.maxOf { it.playCount }
+                            d.albums.forEachIndexed { i, a ->
+                                ItemTile(
+                                    i, a.name, a.artist, if (a.playCount > 0) fmtCompact(a.playCount) else "", a.image.real,
+                                    if (max > 0) a.playCount.toFloat() / max else null, type = "albums", artist = a.artist,
+                                ) { DetailLauncher.open("albums", a.name, a.artist) }
                             }
                         }
                     }

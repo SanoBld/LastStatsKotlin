@@ -64,6 +64,7 @@ internal class YrStyleBackup {
     private var font = ""
     private var harmony = ""
     private var shape = ""
+    private var coverColours = true
 
     /** Saves the current look the first time it is called. */
     fun save() {
@@ -78,6 +79,7 @@ internal class YrStyleBackup {
         font = s.get(Prefs.appFont)
         harmony = s.get(Prefs.colorHarmony)
         shape = s.get(Prefs.imageShape)
+        coverColours = s.get(Prefs.yearCoverColours)
         saved = true
     }
 
@@ -94,6 +96,7 @@ internal class YrStyleBackup {
         s.put(Prefs.appFont, font)
         s.put(Prefs.colorHarmony, harmony)
         s.put(Prefs.imageShape, shape)
+        s.put(Prefs.yearCoverColours, coverColours)
     }
 }
 
@@ -133,6 +136,8 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
                                 settings.put(Prefs.useNowPlayingColor, false)
                                 settings.put(Prefs.artworkColorTheme, false)
                                 settings.put(Prefs.useDayNightAccent, false)
+                                // The story follows the cover colours by default: a chosen colour turns that off
+                                settings.put(Prefs.yearCoverColours, false)
                                 settings.put(Prefs.accent, hex)
                             },
                     )

@@ -5,7 +5,7 @@ import com.sanobld.laststats.core.parseJson
 import com.sanobld.laststats.core.text
 import kotlinx.coroutines.CancellationException
 
-data class WikiBio(val text: String, val url: String)
+data class WikiBio(val text: String, val url: String, val lang: String = "en")
 
 /** Short biography from Wikipedia, in the app language first and English as a fallback. */
 object WikiBioService {
@@ -82,7 +82,7 @@ object WikiBioService {
                 val low = extract.lowercase()
                 if (hints.none { low.contains(it) }) continue
                 if (norm(mainArtist).isNotEmpty() && !norm("$title $extract").contains(norm(mainArtist))) continue
-                return WikiBio(extract, p["fullurl"].text().ifEmpty { "https://$host.wikipedia.org" })
+                return WikiBio(extract, p["fullurl"].text().ifEmpty { "https://$host.wikipedia.org" }, host)
             }
         } catch (e: CancellationException) {
             throw e

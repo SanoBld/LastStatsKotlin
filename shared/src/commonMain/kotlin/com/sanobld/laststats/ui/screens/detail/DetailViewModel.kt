@@ -169,13 +169,17 @@ class DetailModel(
         } catch (_: Exception) {
             // Missing details stay empty; the page shows what it has.
         }
-        if (bio.isEmpty()) {
+        // Wikipedia first for artists and albums (Last.fm only when there is no wiki text).
+        // Tracks keep Last.fm first and use the wiki only when it has nothing.
+        var bioLang = "en"
+        if (bio.isEmpty() || type == "artists" || type == "albums") {
             try {
                 val w = WikiBioService.find(type, name, startArtist, LocaleManager.code.value)
                 if (w != null && w.text.isNotBlank()) {
                     bio = w.text
                     wikiUrl = w.url
                     bioFromWiki = true
+                    bioLang = w.lang
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -184,6 +188,9 @@ class DetailModel(
             }
         }
         loadingInfo = false
+        // Bios are translated on their own into the app language (no tap needed)
+        val appLang = LocaleManager.code.value
+        if (bio.isNotEmpty() && appLang.isNotEmpty() && !appLang.equals(bioLang, ignoreCase = true)) translateTo(appLang)
         if (!loadingUser && userPlays == 0 && infoUserPlays > 0 && period == Period.Overall) userPlays = infoUserPlays
     }
 

@@ -108,5 +108,11 @@ fun ArtworkThemed(imageUrl: String, content: @Composable () -> Unit) {
         if (started) 1f else 0f, androidx.compose.animation.core.tween(600), label = "artK",
     )
     val shown = lerpScheme(base, built, k)
-    MaterialTheme(colorScheme = shown, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content)
+    MaterialTheme(colorScheme = shown, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        // Text without its own colour follows the page colours, not the app's (no blue text left)
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides shown.onSurface,
+            content = content,
+        )
+    }
 }

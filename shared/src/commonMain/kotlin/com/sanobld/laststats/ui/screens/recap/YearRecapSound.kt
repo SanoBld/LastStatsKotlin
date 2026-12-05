@@ -4,14 +4,12 @@ import com.sanobld.laststats.core.PreviewPlayer
 import com.sanobld.laststats.core.appDataDirectory
 import com.sanobld.laststats.core.createPreviewPlayer
 import com.sanobld.laststats.data.local.StorageIo
-import kotlin.math.PI
 import kotlin.math.exp
-import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Small "pop" played when a card pack is opened. Made in code (no sound file to ship): a short
- * paper tear (filtered noise) then a soft pop (falling tone), written once as a WAV file.
+ * Paper tear played when a card pack is opened. Made in code (no sound file to ship):
+ * crisp noise with random cracks, written once as a WAV file.
  */
 internal object YrSound {
     private var player: PreviewPlayer? = null
@@ -19,26 +17,28 @@ internal object YrSound {
 
     private fun wav(): ByteArray {
         val rate = 44100
-        val n = (rate * 0.32).toInt()
+        val n = (rate * 0.55).toInt()
         val pcm = ShortArray(n)
         val rnd = Random(7)
+        // Paper tear: bright noise (high-pass) made of many small random cracks,
+        // with a rough level that wanders, getting louder then fading out
         var lp = 0.0
-        var phase = 0.0
+        var lp2 = 0.0
+        var rough = 0.5
+        var crack = 0.0
         for (i in 0 until n) {
             val t = i.toDouble() / rate
-            // Tear: noise that fades over 0.18 s, smoothed so it sounds like paper
+            val env = (t / 0.035).coerceAtMost(1.0) * (if (t < 0.38) 1.0 else exp(-(t - 0.38) / 0.05))
+            // Rough level: random walk, changes many times per second
+            if (i % 220 == 0) rough = (rough + (rnd.nextDouble() - 0.5) * 0.7).coerceIn(0.15, 1.0)
+            // Cracks: short loud bursts at random moments
+            if (rnd.nextDouble() < 0.0045) crack = 0.6 + rnd.nextDouble() * 0.4
+            crack *= 0.985
             val noise = rnd.nextDouble() * 2 - 1
-            lp += (noise - lp) * 0.35
-            val tear = lp * exp(-t / 0.06) * (if (t < 0.18) 1.0 else 0.0) * 0.55
-            // Pop: a tone falling from 900 Hz to 220 Hz, starting a bit later
-            val tp = t - 0.07
-            var pop = 0.0
-            if (tp > 0) {
-                val f = 220 + 680 * exp(-tp / 0.04)
-                phase += 2 * PI * f / rate
-                pop = sin(phase) * exp(-tp / 0.07) * 0.6
-            }
-            val v = (tear + pop).coerceIn(-1.0, 1.0)
+            lp += (noise - lp) * 0.12
+            val bright = noise - lp // high-pass: keeps the crisp part
+            lp2 += (bright - lp2) * 0.55 // takes off the harshest hiss
+            val v = (lp2 * (0.35 * rough + crack) * env * 1.6).coerceIn(-1.0, 1.0)
             pcm[i] = (v * 30000).toInt().toShort()
         }
         val data = n * 2
@@ -59,7 +59,7 @@ internal object YrSound {
     fun packOpen() {
         try {
             val path = file ?: run {
-                val p = StorageIo.path(appDataDirectory(), "sounds", "pack_open.wav")
+                val p = StorageIo.path(appDataDirectory(), "sounds", "pack_tear.wav")
                 if (!StorageIo.fs.exists(p)) StorageIo.writeAtomic(p, wav())
                 p.toString().also { file = it }
             }

@@ -339,20 +339,29 @@ internal fun YrPack(
                             shape = BandShape(cut, 1f)
                         },
                 ) { PackFace(s, year, title, n, pw, ph) }
-                // Top strip: follows the finger, then tears off
+                // Top strip: moves and beats with the body (same centre), follows the finger, then tears off
                 Box(
                     Modifier.offset(packRect.left.dp, packRect.top.dp).size(pw.dp, ph.dp)
                         .graphicsLayer {
                             val bob = if (idle) sin(pulse.time * 1.6f) * 5f else 0f
+                            translationY = bob.dp.toPx()
+                            val sc = if (idle) 1f + 0.018f * pulse.beat else 1f
+                            scaleX = sc
+                            scaleY = sc
+                        },
+                ) {
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer {
                             translationX = (tear * pw * 0.25f).dp.toPx()
-                            translationY = (bob - tear * ch * 0.3f - cp * 5f).dp.toPx()
+                            translationY = (-tear * ch * 0.3f - cp * 5f).dp.toPx()
                             rotationZ = (-0.4f * tear - 0.05f * cp) * 180f / PI.toFloat()
                             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
                             alpha = 1f - tear
                             clip = true
                             shape = BandShape(0f, cut)
                         },
-                ) { PackFace(s, year, title, n, pw, ph) }
+                    ) { PackFace(s, year, title, n, pw, ph) }
+                }
             }
 
             // Glowing cut following the finger along the tear line

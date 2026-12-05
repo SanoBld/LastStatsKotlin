@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.async
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -452,6 +453,17 @@ internal fun buildYearSlides(
 
     // Top tracks and top albums: same cards
     pack("tracks", d.tracks, tx("yr_pack_title_t"), tx("yr_top_tracks"))
+
+    // Your #1 song next to the whole world (Last.fm public numbers)
+    d.tracks.firstOrNull()?.let { top ->
+        cur = lastPv
+        add(bg = PvReq.of("tracks", top)) { YrSongWorldSlide(s, top) }
+    }
+    // Hidden gem: the song of your top 15 that the fewest people listen to
+    if (d.tracks.size >= 5) {
+        cur = lastPv
+        add { YrGemSlide(s, d.tracks.take(15)) }
+    }
     pack("albums", d.albums, tx("yr_pack_title_a"), tx("yr_top_albums"))
 
     // 5. Month by month
@@ -1020,6 +1032,98 @@ private fun YrWorldSlide(s: ColorScheme, top: RankedEntry) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Your #1 song: how many people play it on Last.fm, and how much more you play it than them. */
+@Composable
+private fun YrSongWorldSlide(s: ColorScheme, top: RankedEntry) {
+    val service = LocalYrService.current
+    val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Track?>(null, top.name, top.artist) {
+        value = try {
+            service?.getTrackInfo(top.name, top.artist)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+    YrSlide {
+        Label(s, tx("yr_song_world_h"))
+        Spacer(Modifier.height(16.dp))
+        YrReveal(150, pop = true) { YrImg(top.name, top.artist, "tracks", 140.dp, shapeIndex = 2) }
+        Spacer(Modifier.height(10.dp))
+        Text(top.name, color = s.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 2)
+        Text(top.artist, color = yrSoft(s), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Spacer(Modifier.height(18.dp))
+        val t = info
+        if (t == null || t.listeners <= 0) {
+            com.sanobld.laststats.ui.components.M3LoadingIndicator(size = 48.dp)
+        } else {
+            YrCountUp(
+                t.listeners.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                TextStyle(color = s.primary, fontSize = 48.sp, fontWeight = FontWeight.Black, lineHeight = 48.sp),
+                durationMs = 1200,
+            )
+            Text(tx("yr_world_listeners"), color = s.onPrimaryContainer, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            val avg = if (t.listeners > 0) t.playCount.toDouble() / t.listeners else 0.0
+            if (avg > 0 && top.count > 0) {
+                Spacer(Modifier.height(14.dp))
+                YrReveal(1100) {
+                    val times = top.count / avg
+                    val key = if (times >= 1.5) "yr_song_world_more" else "yr_song_world_avg"
+                    Text(
+                        boldMarks(
+                            tx(key, mapOf("avg" to yrFmt(kotlin.math.round(avg).toInt().coerceAtLeast(1)), "mine" to yrFmt(top.count), "x" to "${kotlin.math.round(times).toInt()}")),
+                            s.primary,
+                        ),
+                        textAlign = TextAlign.Center, color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The song of your top that the fewest people listen to on Last.fm: your hidden gem. */
+@Composable
+private fun YrGemSlide(s: ColorScheme, tracks: List<RankedEntry>) {
+    val service = LocalYrService.current
+    val gem by androidx.compose.runtime.produceState<Pair<RankedEntry, Long>?>(null, tracks) {
+        value = try {
+            kotlinx.coroutines.coroutineScope {
+                tracks.map { t ->
+                    async {
+                        val l = service?.getTrackInfo(t.name, t.artist)?.listeners ?: 0L
+                        t to l
+                    }
+                }.map { it.await() }
+            }.filter { it.second > 0 }.minByOrNull { it.second }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+    YrSlide {
+        Label(s, tx("yr_gem_h"))
+        Spacer(Modifier.height(18.dp))
+        val g = gem
+        if (g == null) {
+            com.sanobld.laststats.ui.components.M3LoadingIndicator(size = 48.dp)
+        } else {
+            YrReveal(100, pop = true) { YrImg(g.first.name, g.first.artist, "tracks", 160.dp, shapeIndex = 5) }
+            Spacer(Modifier.height(14.dp))
+            Text(g.first.name, color = s.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 2)
+            Text(g.first.artist, color = yrSoft(s), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Spacer(Modifier.height(16.dp))
+            YrReveal(700) {
+                Text(
+                    boldMarks(tx("yr_gem_text", mapOf("n" to yrFmt(g.second.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()), "mine" to yrFmt(g.first.count))), s.primary),
+                    textAlign = TextAlign.Center, color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp,
+                )
             }
         }
     }

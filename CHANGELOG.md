@@ -30,6 +30,17 @@
 -->
 
 
+## fix17
+- Friend pages: albums as a list (no more odd 2-by-2 grid); tap the picture for the 3D card with a QR code; share with QR (app, web or none).
+- QR codes are now made in the app (new encoder), so the QR scanner has something to scan.
+- News: "Read all" button with its label.
+- Track pages: wavy progress edge and dancing bars while the song plays.
+- Bios: Wikipedia first for artists and albums, then Last.fm; translated on their own into the app language.
+- Artwork colours: texts no longer keep the app's colour (album durations, sources).
+- Recap: #1 song vs the world and "hidden gem" slides; real paper-tear sound; the pack's top strip moves with the music.
+- Recap share: 9:16 cards to swipe (summary, profile, top artists, tracks, albums), background choices per card; picking a colour in Style now works.
+- Floating nav bar: the fade sits under the bar.
+
 ## fix14
 - Recap: option "Couleurs de la pochette" (⋮), on by default; gate screen colour per year.
 - Recap: loop crossfade at constant level; sealed pack without background/music, open sound, #1 card plays its song.
