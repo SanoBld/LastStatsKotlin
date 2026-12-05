@@ -18,7 +18,7 @@ import com.sanobld.laststats.system.AppIconHost
 class AndroidAppIcon(private val context: Context) : AppIconHost {
     private companion object {
         /** Every icon, the Nothing ones (with their red dot) included. */
-        val ALL = listOf("default", "white", "nothing_black", "nothing_white", "blue", "red")
+        val ALL = listOf("default", "white", "nothing_black", "nothing_white", "blue", "red", "google", "google_blue", "google_green", "google_yellow")
     }
 
     override val supported: Boolean = true
@@ -32,6 +32,10 @@ class AndroidAppIcon(private val context: Context) : AppIconHost {
         "nothing_white" -> "IconNothingWhite"
         "blue" -> "IconBlue"
         "red" -> "IconRed"
+        "google" -> "IconGoogle"
+        "google_blue" -> "IconGoogleBlue"
+        "google_green" -> "IconGoogleGreen"
+        "google_yellow" -> "IconGoogleYellow"
         else -> "IconDefault"
     }
 
@@ -40,7 +44,7 @@ class AndroidAppIcon(private val context: Context) : AppIconHost {
     override fun current(): String {
         pending?.let { return it }
         val pm = context.packageManager
-        for (k in listOf("white", "nothing_black", "nothing_white", "blue", "red")) {
+        for (k in listOf("white", "nothing_black", "nothing_white", "blue", "red", "google", "google_blue", "google_green", "google_yellow")) {
             if (pm.getComponentEnabledSetting(component(k)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return k
         }
         return "default"
@@ -80,6 +84,10 @@ class AndroidAppIcon(private val context: Context) : AppIconHost {
                 "nothing_white" -> R.mipmap.ic_launcher_nothing_white
                 "blue" -> R.mipmap.ic_launcher_blue
                 "red" -> R.mipmap.ic_launcher_red
+                "google" -> R.mipmap.ic_launcher_google
+                "google_blue" -> R.mipmap.ic_launcher_google_blue
+                "google_green" -> R.mipmap.ic_launcher_google_green
+                "google_yellow" -> R.mipmap.ic_launcher_google_yellow
                 else -> R.mipmap.ic_launcher
             }
             val info = ShortcutInfo.Builder(context, "laststats_$key")
