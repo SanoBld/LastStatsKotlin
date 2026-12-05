@@ -36,6 +36,8 @@
 - Recap: new slide with public Last.fm stats of your #1 artist; "Ce qui vous lie" avatars in circles.
 - Recap: final share redesigned (picture, top 5 artists | top 5 tracks, hours, scrobbles, album, streak), centred.
 - Settings: connect Last.fm + ListenBrainz, merge page that analyses both histories and adds selected years.
+- Recap: play/pause badge of the top disc no longer cut.
+- Track pages: play pill shows a light sweep and an expressive loading shape while the song loads.
 - Android 16 native progress notifications; floating nav bar with a soft fade instead of the white bar.
 
 ## v5.0.0

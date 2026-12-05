@@ -334,8 +334,10 @@ internal fun YrDisc(cover: String, playing: Boolean, progress: Float, ring: Colo
     val pulse = LocalYrPulse.current
     val still = LocalReducedMotion.current
     val k by androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0.9f, M3MotionSpring, label = "disc")
+    // Outer box is not clipped, so the badge on the corner stays whole
+    Box(Modifier.size(60.dp)) {
     Box(
-        Modifier.size(56.dp).m3Clickable(onTap, shape = CircleShape),
+        Modifier.size(56.dp).align(Alignment.TopStart).m3Clickable(onTap, shape = CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         // Progress of the song around the record
@@ -361,12 +363,14 @@ internal fun YrDisc(cover: String, playing: Boolean, progress: Float, ring: Colo
             else Icon(Icons.Rounded.MusicNote, null, tint = s.onPrimaryContainer, modifier = Modifier.size(22.dp))
             Box(Modifier.size(9.dp).clip(CircleShape).background(s.surface))
         }
-        // Clear play / pause badge on the corner, always shown
+    }
+        // Clear play / pause badge on the corner, always shown and never cut
         Box(
-            Modifier.align(Alignment.BottomEnd).size(22.dp).clip(CircleShape).background(s.primary),
+            Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape).background(s.surface).padding(2.dp)
+                .clip(CircleShape).background(s.primary).m3Clickable(onTap, shape = CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = s.onPrimary, modifier = Modifier.size(15.dp))
+            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = s.onPrimary, modifier = Modifier.size(14.dp))
         }
     }
 }

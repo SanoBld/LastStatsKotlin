@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -159,6 +160,32 @@ fun M3PillButton(
             .clip(shape),
         contentAlignment = Alignment.Center,
     ) {
+        // Loading: a soft light sweeps across the pill again and again
+        androidx.compose.animation.AnimatedVisibility(
+            visible = busy && !reduced,
+            enter = androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.fadeOut(),
+            modifier = Modifier.matchParentSize(),
+        ) {
+            val sweep = androidx.compose.animation.core.rememberInfiniteTransition(label = "sweep")
+            val x by sweep.animateFloat(
+                -0.4f, 1.4f,
+                androidx.compose.animation.core.infiniteRepeatable(
+                    androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                ),
+                label = "x",
+            )
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val c = size.width * x
+                val half = size.width * 0.35f
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        0f to Color.Transparent, 0.5f to fg.copy(alpha = 0.22f), 1f to Color.Transparent,
+                        startX = c - half, endX = c + half,
+                    ),
+                )
+            }
+        }
         // Progress fills the whole pill from the left (as before), clipped by the pill's shape
         if (fill > 0f) {
             Box(
@@ -172,7 +199,8 @@ fun M3PillButton(
         Row(verticalAlignment = Alignment.CenterVertically) {
             M3Switcher(if (busy) null else icon, durationMs = 250) { ic ->
                 if (ic == null) {
-                    M3Spinner(Modifier.size(22.dp), color = fg)
+                    // Expressive loading shape (morphs between Material shapes)
+                    M3LoadingIndicator(size = 30.dp, color = fg)
                 } else {
                     Icon(ic, null, tint = fg, modifier = Modifier.size(28.dp))
                 }
