@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -170,8 +171,8 @@ fun M3PillButton(
             val sweep = androidx.compose.animation.core.rememberInfiniteTransition(label = "sweep")
             val x by sweep.animateFloat(
                 -0.4f, 1.4f,
-                androidx.compose.animation.core.infiniteRepeatable(
-                    androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                androidx.compose.animation.core.infiniteRepeatable<Float>(
+                    androidx.compose.animation.core.tween<Float>(1300, easing = androidx.compose.animation.core.FastOutSlowInEasing),
                 ),
                 label = "x",
             )

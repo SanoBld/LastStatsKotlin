@@ -57,7 +57,7 @@ private class AvPreviewPlayer : PreviewPlayer {
     override val durationMs: Long
         get() = player?.currentItem?.let { (seconds(it.duration) * 1000).toLong() } ?: 0L
     override fun setVolume(v: Float) {
-        player?.volume = v.coerceIn(0f, 1f)
+        player?.setVolume(v.coerceIn(0f, 1f))
     }
 
     override val isPlaying: Boolean get() = player?.timeControlStatus == AVPlayerTimeControlStatusPlaying
