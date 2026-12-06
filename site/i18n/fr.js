@@ -53,13 +53,6 @@ window.I18N.fr = {
   dlFmtScript: "Choisit automatiquement le bon paquet pour votre distribution",
   dlFmtIpa: "Non signé : à installer avec AltStore, Sideloadly ou TrollStore",
   dlIosNote: "Cette app iOS n'est pas signée : installez le fichier .ipa avec AltStore, Sideloadly ou TrollStore (ou re-signez-le avec votre compte Apple).",
-  webBtn: "Version web",
-  webBetaChip: "Aperçu",
-  webWarnTitle: "Aperçu web",
-  webWarnBody: "Cette version web n'est qu'un aperçu, pour voir à quoi ressemble l'application. Elle contient sûrement des bugs, des images manquantes et des fonctionnalités qui ne marchent pas. Pour une vraie expérience, utilisez l'application native.",
-  webOpen: "Ouvrir la version web",
-  webCancel: "Annuler",
-  webClose: "Fermer",
   readmeError: "Impossible de charger le README pour le moment.",
 
   // ---- common ----
@@ -216,7 +209,7 @@ window.I18N.fr = {
   "legal.minors": "Mineurs",
   "legal.the_app_is_not_intended": "L'application n'est pas destinée aux enfants de moins de 15 ans sans l'accord d'un parent. Par ailleurs, les conditions d'utilisation de Last.fm s'appliquent à votre compte Last.fm.",
   "legal.trademarks_credits_and_licenses": "Marques, crédits et licences",
-  "legal.laststats_is_an_independent_app": "LastStats est une application indépendante, qui n'est ni affiliée à Last.fm, Spotify, YouTube, Apple, Deezer, TheAudioDB, MusicBrainz, Wikipedia ou GitHub, ni approuvée par eux. Leurs noms et leurs logos appartiennent à leurs propriétaires respectifs. Les pochettes, les images et les métadonnées appartiennent à leurs ayants droit et proviennent des sources citées plus haut, et les textes de Wikipedia sont publiés sous licence CC BY-SA. Les composants open source utilisés (Flutter, packages pub.dev) conservent leurs propres licences, que vous pouvez consulter dans l'application et dans le dépôt.",
+  "legal.laststats_is_an_independent_app": "LastStats est une application indépendante, qui n'est ni affiliée à Last.fm, Spotify, YouTube, Apple, Deezer, TheAudioDB, MusicBrainz, Wikipedia ou GitHub, ni approuvée par eux. Leurs noms et leurs logos appartiennent à leurs propriétaires respectifs. Les pochettes, les images et les métadonnées appartiennent à leurs ayants droit et proviennent des sources citées plus haut, et les textes de Wikipedia sont publiés sous licence CC BY-SA. Les composants open source utilisés (Kotlin, Compose, packages Maven) conservent leurs propres licences, que vous pouvez consulter dans l'application et dans le dépôt.",
   "legal.changes": "Modifications",
   "legal.this_page_may_be_updated": "Cette page peut être mise à jour lorsque l'application évolue ; la date de dernière mise à jour est indiquée ci-dessous.",
   "legal.last_updated": "Dernière mise à jour : {date}.",

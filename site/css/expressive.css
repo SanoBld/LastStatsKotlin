@@ -72,7 +72,7 @@ a, button { touch-action: manipulation; }
   width: 44px; height: 44px; background: var(--md-secondary-container); color: var(--md-on-secondary-container);
 }
 
-/* ---------- Info chips (Flutter, Material You...) ----------
+/* ---------- Info chips (Kotlin, Material You...) ----------
    Desktop: ONE connected bar. Narrow screens: it wraps into separate pills
    instead of a hidden horizontal scroll that cut chips off. */
 .feature-chips, .project-tags { gap: 2px; flex-wrap: nowrap; max-width: 100%; }
@@ -511,7 +511,7 @@ html:not(.gsap-on) .project-page-header .reveal:not(.back-link) { opacity: 1 !im
 .project-actions a, .project-actions button, .contact-links a,
 .footer .footer-links.footer-buttons a, .rel-asset, .rel-plat-sum { min-height: var(--btn-h-lg); }
 .back-link, .about-cta, .help-external-link, .lang-toggle, .rel-filter-btn:not(.cm-tr-btn),
-.rel-gh, .rel-more, .cm-btn, .color-random, .web-warn-actions a, .web-warn-actions button { min-height: var(--btn-h); }
+.rel-gh, .rel-more, .cm-btn, .color-random { min-height: var(--btn-h); }
 .about-cta, .back-link, .help-external-link, .lang-toggle, .rel-gh, .rel-more { border-radius: var(--r-btn); }
 .rel-toggle { border-radius: var(--r-chip); }
 .rel-filter-btn:not(.cm-tr-btn):first-child { border-radius: var(--r-btn) var(--r-inner) var(--r-inner) var(--r-btn); }
@@ -519,7 +519,6 @@ html:not(.gsap-on) .project-page-header .reveal:not(.back-link) { opacity: 1 !im
 .cm-btn:first-child { border-radius: var(--r-btn) var(--r-inner) var(--r-inner) var(--r-btn); }
 .cm-btn:last-child  { border-radius: var(--r-inner) var(--r-btn) var(--r-btn) var(--r-inner); }
 .cm-btn:only-child  { border-radius: var(--r-btn); }
-.web-warn-actions a, .web-warn-actions button { border-radius: var(--r-btn); }
 /* same text style */
 .project-actions a, .project-actions button, .contact-links a,
 .footer .footer-links.footer-buttons a, .back-link, .about-cta, .help-external-link,
@@ -580,8 +579,7 @@ html:not(.gsap-on) .project-page-header .reveal:not(.back-link) { opacity: 1 !im
   .project-actions a:not(.tonal):hover, .project-actions button:not(.tonal):hover,
   .contact-links a:first-child:hover, .rel-filter-btn.is-active:hover, .cm-tr-btn.is-active:hover,
   .cm-btn.is-zip:hover, .color-modes button.is-active:hover, .color-random.is-active:hover,
-  .rel-card.is-latest .rel-asset:hover, .rel-card.is-latest .rel-plat-sum:hover,
-  .web-warn-open:hover {
+  .rel-card.is-latest .rel-asset:hover, .rel-card.is-latest .rel-plat-sum:hover {
     background-color: color-mix(in srgb, var(--md-primary) 86%, var(--md-on-primary));
     color: var(--md-on-primary);
   }

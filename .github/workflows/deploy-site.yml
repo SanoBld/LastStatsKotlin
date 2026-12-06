@@ -109,7 +109,7 @@ jobs:
           mk "Stars" "$st" stars
 
       # Publish the static site to the root of gh-pages.
-      # keep_files protects the /app subfolder (Flutter web build).
+      # keep_files keeps the other files already on gh-pages (no web version anymore).
       - uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
