@@ -906,9 +906,9 @@ private fun ChoiceStep(
         asset = "listenbrainz",
         fallback = Icons.Rounded.Favorite,
         title = "ListenBrainz",
-        badge = tx("svc_recommended") + " · " + tx("svc_free"),
+        badge = "",
         subtitle = tx("svc_lb_s"),
-        main = true,
+        main = false,
         warn = false,
         onClick = onLb,
     )
@@ -917,10 +917,10 @@ private fun ChoiceStep(
         asset = "lastfm",
         fallback = Icons.Rounded.GraphicEq,
         title = "Last.fm",
-        badge = tx("svc_lfm_paid"),
+        badge = "",
         subtitle = tx("svc_lfm_s"),
         main = false,
-        warn = true,
+        warn = false,
         onClick = onLfm,
     )
     Spacer(Modifier.height(10.dp))

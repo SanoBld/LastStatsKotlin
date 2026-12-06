@@ -35,7 +35,10 @@ import kotlin.math.sin
  * month (big card), the three top artists in Material shapes, and the listening calendar.
  * Narrow sizes keep only the plays card. Drawn as one picture, so it looks the same everywhere.
  */
-class OverviewWidgetProvider : AppWidgetProvider() {
+open class OverviewWidgetProvider : AppWidgetProvider() {
+    /** 0 = the three cards together, 1 = only the plays card, 2 = only the top artists card. */
+    protected open val part: Int = 0
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         draw(context, manager, ids)
     }
@@ -54,7 +57,7 @@ class OverviewWidgetProvider : AppWidgetProvider() {
                 val views = RemoteViews(context.packageName, R.layout.widget_overview)
                 val o = manager.getAppWidgetOptions(id)
                 val wDp = o.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-                    .coerceAtLeast(110)
+                    .coerceAtLeast(if (part == 0) 110 else 60)
                 val hDp = o.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 140)
                     .coerceAtLeast(60)
                 views.setImageViewBitmap(R.id.ov_img, render(context, data, palette, wDp, hDp, d))
@@ -134,6 +137,14 @@ class OverviewWidgetProvider : AppWidgetProvider() {
         val lTop = data.getString("ov_l_top", null) ?: "Top artists"
         val lCal = data.getString("ov_l_cal", null) ?: "Calendar"
 
+        if (part == 1) {
+            drawPlays(context, c, RectF(0f, 0f, w.toFloat(), h.toFloat()), p, f, bold, medium, lPlays, total, months, monthNow)
+            return bmp
+        }
+        if (part == 2) {
+            drawTop(c, RectF(0f, 0f, w.toFloat(), h.toFloat()), p, f, bold, medium, lTop, top)
+            return bmp
+        }
         val wide = wDp >= 230 && hDp >= 100
         val leftW = if (wide) (w - gap) * 0.52f else w.toFloat()
         drawPlays(context, c, RectF(0f, 0f, leftW, h.toFloat()), p, f, bold, medium, lPlays, total, months, monthNow)

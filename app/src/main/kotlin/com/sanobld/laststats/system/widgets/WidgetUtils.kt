@@ -58,6 +58,12 @@ object WidgetUtils {
         WidgetNames.RECAP -> RecapWidgetProvider::class.java
         WidgetNames.HEATMAP -> HeatmapWidgetProvider::class.java
         WidgetNames.OVERVIEW -> OverviewWidgetProvider::class.java
+        WidgetNames.OV_PLAYS -> OverviewPlaysWidgetProvider::class.java
+        WidgetNames.OV_TOP -> OverviewTopWidgetProvider::class.java
+        WidgetNames.TODAY -> TodayWidgetProvider::class.java
+        WidgetNames.STREAK -> StreakWidgetProvider::class.java
+        WidgetNames.TOP_ARTIST -> TopArtistWidgetProvider::class.java
+        WidgetNames.WEEK_CHART -> WeekChartWidgetProvider::class.java
         else -> null
     }
 }

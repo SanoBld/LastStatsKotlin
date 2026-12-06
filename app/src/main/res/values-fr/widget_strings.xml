@@ -23,4 +23,14 @@
     <string name="widget_preview_scrobbles">scrobbles</string>
     <string name="widget_preview_track">Titre</string>
     <string name="widget_preview_artist">Artiste</string>
+    <string name="widget_today_label">scrobbles aujourd\'hui</string>
+    <string name="widget_streak_label">jours d\'affilée 🔥</string>
+    <string name="widget_top_artist_label">artiste de la semaine</string>
+    <string name="widget_top_artist_plays">artiste de la semaine · %1$s écoutes</string>
+    <string name="widget_desc_today">Tes scrobbles d\'aujourd\'hui</string>
+    <string name="widget_desc_streak">Jours d\'affilée avec au moins un scrobble</string>
+    <string name="widget_desc_top_artist">Ton artiste le plus écouté des 7 derniers jours</string>
+    <string name="widget_desc_week_chart">Histogramme de tes 7 derniers jours</string>
+    <string name="widget_desc_overview_plays">Écoutes de l\'année, une barre par mois</string>
+    <string name="widget_desc_overview_top">Tes artistes les plus écoutés de l\'année</string>
 </resources>

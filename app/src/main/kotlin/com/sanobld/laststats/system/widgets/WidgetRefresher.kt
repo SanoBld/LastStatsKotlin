@@ -159,6 +159,9 @@ object WidgetRefresher {
                     val from = cal.timeInMillis / 1000
                     api("user.getrecenttracks", user, key, "&limit=1&from=$from")?.optJSONObject("recenttracks")
                         ?.optJSONObject("@attr")?.optString("total")?.toIntOrNull()?.let { n ->
+                            val todayOld = data.getString("today_scrobbles", "")
+                            if (todayOld != n.toString()) changed = true
+                            edit.putString("today_scrobbles", n.toString())
                             val j = try {
                                 JSONObject(data.getString("heatmap_days", "{}") ?: "{}")
                             } catch (_: Throwable) {
@@ -187,6 +190,8 @@ object WidgetRefresher {
                 NowPlayingWidgetProvider::class.java, ScrobbleCountWidgetProvider::class.java,
                 LovedCountWidgetProvider::class.java, WeeklyScrobblesWidgetProvider::class.java,
                 RecapWidgetProvider::class.java, HeatmapWidgetProvider::class.java,
+                TodayWidgetProvider::class.java, StreakWidgetProvider::class.java, TopArtistWidgetProvider::class.java,
+                WeekChartWidgetProvider::class.java, OverviewPlaysWidgetProvider::class.java, OverviewTopWidgetProvider::class.java,
             )) {
                 if (cls == caller) continue
                 val ids = manager.getAppWidgetIds(ComponentName(context, cls))

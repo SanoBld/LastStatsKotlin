@@ -93,7 +93,13 @@ object WidgetNames {
     const val RECAP = "RecapWidgetProvider"
     const val HEATMAP = "HeatmapWidgetProvider"
     const val OVERVIEW = "OverviewWidgetProvider"
-    val all = listOf(SCROBBLES, NOW_PLAYING, LOVED, WEEKLY, RECAP, HEATMAP, OVERVIEW)
+    const val OV_PLAYS = "OverviewPlaysWidgetProvider"
+    const val OV_TOP = "OverviewTopWidgetProvider"
+    const val TODAY = "TodayWidgetProvider"
+    const val STREAK = "StreakWidgetProvider"
+    const val TOP_ARTIST = "TopArtistWidgetProvider"
+    const val WEEK_CHART = "WeekChartWidgetProvider"
+    val all = listOf(SCROBBLES, NOW_PLAYING, LOVED, WEEKLY, RECAP, HEATMAP, OVERVIEW, OV_PLAYS, OV_TOP, TODAY, STREAK, TOP_ARTIST, WEEK_CHART)
 }
 
 interface WidgetHost {

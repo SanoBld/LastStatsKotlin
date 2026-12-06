@@ -15,6 +15,7 @@ import com.sanobld.laststats.ui.theme.isNightByHour
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
@@ -150,8 +151,18 @@ object WidgetService {
                 artists[k] = (artists[k] ?: 0) + 1
                 names.getOrPut(k) { s.artist.trim() }
             }
+            val weekAgo = now.epochSeconds - 7 * 24 * 3600
+            val weekArtists = HashMap<String, Int>()
+            for (s in records) {
+                if (s.ts < weekAgo) continue
+                val k = s.artist.trim().lowercase()
+                if (k.isNotEmpty()) weekArtists[k] = (weekArtists[k] ?: 0) + 1
+            }
+            val topWeek = weekArtists.entries.maxByOrNull { it.value }
             val top = artists.entries.sortedByDescending { it.value }.take(3).map { names[it.key].orEmpty().replace("|", "/") }
             mapOf(
+                "top_artist_week" to (topWeek?.let { names[it.key].orEmpty() } ?: "—"),
+                "top_artist_plays" to (topWeek?.value?.toString() ?: ""),
                 "ov_year" to "$year",
                 "ov_total" to records.size.toString(),
                 "ov_months" to months.joinToString(","),
@@ -275,8 +286,29 @@ object WidgetService {
             if (sig == lastHeat) return
             lastHeat = sig
             val json = days.entries.joinToString(prefix = "{", postfix = "}", separator = ",") { "\"${it.key}\":${it.value}" }
-            host.save(mapOf("heatmap_days" to json))
-            host.update(listOf(WidgetNames.HEATMAP, WidgetNames.OVERVIEW))
+            val tz = TimeZone.currentSystemDefault()
+            val today = Clock.System.now().toLocalDateTime(tz).date
+            val oneDay = kotlinx.datetime.DatePeriod(days = 1)
+            val week = (6 downTo 0).map { back ->
+                var dd = today
+                repeat(back) { dd = dd.minus(oneDay) }
+                days[dd.toString()] ?: 0
+            }
+            var streak = 0
+            var cursor = if ((days[today.toString()] ?: 0) > 0) today else today.minus(oneDay)
+            while ((days[cursor.toString()] ?: 0) > 0 && streak < 3650) {
+                streak++
+                cursor = cursor.minus(oneDay)
+            }
+            host.save(
+                mapOf(
+                    "heatmap_days" to json,
+                    "today_scrobbles" to (days[today.toString()] ?: 0).toString(),
+                    "wk_days" to week.joinToString(","),
+                    "streak_days" to streak.toString(),
+                ),
+            )
+            host.update(listOf(WidgetNames.HEATMAP, WidgetNames.OVERVIEW, WidgetNames.TODAY, WidgetNames.STREAK, WidgetNames.WEEK_CHART, WidgetNames.OV_PLAYS, WidgetNames.OV_TOP))
         } catch (_: Exception) {
         }
     }

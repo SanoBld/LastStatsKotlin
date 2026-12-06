@@ -44,17 +44,21 @@ object LbAuth {
         try {
             val res = ApiHttp.get(
                 ApiHttp.url("api.listenbrainz.org", "/1/validate-token"),
-                headers = mapOf("Authorization" to "Token $token"),
+                headers = mapOf("Authorization" to "Token $token", "Accept" to "application/json"),
                 timeoutMs = 20_000,
             )
             val c = res.status
             if (c == 429) return LbAuthResult(LbAuthStatus.RateLimited)
             if (c >= 500) return LbAuthResult(LbAuthStatus.Server, detail = "HTTP $c")
             if (c == 401 || c == 403) return LbAuthResult(LbAuthStatus.Invalid)
-            val body = parseJson(res.text).asObject()
-            if (c != 200 || body == null) return LbAuthResult(LbAuthStatus.Server, detail = "HTTP $c")
-            val name = body["user_name"].text().trim()
-            if (!body["valid"].bool() || name.isEmpty()) return LbAuthResult(LbAuthStatus.Invalid)
+            if (c != 200) return LbAuthResult(LbAuthStatus.Server, detail = "HTTP $c")
+            val raw = res.text.trim().trimStart('\uFEFF')
+            val body = parseJson(raw).asObject()
+            // JSON first, then a plain text search if the body is wrapped or oddly encoded
+            val valid = body?.get("valid")?.bool() ?: Regex("\"valid\"\\s*:\\s*true").containsMatchIn(raw)
+            val name = (body?.get("user_name")?.text() ?: Regex("\"user_name\"\\s*:\\s*\"([^\"]+)\"").find(raw)?.groupValues?.get(1) ?: "").trim()
+            if (name.isEmpty() && body == null && !valid) return LbAuthResult(LbAuthStatus.Server, detail = "HTTP $c")
+            if (!valid || name.isEmpty()) return LbAuthResult(LbAuthStatus.Invalid)
             return LbAuthResult(LbAuthStatus.Ok, userName = name, token = token)
         } catch (e: CancellationException) {
             throw e

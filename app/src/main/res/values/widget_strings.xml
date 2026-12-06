@@ -29,4 +29,14 @@
     <string name="widget_desc_heatmap">Your listening calendar, one square per day</string>
     <string name="widget_name_overview">LastStats — Overview</string>
     <string name="widget_desc_overview">Plays of the year, top artists and your listening calendar</string>
+    <string name="widget_today_label">scrobbles today</string>
+    <string name="widget_streak_label">day streak 🔥</string>
+    <string name="widget_top_artist_label">top artist this week</string>
+    <string name="widget_top_artist_plays">top artist · %1$s plays</string>
+    <string name="widget_desc_today">Your scrobbles of today</string>
+    <string name="widget_desc_streak">Days in a row with at least one scrobble</string>
+    <string name="widget_desc_top_artist">Your most played artist of the last 7 days</string>
+    <string name="widget_desc_week_chart">Bar chart of your last 7 days</string>
+    <string name="widget_desc_overview_plays">Plays of the year with one bar per month</string>
+    <string name="widget_desc_overview_top">Your top artists of the year</string>
 </resources>
