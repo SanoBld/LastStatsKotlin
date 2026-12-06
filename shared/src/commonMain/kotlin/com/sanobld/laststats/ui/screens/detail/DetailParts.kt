@@ -138,7 +138,8 @@ fun PeriodRow(selected: Period, onSelect: (Period) -> Unit) {
 fun StatsRow(model: DetailModel) {
     val s = MaterialTheme.colorScheme
     val cells = ArrayList<@Composable (Modifier) -> Unit>()
-    if (model.type == "artists" && model.globalListeners > 0) {
+    // Listeners and scrobbles of everyone, for artists, albums and tracks alike
+    if (model.globalListeners > 0) {
         cells.add { m -> DetailStatChip(Icons.Rounded.People, fmtCompact(model.globalListeners), L.detailGlobalListeners, m) }
     }
     if (model.globalPlays > 0) {

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sanobld.laststats.core.L
+import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.core.fmtCompact
 import com.sanobld.laststats.core.fmtDayMonthYear
 import com.sanobld.laststats.core.fmtFull
@@ -68,7 +69,11 @@ data class StatCardData(
     val target: StatTarget? = null,
 )
 
-val DefaultStatCards = listOf("top_artist", "top_album", "top_track", "last_track", "favorites_count")
+/** Cards of a new user. Favourites stay off until the user turns them on. */
+val DefaultStatCards = listOf("top_artist", "top_album", "top_track", "last_track")
+
+/** The defaults before favourites were turned off, kept for users who already had them. */
+val LegacyDefaultStatCards = DefaultStatCards + "favorites_count"
 
 private const val DASH = "—"
 
@@ -113,7 +118,13 @@ fun buildStatCards(
             "avg_week" -> StatCardData(id, Icons.Rounded.DateRange, L.dashPerWeek, "~" + fmtCompact(state.weekly), rawInt = state.weekly.toLong(), prefix = "~")
             "favorites_count" ->
                 if (!favoritesEnabled || !showFavoritesStat) null
-                else StatCardData(id, Icons.Rounded.Favorite, L.favSectionTitle, fmtFull(state.lovedCount), rawInt = state.lovedCount.toLong(), target = StatTarget.Favorites)
+                else StatCardData(
+                    id, Icons.Rounded.Favorite, L.favSectionTitle, fmtFull(state.lovedCount),
+                    // The last loved track, so the card says more than a bare number
+                    sub = state.lastLoved?.let { tx("dash_fav_last", mapOf("name" to it.name, "artist" to it.artist)) }
+                        ?: tx("dash_fav_tracks"),
+                    rawInt = state.lovedCount.toLong(), target = StatTarget.Favorites,
+                )
             "days_active" -> StatCardData(id, Icons.Rounded.Today, L.dashDaysActive, "${state.days} d", rawInt = state.days.toLong(), suffix = " d")
             "since" -> {
                 val reg = user?.registeredAt ?: 0L

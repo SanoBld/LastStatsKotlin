@@ -232,25 +232,28 @@ fun AppearancePage(nav: NavController) {
                         subtitle = tx("ap_harmony_${harmony}_sub"),
                         leading = { PaletteDots(cur) },
                         trailing = {
-                            Text(
-                                tx("ap_harmony_$harmony"),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = scheme.onSecondaryContainer,
-                                modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.secondaryContainer)
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                            )
+                            // The menu opens right under this pill
+                            Box {
+                                Text(
+                                    tx("ap_harmony_$harmony"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = scheme.onSecondaryContainer,
+                                    modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.secondaryContainer)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                                com.sanobld.laststats.ui.components.M3BubbleMenu(
+                                    expanded = open,
+                                    onDismiss = { open = false },
+                                    options = HarmonyKeys,
+                                    selected = harmony,
+                                    onSelect = { settings.put(Prefs.colorHarmony, it) },
+                                    label = { tx("ap_harmony_$it") },
+                                    icon = { key -> PaletteDots(buildAppScheme(accentColor, isDarkNow, key)) },
+                                )
+                            }
                         },
                         onClick = { open = true },
-                    )
-                    com.sanobld.laststats.ui.components.M3BubbleMenu(
-                        expanded = open,
-                        onDismiss = { open = false },
-                        options = HarmonyKeys,
-                        selected = harmony,
-                        onSelect = { settings.put(Prefs.colorHarmony, it) },
-                        label = { tx("ap_harmony_$it") },
-                        icon = { key -> PaletteDots(buildAppScheme(accentColor, isDarkNow, key)) },
                     )
                 }
             }

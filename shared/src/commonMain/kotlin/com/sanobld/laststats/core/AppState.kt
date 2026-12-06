@@ -73,6 +73,22 @@ class AppState(
             settings.remove(legacyShowAllPlatformLinks)
         }
 
+        // Fewer picture shapes than before: a saved shape past the end goes back to the first one
+        settings.get(Prefs.imageShape).removePrefix("shape:").toIntOrNull()?.let { n ->
+            if (n >= com.sanobld.laststats.ui.theme.ImageShapeCount) settings.put(Prefs.imageShape, "shape:0")
+        }
+
+        // Favourites are now off for new users. Users who already had the app keep what they saw.
+        if (!settings.get(Prefs.favDefaultOffMigrated)) {
+            if (settings.get(Prefs.username).isNotEmpty()) {
+                if (!settings.contains(Prefs.showFavoritesStat)) settings.put(Prefs.showFavoritesStat, true)
+                if (!settings.contains(Prefs.statCards)) {
+                    settings.put(Prefs.statCards, com.sanobld.laststats.ui.screens.dashboard.LegacyDefaultStatCards)
+                }
+            }
+            settings.put(Prefs.favDefaultOffMigrated, true)
+        }
+
         if (!settings.get(Prefs.favStatMigrated)) {
             val favHidden = settings.contains(Prefs.showFavoritesStat) && !settings.get(Prefs.showFavoritesStat)
             if (settings.get(Prefs.sessionKey).isNotEmpty() && !favHidden && settings.contains(Prefs.statCards)) {

@@ -1,0 +1,226 @@
+package com.sanobld.laststats.ui.screens.detail
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.ShowChart
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sanobld.laststats.core.L
+import com.sanobld.laststats.core.fmtFull
+import com.sanobld.laststats.core.tx
+import com.sanobld.laststats.data.local.ScrobblesStore
+import com.sanobld.laststats.data.remote.ArtistEvent
+import com.sanobld.laststats.ui.components.M3Overlay
+import com.sanobld.laststats.ui.theme.m3Clickable
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+
+private const val WEEK = 7L * 86_400L
+private const val WEEKS = 52
+
+/** Plays of one item per week over the 52 weeks that end with the newest saved scrobble. */
+data class ItemTrend(val weeks: List<Int>, val startTs: Long, val endTs: Long) {
+    val total: Int get() = weeks.sum()
+
+    companion object {
+        private fun key(s: String) = s.trim().lowercase()
+
+        /** Null when the device has no history, or the item was played less than twice in it. */
+        fun of(type: String, name: String, artist: String): ItemTrend? {
+            val end = ScrobblesStore.lastCachedTimestamp()
+            if (end <= 0L) return null
+            val start = end - WEEK * WEEKS
+            val n = key(name)
+            val a = key(artist)
+            val counts = IntArray(WEEKS)
+            for (s in ScrobblesStore.recordsBetween(start, end + 1)) {
+                val hit = when (type) {
+                    "artists" -> key(s.artist) == n
+                    "albums" -> key(s.album) == n && key(s.artist) == a
+                    else -> key(s.track) == n && key(s.artist) == a
+                }
+                if (hit) counts[((s.ts - start) / WEEK).toInt().coerceIn(0, WEEKS - 1)]++
+            }
+            if (counts.sum() < 2) return null
+            return ItemTrend(counts.toList(), start, end)
+        }
+    }
+}
+
+/** Title row shared by the cards of this file. */
+@Composable
+private fun CardTitle(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String?) {
+    val s = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = s.primary, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium, color = s.onSurface)
+            if (!sub.isNullOrEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun PlainCard(content: @Composable () -> Unit) {
+    val s = MaterialTheme.colorScheme
+    Column(
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(s.surfaceContainer)
+            .padding(18.dp),
+    ) { content() }
+}
+
+/** Area chart of the person's own plays of the item, week by week. Hidden without data. */
+@Composable
+fun TrendCard(model: DetailModel) {
+    val t = model.trend ?: return
+    val s = MaterialTheme.colorScheme
+    val tz = TimeZone.currentSystemDefault()
+    PlainCard {
+        CardTitle(
+            Icons.Rounded.ShowChart,
+            tx("dt_trend_t"),
+            tx("dt_trend_s", mapOf("n" to fmtFull(t.total.toLong()))),
+        )
+        Spacer(Modifier.height(16.dp))
+        val line = s.primary
+        val fill = s.primary.copy(alpha = 0.16f)
+        val grid = s.outlineVariant.copy(alpha = 0.5f)
+        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+            val max = (t.weeks.maxOrNull() ?: 0).coerceAtLeast(1)
+            val stepX = size.width / (t.weeks.size - 1).coerceAtLeast(1)
+            val top = 6.dp.toPx()
+            val h = size.height - top
+            fun y(v: Int) = top + h * (1f - v.toFloat() / max)
+            // Light guide lines at the top, middle and bottom
+            for (k in 0..2) {
+                val gy = top + h * k / 2f
+                drawLine(grid, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1.dp.toPx())
+            }
+            val path = Path()
+            t.weeks.forEachIndexed { i, v ->
+                val x = i * stepX
+                if (i == 0) path.moveTo(x, y(v)) else {
+                    // Smooth curve between the weeks
+                    val px = (i - 1) * stepX
+                    val mid = (px + x) / 2f
+                    path.cubicTo(mid, y(t.weeks[i - 1]), mid, y(v), x, y(v))
+                }
+            }
+            val area = Path().apply {
+                addPath(path)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(area, Brush.verticalGradient(listOf(fill, fill.copy(alpha = 0f))))
+            drawPath(path, line, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        Spacer(Modifier.height(6.dp))
+        // Month names under the chart: start, middle and end of the year shown
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (k in 0..3) {
+                val ts = t.startTs + (t.endTs - t.startTs) * k / 3
+                val d = Instant.fromEpochSeconds(ts).toLocalDateTime(tz).date
+                Text(
+                    "${L.months.getOrElse(d.monthNumber) { "" }} ${d.year % 100}",
+                    style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(tx("dt_trend_note"), style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant.copy(alpha = 0.8f))
+    }
+}
+
+/** Concerts and festivals of the artist, from MusicBrainz. Hidden when there is none. */
+@Composable
+fun EventsCard(model: DetailModel) {
+    val ev = model.events ?: return
+    if (ev.isEmpty) return
+    val s = MaterialTheme.colorScheme
+    // Upcoming shows first; with none, the latest past ones
+    val shown = (ev.upcoming.take(3) + ev.past).take(3)
+    val sub = listOfNotNull(
+        ev.upcoming.size.takeIf { it > 0 }?.let { tx("dt_events_upcoming", mapOf("n" to "$it")) },
+        ev.past.size.takeIf { it > 0 }?.let { tx("dt_events_past", mapOf("n" to "$it")) },
+    ).joinToString(" · ")
+    PlainCard {
+        CardTitle(Icons.Rounded.Event, tx("dt_events_t"), sub)
+        Spacer(Modifier.height(8.dp))
+        for (e in shown) EventRow(e)
+        Spacer(Modifier.height(8.dp))
+        SmallPill(tx("dt_events_all"), Icons.Rounded.OpenInNew) { M3Overlay.openUrl(ev.allUrl) }
+        Spacer(Modifier.height(8.dp))
+        Text(tx("dt_events_src"), style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant.copy(alpha = 0.8f))
+    }
+}
+
+@Composable
+private fun EventRow(e: ArtistEvent) {
+    val s = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth()
+            .m3Clickable({ M3Overlay.openUrl(e.url) }, shape = RoundedCornerShape(16.dp))
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Date block like a calendar page: month on top, day under it
+        Column(Modifier.widthIn(min = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val d = e.date
+            Text(
+                (if (d != null) L.months.getOrElse(d.monthNumber) { "" } else "—").uppercase(),
+                style = MaterialTheme.typography.labelMedium, color = s.primary, fontWeight = FontWeight.Bold,
+            )
+            Text(if (d != null) "${d.dayOfMonth}" else "", fontSize = 24.sp, fontWeight = FontWeight.Medium, color = s.onSurface)
+            if (d != null) Text("${d.year}", style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                e.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textDecoration = if (e.cancelled) TextDecoration.LineThrough else null,
+            )
+            val where = listOf(e.place, e.city).filter { it.isNotEmpty() }.distinct().joinToString(", ")
+            if (where.isNotEmpty()) {
+                Text(where, style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (e.cancelled) Text(tx("dt_events_cancelled"), style = MaterialTheme.typography.labelSmall, color = s.error)
+        }
+    }
+}

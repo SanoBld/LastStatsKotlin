@@ -2,7 +2,6 @@ package com.sanobld.laststats.ui.screens.settings
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,41 +98,38 @@ private fun LinkRow(
 }
 
 @Composable
-private fun NoteLine(icon: ImageVector, text: String, container: androidx.compose.ui.graphics.Color, content: androidx.compose.ui.graphics.Color, borderAlpha: Float) {
-    val scheme = MaterialTheme.colorScheme
+private fun NoteLine(icon: ImageVector, text: String, container: androidx.compose.ui.graphics.Color, content: androidx.compose.ui.graphics.Color) {
+    // A plain card like the settings rows (20 dp corners, no outline), not a bordered pill
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(container)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = borderAlpha), RoundedCornerShape(28.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = content, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = content)
+        Icon(icon, null, tint = content, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = content)
     }
 }
 
 /**
- * A group that shows [counted] rows. More than four rows are folded behind a toggle.
- * [intro] rows (plain text) are not counted.
+ * A group of rows. More than four rows are folded behind a toggle.
+ * [footer] is a short plain-text note under the group.
  */
 @Composable
-private fun FoldSection(label: String, intro: List<@Composable () -> Unit> = emptyList(), items: List<@Composable () -> Unit>) {
+private fun FoldSection(label: String, footer: String? = null, items: List<@Composable () -> Unit>) {
     val scheme = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
     if (items.size <= 4) {
-        SettingsSection(label) {
-            intro.forEach { row(it) }
+        SettingsSection(label, footer = footer) {
             items.forEach { row(it) }
         }
         return
     }
     Column(Modifier.animateContentSize()) {
-        SettingsSection(label) {
-            intro.forEach { row(it) }
+        SettingsSection(label, footer = footer) {
             row {
                 SettingTile(
                     title = if (open) tx("fold_hide") else tx("fold_show", mapOf("n" to items.size.toString())),
@@ -170,7 +166,7 @@ fun AboutPage(nav: NavController) {
             Text("© 2026 Sano Bld · GPL-3.0", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
         }
 
-        NoteLine(Icons.Rounded.Info, L.settingsAboutProjectDesc, scheme.secondaryContainer.copy(alpha = 0.45f), scheme.onSecondaryContainer, 0.3f)
+        NoteLine(Icons.Rounded.Info, L.settingsAboutProjectDesc, scheme.secondaryContainer.copy(alpha = 0.45f), scheme.onSecondaryContainer)
 
         SettingsSection(L.aboutAppInfo) {
             row { LinkRow(Icons.Rounded.Web, L.settingsWebVersion, SITE, L.settingsWebVersionSub) }
@@ -261,23 +257,16 @@ fun AboutPage(nav: NavController) {
             }
         }
 
-        NoteLine(Icons.Rounded.AutoAwesome, L.aboutAiDevNote, scheme.surfaceContainerHigh, scheme.onSurfaceVariant, 0.4f)
+        NoteLine(Icons.Rounded.AutoAwesome, L.aboutAiDevNote, scheme.surfaceContainerHigh, scheme.onSurfaceVariant)
 
         FoldSection(
             L.aboutShortcuts,
-            intro = listOf({
-                Text(
-                    L.aboutShortcutsSub,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 4.dp),
-                )
-            }),
+            footer = L.aboutShortcutsSub,
             items = listOf(
-                { ShortcutRow(L.shortcutSwitchTabs, "Ctrl + 1–5") },
-                { ShortcutRow(L.shortcutSearch, "Ctrl + F") },
-                { ShortcutRow(L.shortcutClose, "Esc") },
-                { ShortcutRow(L.shortcutRefresh, "F5") },
+                { ShortcutRow(L.shortcutSwitchTabs, listOf("Ctrl", "1–5")) },
+                { ShortcutRow(L.shortcutSearch, listOf("Ctrl", "F")) },
+                { ShortcutRow(L.shortcutClose, listOf("Esc")) },
+                { ShortcutRow(L.shortcutRefresh, listOf("F5")) },
             ),
         )
 
@@ -302,7 +291,7 @@ fun AboutPage(nav: NavController) {
             ),
         )
 
-        NoteLine(Icons.Rounded.HideImage, L.aboutImageDisclaimer, scheme.secondaryContainer.copy(alpha = 0.45f), scheme.onSecondaryContainer, 0.3f)
+        NoteLine(Icons.Rounded.HideImage, L.aboutImageDisclaimer, scheme.secondaryContainer.copy(alpha = 0.45f), scheme.onSecondaryContainer)
 
         Text(
             L.aboutFooter,
@@ -314,26 +303,46 @@ fun AboutPage(nav: NavController) {
     }
 }
 
+/** A shortcut: each key is drawn as a small keycap, joined by "+". */
 @Composable
-private fun ShortcutRow(label: String, keys: String) {
+private fun ShortcutRow(label: String, keys: List<String>) {
     val scheme = MaterialTheme.colorScheme
     SettingTile(
         title = label,
         trailing = {
-            Text(
-                keys,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(scheme.surfaceContainerHighest)
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                keys.forEachIndexed { i, key ->
+                    if (i > 0) Text("+", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+                    Keycap(key)
+                }
+            }
         },
     )
+}
+
+/** One key of a keyboard: a small tonal block with a darker bottom edge, like a real key. */
+@Composable
+private fun Keycap(key: String) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .clip(shape)
+            .background(scheme.outlineVariant)
+            .padding(bottom = 2.dp)
+            .clip(shape)
+            .background(scheme.surfaceContainerHighest)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            key,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onSurface,
+        )
+    }
 }
 
 /** A library the app is built with. */

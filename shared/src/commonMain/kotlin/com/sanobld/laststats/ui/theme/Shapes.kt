@@ -118,7 +118,7 @@ val RoundButtonShape: Shape = CircleShape
 
 // ── Shapes for images ────────────────────────────────────────────────────────
 
-const val ImageShapeCount = 12
+const val ImageShapeCount = 10
 
 /** Same text always gives the same shape. */
 fun shapeIndexFor(seed: String): Int {
@@ -128,8 +128,10 @@ fun shapeIndexFor(seed: String): Int {
 }
 
 /**
- * The Material 3 Expressive shapes used for covers and avatars.
- * The first eight keep the look of the old indexes (saved settings stay close to what was chosen).
+ * The Material 3 Expressive shapes used for covers and avatars, all from Google's MaterialShapes:
+ * cookies, clovers, circle, arch, rounded square and pentagon (the ones Google uses for pictures).
+ * The pointy or lopsided ones (Sunny star, Gem, slanted Oval) were dropped: on a cover they did
+ * not read as Material You. The first seven keep their old indexes, so saved choices stay the same.
  */
 private val imagePolygons: List<androidx.graphics.shapes.RoundedPolygon> by lazy {
     listOf(
@@ -140,11 +142,9 @@ private val imagePolygons: List<androidx.graphics.shapes.RoundedPolygon> by lazy
         MaterialShapes.Cookie12,
         MaterialShapes.Square,
         MaterialShapes.Clover4,
-        MaterialShapes.Oval,
-        MaterialShapes.Sunny,
-        MaterialShapes.Pentagon,
         MaterialShapes.Cookie6,
-        MaterialShapes.Gem,
+        MaterialShapes.Clover8,
+        MaterialShapes.Pentagon,
     )
 }
 

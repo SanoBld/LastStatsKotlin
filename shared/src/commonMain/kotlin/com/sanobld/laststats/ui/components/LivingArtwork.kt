@@ -317,36 +317,29 @@ fun Tilt3DCard(
                     rotationY = flip.value * 180f + (if (enabled) st.ry * 0.62f * RAD_TO_DEG else 0f)
                 },
         ) {
-            // Depth: the shadow slides opposite to the tilt
+            // Depth: a soft drawn shadow that slides opposite to the tilt. The elevation shadow used
+            // before broke inside this 3D-turned layer: it showed as a flat light band under the card.
+            val glowColor = if (showTier && tierColors != null && tierColors.size > 1) tierColors[1] else null
             Box(
                 Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        translationX = -st.ry * 14f * d
-                        translationY = (16f + st.rx * 10f) * d
-                    }
-                    .shadow(
-                        elevation = 28.dp,
-                        shape = shape,
-                        clip = false,
-                        ambientColor = Color.Black.copy(alpha = 0.30f),
-                        spotColor = Color.Black.copy(alpha = 0.30f),
-                    ),
+                    .drawBehind {
+                        val r = radius.toPx()
+                        val ox = -st.ry * 10f * d
+                        val oy = (10f + st.rx * 8f) * d
+                        val steps = 10
+                        for (i in steps downTo 1) {
+                            val grow = i * 1.6f * d
+                            val a = 0.022f
+                            drawRoundRect(
+                                color = (glowColor ?: Color.Black).copy(alpha = if (glowColor != null) a * 1.4f else a),
+                                topLeft = Offset(ox - grow, oy - grow),
+                                size = androidx.compose.ui.geometry.Size(size.width + grow * 2f, size.height + grow * 2f),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r + grow),
+                            )
+                        }
+                    },
             )
-            // A tier card also glows in its own colour
-            if (showTier && tierColors != null && tierColors.size > 1) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .shadow(
-                            elevation = 24.dp,
-                            shape = shape,
-                            clip = false,
-                            ambientColor = tierColors[1].copy(alpha = 0.42f),
-                            spotColor = tierColors[1].copy(alpha = 0.42f),
-                        ),
-                )
-            }
             Box(
                 Modifier
                     .fillMaxSize()

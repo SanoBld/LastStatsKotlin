@@ -1,5 +1,26 @@
 package com.sanobld.laststats.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import com.sanobld.laststats.core.M3Haptic
+import com.sanobld.laststats.core.rememberHaptics
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
@@ -138,9 +159,12 @@ fun DashboardSettingsPage(nav: NavController) {
     var blurDraft by remember { mutableFloatStateOf(headerBlur.toFloat()) }
     var sheet by remember { mutableStateOf<String?>(null) }
 
-    fun filtersSummary(group: List<String>): String {
-        val on = sources.filter { it in group }.map { discoverSourceLabel(it) }
-        return if (on.isEmpty()) "—" else on.joinToString(", ")
+    // Saves the filters of one group, keeping "For you" first and the other group as it is
+    fun setGroup(group: List<String>, picked: List<String>) {
+        val personal = if (group === PersonalIds) picked else sources.filter { it in PersonalIds }
+        val global = if (group === GlobalIds) picked else sources.filter { it in GlobalIds }
+        settings.put(Prefs.discoverSources, personal + global)
+        settings.put(Prefs.discoverSolo, solo.filter { it in personal || it in global })
     }
 
     val isTop = headerSource in listOf("top_track", "top_album", "top_artist")
@@ -325,7 +349,11 @@ fun DashboardSettingsPage(nav: NavController) {
                 val enabled = sessionKey.isNotEmpty()
                 SettingSwitchRow(
                     Icons.Rounded.Favorite, L.settingsFavoritesSection, enabled && showFavorites,
-                    if (enabled) ({ v -> settings.put(Prefs.showFavoritesStat, v) }) else null,
+                    if (enabled) ({ v ->
+                        settings.put(Prefs.showFavoritesStat, v)
+                        // Turning it on also puts the card in the grid if it was not picked
+                        if (v && "favorites_count" !in cards) settings.put(Prefs.statCards, cards + "favorites_count")
+                    }) else null,
                     modifier = Modifier.alpha(if (enabled) 1f else 0.45f),
                     subtitle = if (enabled) L.settingsFavoritesSectionSub else L.settingsFavoritesNeedsKey,
                 )
@@ -348,20 +376,25 @@ fun DashboardSettingsPage(nav: NavController) {
                         subtitle = L.dashInfiniteSub,
                     )
                 }
+                // One switch per group; once on, the group unfolds and each filter gets a tick box
                 row {
-                    SettingActionRow(
+                    DiscoverGroupRow(
                         icon = Icons.Rounded.AutoAwesome,
-                        title = L.dashFiltersOf(L.discoverForYou),
-                        subtitle = filtersSummary(PersonalIds),
-                        onClick = { sheet = "personal" },
+                        title = L.discoverForYou,
+                        group = PersonalIds,
+                        sources = sources,
+                        onChange = { setGroup(PersonalIds, it) },
+                        onSort = { sheet = "personal" },
                     )
                 }
                 row {
-                    SettingActionRow(
+                    DiscoverGroupRow(
                         icon = Icons.Rounded.Public,
-                        title = L.dashFiltersOf(L.discoverGlobalTrends),
-                        subtitle = filtersSummary(GlobalIds),
-                        onClick = { sheet = "global" },
+                        title = L.discoverGlobalTrends,
+                        group = GlobalIds,
+                        sources = sources,
+                        onChange = { setGroup(GlobalIds, it) },
+                        onSort = { sheet = "global" },
                     )
                 }
             }
@@ -431,6 +464,87 @@ fun DashboardSettingsPage(nav: NavController) {
                 },
                 onDismiss = { sheet = null },
             )
+        }
+    }
+}
+
+/**
+ * A Discover group ("For you", "Global trends"): a switch turns the whole group on or off, and
+ * while it is on the row unfolds to list its filters, each with a tick box.
+ */
+@Composable
+private fun DiscoverGroupRow(
+    icon: ImageVector,
+    title: String,
+    group: List<String>,
+    sources: List<String>,
+    onChange: (List<String>) -> Unit,
+    onSort: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val haptic = rememberHaptics()
+    val picked = sources.filter { it in group }
+    val on = picked.isNotEmpty()
+    // What was ticked before the group was turned off, to bring it back when turned on again
+    var last by remember { mutableStateOf(picked) }
+    if (on) last = picked
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
+        SettingSwitchRow(
+            icon = icon,
+            title = title,
+            value = on,
+            onChanged = { v ->
+                if (!v) onChange(emptyList())
+                else onChange(last.ifEmpty { DefaultDiscover.filter { it in group }.ifEmpty { group } })
+            },
+            subtitle = if (on) tx("dash_filters_count", mapOf("n" to picked.size.toString(), "total" to group.size.toString()))
+            else tx("dash_filters_off"),
+        )
+        AnimatedVisibility(
+            visible = on,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(start = 48.dp, end = 8.dp, bottom = 8.dp)) {
+                for (id in group) {
+                    val checked = id in picked
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .m3Clickable(
+                                onClick = {
+                                    haptic(M3Haptic.Selection)
+                                    // Keep the order the user sorted; a new filter goes at the end
+                                    val next = if (checked) picked - id else picked + id
+                                    onChange(next)
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                            .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(sourceIcon(id), null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            discoverSourceLabel(id),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+                    }
+                }
+                if (picked.size >= 2) {
+                    Spacer(Modifier.height(4.dp))
+                    com.sanobld.laststats.ui.components.M3LabelButton(
+                        label = tx("dash_filters_sort"),
+                        onClick = onSort,
+                        kind = com.sanobld.laststats.ui.components.M3ButtonKind.Tonal,
+                        icon = Icons.Rounded.SwapVert,
+                        height = 40.dp,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
         }
     }
 }

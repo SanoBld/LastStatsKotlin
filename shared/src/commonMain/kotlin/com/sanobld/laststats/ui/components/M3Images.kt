@@ -254,11 +254,13 @@ fun M3NetImage(
     modifier: Modifier = Modifier,
     seed: String? = null,
     fallback: (@Composable () -> Unit)? = null,
+    /** A fixed shape instead of the one picked from [seed]. Never wrap this image in a second shape. */
+    shapeIndex: Int? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val px = with(LocalDensity.current) { size.toPx() }.toInt().coerceAtLeast(64)
     val state = rememberNetImage(url, px)
-    M3ShapedBox(modifier, seed = seed ?: url, size = size) {
+    M3ShapedBox(modifier, seed = seed ?: url, shapeIndex = shapeIndex, size = size) {
         Crossfade(targetState = state, animationSpec = tween(220), label = "img") { s ->
             when (s) {
                 is NetImageState.Ready -> Image(

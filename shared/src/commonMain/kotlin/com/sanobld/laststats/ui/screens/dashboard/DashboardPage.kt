@@ -186,6 +186,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
     val showRecent by settings.collectAsState(Prefs.showRecent)
     val showFriends by settings.collectAsState(Prefs.showFriends)
     val cards by settings.collectAsState(Prefs.statCards)
+    val showFavorites by settings.collectAsState(Prefs.showFavoritesStat)
     val nickname by settings.collectAsState(Prefs.displayName)
     val achievements by settings.collectAsState(Prefs.achievementsEnabled)
     val showDiscover by settings.collectAsState(Prefs.showDiscover)
@@ -203,7 +204,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
     val headerUrl = rememberHeaderImageUrl(state, service)
     LaunchedEffect(state.nowPlaying?.name, state.nowPlaying?.artist) { com.sanobld.laststats.system.WidgetService.pushNowPlaying(state.nowPlaying) }
     val ids = cards.ifEmpty { DefaultStatCards }
-    val statCards = remember(state, ids, favoritesEnabled) { buildStatCards(ids, state, favoritesEnabled, true) }
+    val statCards = remember(state, ids, favoritesEnabled, showFavorites) { buildStatCards(ids, state, favoritesEnabled, showFavorites) }
     val user = state.user
     val name = user?.name.orEmpty()
     val bigName = nickname.ifEmpty { name }
@@ -441,8 +442,9 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
             val avatar = user?.image?.real.orEmpty()
             // The profile picture in the same Material You shape as every other picture
             Box(Modifier.m3Clickable(onAvatar, shape = CircleShape)) {
+                // Always the Material cookie (index 0) in "mix" mode; a single shape picked in the settings still wins
                 M3NetImage(
-                    url = avatar, size = 64.dp, seed = bigName,
+                    url = avatar, size = 64.dp, seed = bigName, shapeIndex = 0,
                     fallback = {
                         Box(Modifier.fillMaxSize().background(scheme.primary.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.Person, null, tint = Color.White, modifier = Modifier.size(28.dp))
@@ -498,8 +500,8 @@ private fun StatGrid(cards: List<StatCardData>) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         cards.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // A card left alone on the last line takes the whole width, no empty hole beside it
                 row.forEach { c -> DashStatCard(c, Modifier.weight(1f), onClick = openTarget(c.target, nav)) }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }

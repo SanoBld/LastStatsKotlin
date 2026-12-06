@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.detail
 
+import kotlinx.datetime.toLocalDateTime
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -89,6 +90,11 @@ class DetailModel(
 
     var loveBusy by mutableStateOf(false)
 
+    /** The person's plays of this item week by week, from the history saved on the device. */
+    var trend by mutableStateOf<ItemTrend?>(null)
+    /** Concerts and festivals of the artist (artist pages only). */
+    var events by mutableStateOf<com.sanobld.laststats.data.remote.ArtistEvents?>(null)
+
     var previewUrl by mutableStateOf<String?>(null)
     var previewLoading by mutableStateOf(false)
     var previewPlaying by mutableStateOf(false)
@@ -107,7 +113,13 @@ class DetailModel(
         scope.launch { loadInfo() }
         scope.launch { loadUser() }
         scope.launch { loadMotion() }
+        scope.launch { trend = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ItemTrend.of(type, name, startArtist) } }
         if (type == "artists") {
+            scope.launch {
+                val today = kotlinx.datetime.Instant.fromEpochSeconds(com.sanobld.laststats.core.nowSeconds())
+                    .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).date
+                events = com.sanobld.laststats.data.remote.ArtistEventsService.find(name, today = today)
+            }
             scope.launch { topTracks = service.getArtistTopTracks(name, 10) }
             scope.launch { topAlbums = service.getArtistTopAlbums(name, 12) }
             scope.launch { recentSongs = ArtistTracksService.recent(name, 10) }

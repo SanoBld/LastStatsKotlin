@@ -76,7 +76,6 @@ import com.sanobld.laststats.ui.components.M3EmptyState
 import com.sanobld.laststats.ui.components.M3LabelButton
 import com.sanobld.laststats.ui.components.M3Loader
 import com.sanobld.laststats.ui.components.M3NetImage
-import com.sanobld.laststats.ui.components.M3ShapedBox
 import com.sanobld.laststats.ui.components.M3TabSwitch
 import com.sanobld.laststats.ui.components.SkeletonLayout
 import com.sanobld.laststats.ui.components.SkeletonList
@@ -289,7 +288,9 @@ private fun Podium(items: List<RankItem>, type: String) {
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
                 ) {
                     Box {
-                        M3ShapedBox(size = sizes[col], shapeIndex = shapes[col]) { M3NetImage(url = img, size = sizes[col], seed = item.name) }
+                        // One shape only: a shaped box around an already shaped image cut both shapes into a
+                        // jagged outline that is not a Material shape
+                        M3NetImage(url = img, size = sizes[col], seed = item.name, shapeIndex = shapes[col])
                         Box(
                             Modifier.align(Alignment.BottomEnd).size(22.dp).background(s.surface, CircleShape).padding(2.dp).background(s.primary, CircleShape),
                             contentAlignment = Alignment.Center,

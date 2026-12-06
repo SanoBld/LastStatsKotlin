@@ -51,6 +51,8 @@ data class DashboardState(
     val nowPlaying: Track? = null,
     val friends: List<FriendEntry> = emptyList(),
     val lovedCount: Int = 0,
+    /** The track loved last, shown on the favourites card. */
+    val lastLoved: Track? = null,
     val news: List<NewsItem> = emptyList(),
     val unreadNews: Int = 0,
     val week: PeriodTop = PeriodTop(),
@@ -176,6 +178,7 @@ class DashboardViewModel(
             val friends = async { runCatching { FriendsRepository.load(service) }.getOrNull() }
             val news = async { runCatching { NewsService.fetch() }.getOrNull() }
             val loved = async { runCatching { service.getLovedTracksCount() }.getOrNull() }
+            val lastLoved = async { runCatching { service.getLovedTracks(1).firstOrNull() }.getOrNull() }
             val tops = listOf(Period.Week, Period.Month, Period.Year).map { p ->
                 async {
                     val a = runCatching { LibraryRepository.topArtists(service, p, 1) }.getOrNull()?.firstOrNull()
@@ -202,6 +205,7 @@ class DashboardViewModel(
                 it.copy(
                     friends = f ?: it.friends,
                     lovedCount = lc ?: it.lovedCount,
+                    lastLoved = lastLoved.await() ?: it.lastLoved,
                     news = nw?.takeIf { n -> n.isNotEmpty() } ?: it.news,
                     unreadNews = (nw?.takeIf { n -> n.isNotEmpty() } ?: it.news).count { n -> n.id !in seen },
                     week = if (w.isEmpty) it.week else w,

@@ -264,6 +264,9 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
                     com.sanobld.laststats.ui.theme.M3FadeIn { LyricsCard(model) }
                 }
             }
+            // Listening trend and events, then the Last.fm discussion and the sources at the very end
+            if (model.trend != null) com.sanobld.laststats.ui.theme.M3FadeIn { TrendCard(model) }
+            if (type == "artists" && model.events?.isEmpty == false) com.sanobld.laststats.ui.theme.M3FadeIn { EventsCard(model) }
             com.sanobld.laststats.ui.theme.M3FadeIn { ShoutboxCard(model) }
             SourcesFooter(model)
             Spacer(Modifier.height(48.dp))
@@ -387,12 +390,19 @@ fun DetailViewerPage(model: DetailModel, image: String, nav: NavController) {
                         ) {
                             Text(model.name, color = s.onPrimaryContainer, fontWeight = FontWeight.Black, fontSize = 24.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             if (model.type != "artists") Text(model.artist, color = s.onPrimaryContainer.copy(alpha = 0.8f), fontSize = 16.sp)
-                            Spacer(Modifier.height(18.dp))
-                            Text(
-                                if (model.userPlays > 0) fmtCompact(model.userPlays.toLong()) else "—",
-                                color = s.primary, fontWeight = FontWeight.Black, fontSize = 40.sp,
-                            )
-                            Text(L.detailUserPlays, color = s.onPrimaryContainer.copy(alpha = 0.8f), fontSize = 13.sp)
+                            // Only the numbers that are known: no "—" placeholder on the card
+                            if (model.userPlays > 0) {
+                                Spacer(Modifier.height(18.dp))
+                                Text(fmtCompact(model.userPlays.toLong()), color = s.primary, fontWeight = FontWeight.Black, fontSize = 40.sp)
+                                Text(L.detailUserPlays, color = s.onPrimaryContainer.copy(alpha = 0.8f), fontSize = 13.sp)
+                            }
+                            if (model.globalListeners > 0 || model.globalPlays > 0) {
+                                Spacer(Modifier.height(14.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                                    if (model.globalListeners > 0) CardBackStat(fmtCompact(model.globalListeners), L.detailGlobalListeners)
+                                    if (model.globalPlays > 0) CardBackStat(fmtCompact(model.globalPlays), L.detailGlobalPlays)
+                                }
+                            }
                             Spacer(Modifier.height(18.dp))
                             val srcRows = rememberSourceRows(model)
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -450,6 +460,16 @@ fun DetailViewerPage(model: DetailModel, image: String, nav: NavController) {
     }
     if (sharing) DetailShare(model, image) { sharing = false }
     if (infoOpen) DetailSourcesSheet(model, tier) { infoOpen = false }
+}
+
+/** A small number with its label, on the back of the viewer card. */
+@Composable
+private fun CardBackStat(value: String, label: String) {
+    val s = MaterialTheme.colorScheme
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = s.onPrimaryContainer, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+        Text(label, color = s.onPrimaryContainer.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
+    }
 }
 
 /** Where every part of the page comes from, then the play tier of the item and the way to the next one. */
@@ -608,11 +628,13 @@ private fun DetailShare(model: DetailModel, image: String, onDone: () -> Unit) {
                     FillImage(image, 1000, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp))) {
                         GradientFallback(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp)))
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        "${if (model.userPlays > 0) fmtCompact(model.userPlays.toLong()) else "—"} · ${L.detailUserPlays}",
-                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
-                    )
+                    if (model.userPlays > 0) {
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "${fmtCompact(model.userPlays.toLong())} · ${L.detailUserPlays}",
+                            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }
@@ -725,6 +747,7 @@ internal fun SourcesFooter(model: DetailModel) {
         addAll(base)
         if (model.lyrics.isNotEmpty()) add(Triple("LRCLIB", "", tx("src_lyrics")))
         if (model.bio.isNotEmpty()) add(Triple(if (model.showTranslated) "Last.fm · Google Translate" else "Last.fm", "lastfm", tx("src_bio")))
+        if (model.events?.isEmpty == false) add(Triple("MusicBrainz", "musicbrainz", tx("dt_events_t")))
     }
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -251,16 +251,9 @@ fun SettingChoiceRow(
     var sheet by remember { mutableStateOf(false) }
     var bubble by remember { mutableStateOf(false) }
     val current = options.firstOrNull { it.id == value }?.label
-    Box {
-        SettingTile(
-            title = title,
-            modifier = modifier,
-            icon = icon,
-            subtitle = description,
-            trailing = if (current == null) null else ({ ValuePill(current) }),
-            onClick = { if (fontFamilyFor == null && options.size <= 14) bubble = true else sheet = true },
-        )
-        // Short lists open in a bubble menu that pops out with a bounce (Metrolist style)
+    // Short lists open in a bubble menu that pops out with a bounce (Metrolist style).
+    // It sits in the same Box as the value pill, so it opens right under the pill.
+    val menu: @Composable () -> Unit = {
         com.sanobld.laststats.ui.components.M3BubbleMenu(
             expanded = bubble,
             onDismiss = { bubble = false },
@@ -270,6 +263,23 @@ fun SettingChoiceRow(
             label = { it.label },
             icon = if (options.any { it.icon != null }) ({ o -> o.icon?.let { ic -> Icon(ic, null) } }) else null,
         )
+    }
+    Box(contentAlignment = Alignment.CenterEnd) {
+        SettingTile(
+            title = title,
+            modifier = modifier,
+            icon = icon,
+            subtitle = description,
+            trailing = if (current == null) null else ({
+                Box {
+                    ValuePill(current)
+                    menu()
+                }
+            }),
+            onClick = { if (fontFamilyFor == null && options.size <= 14) bubble = true else sheet = true },
+        )
+        // No pill to hang the menu on: open it at the end of the row
+        if (current == null) Box { menu() }
     }
     if (sheet) {
         ChoiceSheet(

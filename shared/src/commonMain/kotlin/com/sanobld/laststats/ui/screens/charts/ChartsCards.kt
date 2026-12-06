@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -192,7 +194,7 @@ fun GhCalendar(data: Map<String, Int>, start: LocalDate, end: LocalDate) {
 private val GAP = 3.dp
 private val MIN_CELL = 10.dp
 private val MAX_CELL = 18.dp
-private val LABEL_W = 30.dp
+private val LABEL_W = 32.dp
 
 @Composable
 private fun HeatGrid(data: Map<String, Int>, rs: LocalDate, re: LocalDate, maxVal: Int, inner: Dp) {
@@ -230,7 +232,19 @@ private fun HeatGrid(data: Map<String, Int>, rs: LocalDate, re: LocalDate, maxVa
             Spacer(Modifier.height(20.dp))
             for (row in 0 until 7) {
                 val text = when (row) { 1 -> wd.getOrElse(0) { "" }; 3 -> wd.getOrElse(2) { "" }; 5 -> wd.getOrElse(4) { "" }; else -> "" }
-                Box(Modifier.height(step), contentAlignment = Alignment.CenterStart) { Text(text, maxLines = 1, fontSize = 11.sp, color = s.onSurfaceVariant) }
+                // The slot is one cell tall, often less than a line of text: the label may spill over it
+                // instead of being cut ("Lun", "Mer", "Ven" were cut in half)
+                Box(Modifier.height(step).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    Text(
+                        text,
+                        maxLines = 1,
+                        softWrap = false,
+                        fontSize = 10.sp,
+                        lineHeight = 10.sp,
+                        color = s.onSurfaceVariant,
+                        modifier = Modifier.wrapContentHeight(unbounded = true).wrapContentWidth(Alignment.Start, unbounded = true),
+                    )
+                }
             }
         }
         Box(Modifier.weight(1f).horizontalScroll(scroll)) {
