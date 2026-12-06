@@ -170,6 +170,30 @@ fun ConnectionsPage(nav: NavController, username: String) {
                         },
                     )
                 }
+                if (friendsOn) {
+                    row {
+                        // Same name on both services: only proposed when asked for (a stranger can share a name)
+                        var sameOn by remember { mutableStateOf(settings.get(Prefs.friendsSameName)) }
+                        SettingSwitchRow(
+                            icon = Icons.Rounded.Group,
+                            title = tx("fl_same_opt_t"),
+                            subtitle = tx("fl_same_opt_s"),
+                            value = sameOn,
+                            onChanged = {
+                                settings.put(Prefs.friendsSameName, it)
+                                sameOn = it
+                            },
+                        )
+                    }
+                    row {
+                        SettingActionRow(
+                            icon = Icons.Rounded.MergeType,
+                            title = tx("fl_page_t"),
+                            subtitle = tx("fl_page_row_s"),
+                            onClick = { nav.push("settings_friend_links") { FriendLinksPage(it) } },
+                        )
+                    }
+                }
             }
         }
         if (askOff) {

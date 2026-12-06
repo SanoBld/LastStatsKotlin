@@ -1,6 +1,16 @@
 package com.sanobld.laststats.ui.screens.detail
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +89,16 @@ data class ItemTrend(val weeks: List<Int>, val startTs: Long, val endTs: Long) {
     }
 }
 
+/** A round top for the Y axis, even so its half is a whole number (1, 2, 5, 10, 20…). */
+private fun niceTop(max: Int): Int {
+    val half = (max + 1) / 2
+    var unit = 1
+    while (true) {
+        for (m in intArrayOf(1, 2, 5)) if (unit * m >= half) return (unit * m * 2).coerceAtLeast(2)
+        unit *= 10
+    }
+}
+
 /** Title row shared by the cards of this file. */
 @Composable
 private fun CardTitle(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String?) {
@@ -116,43 +136,102 @@ fun TrendCard(model: DetailModel) {
             tx("dt_trend_t"),
             tx("dt_trend_s", mapOf("n" to fmtFull(t.total.toLong()))),
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
         val line = s.primary
         val fill = s.primary.copy(alpha = 0.16f)
         val grid = s.outlineVariant.copy(alpha = 0.5f)
-        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
-            val max = (t.weeks.maxOrNull() ?: 0).coerceAtLeast(1)
-            val stepX = size.width / (t.weeks.size - 1).coerceAtLeast(1)
-            val top = 6.dp.toPx()
-            val h = size.height - top
-            fun y(v: Int) = top + h * (1f - v.toFloat() / max)
-            // Light guide lines at the top, middle and bottom
-            for (k in 0..2) {
-                val gy = top + h * k / 2f
-                drawLine(grid, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1.dp.toPx())
-            }
-            val path = Path()
-            t.weeks.forEachIndexed { i, v ->
-                val x = i * stepX
-                if (i == 0) path.moveTo(x, y(v)) else {
-                    // Smooth curve between the weeks
-                    val px = (i - 1) * stepX
-                    val mid = (px + x) / 2f
-                    path.cubicTo(mid, y(t.weeks[i - 1]), mid, y(v), x, y(v))
+        val top = niceTop(t.weeks.maxOrNull() ?: 0)
+        // Week under the finger (null: none). A press or a slide picks it.
+        var sel by remember { mutableStateOf<Int?>(null) }
+        val n = t.weeks.size
+        fun indexAt(x: Float, width: Float): Int =
+            ((x / width.coerceAtLeast(1f)) * (n - 1)).roundToInt().coerceIn(0, n - 1)
+
+        // What the finger points at, or the best week when nothing is touched
+        val shownIndex = sel ?: t.weeks.indices.maxByOrNull { t.weeks[it] } ?: 0
+        val weekStart = Instant.fromEpochSeconds(t.startTs + WEEK * shownIndex).toLocalDateTime(tz).date
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                tx("dt_trend_week", mapOf("d" to "${weekStart.dayOfMonth} ${L.months.getOrElse(weekStart.monthNumber) { "" }} ${weekStart.year}")),
+                style = MaterialTheme.typography.labelMedium, color = s.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                tx("dt_trend_plays", mapOf("n" to fmtFull(t.weeks[shownIndex].toLong()))),
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                color = if (sel != null) s.primary else s.onSurface,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().height(120.dp)) {
+            // Y axis: plays per week at the top, middle and bottom guide lines
+            Column(
+                Modifier.width(30.dp).fillMaxHeight().padding(end = 6.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End,
+            ) {
+                for (v in listOf(top, top / 2, 0)) {
+                    Text("$v", style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant, maxLines = 1)
                 }
             }
-            val area = Path().apply {
-                addPath(path)
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
+            Canvas(
+                Modifier.weight(1f).fillMaxHeight()
+                    .pointerInput(n) {
+                        detectTapGestures(onPress = { o ->
+                            sel = indexAt(o.x, size.width.toFloat())
+                            tryAwaitRelease()
+                            sel = null
+                        })
+                    }
+                    .pointerInput(n) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { o -> sel = indexAt(o.x, size.width.toFloat()) },
+                            onDragEnd = { sel = null },
+                            onDragCancel = { sel = null },
+                        ) { change, _ ->
+                            change.consume()
+                            sel = indexAt(change.position.x, size.width.toFloat())
+                        }
+                    },
+            ) {
+                val stepX = size.width / (n - 1).coerceAtLeast(1)
+                val pad = 6.dp.toPx()
+                val h = size.height - pad * 2
+                fun y(v: Int) = pad + h * (1f - v.toFloat() / top.coerceAtLeast(1))
+                for (k in 0..2) {
+                    val gy = pad + h * k / 2f
+                    drawLine(grid, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1.dp.toPx())
+                }
+                val path = Path()
+                t.weeks.forEachIndexed { i, v ->
+                    val x = i * stepX
+                    if (i == 0) path.moveTo(x, y(v)) else {
+                        val px = (i - 1) * stepX
+                        val mid = (px + x) / 2f
+                        path.cubicTo(mid, y(t.weeks[i - 1]), mid, y(v), x, y(v))
+                    }
+                }
+                val area = Path().apply {
+                    addPath(path)
+                    lineTo(size.width, pad + h)
+                    lineTo(0f, pad + h)
+                    close()
+                }
+                drawPath(area, Brush.verticalGradient(listOf(fill, fill.copy(alpha = 0f))))
+                drawPath(path, line, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                val si = sel
+                if (si != null) {
+                    // Guide line and dot on the touched week
+                    val x = si * stepX
+                    drawLine(line.copy(alpha = 0.5f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.5.dp.toPx())
+                    drawCircle(line, radius = 6.dp.toPx(), center = Offset(x, y(t.weeks[si])))
+                    drawCircle(Color.White, radius = 2.5.dp.toPx(), center = Offset(x, y(t.weeks[si])))
+                }
             }
-            drawPath(area, Brush.verticalGradient(listOf(fill, fill.copy(alpha = 0f))))
-            drawPath(path, line, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         Spacer(Modifier.height(6.dp))
         // Month names under the chart: start, middle and end of the year shown
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(start = 30.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             for (k in 0..3) {
                 val ts = t.startTs + (t.endTs - t.startTs) * k / 3
                 val d = Instant.fromEpochSeconds(ts).toLocalDateTime(tz).date

@@ -59,11 +59,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The splash shows the chosen launcher logo, on black or white with the system theme
+        val iconKey = com.sanobld.laststats.system.icon.enabledIconKey(this)
+        setTheme(com.sanobld.laststats.system.icon.splashThemeFor(iconKey))
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AndroidPlatform.activity = this
         ActivityBridge.activity = this
+        com.sanobld.laststats.system.icon.applySplashTheme(this, iconKey)
         setContent { App() }
         if (savedInstanceState == null) handleIntent(intent)
     }

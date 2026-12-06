@@ -256,7 +256,10 @@ fun OnboardingFlow() {
         .toFloat().coerceIn(0f, 1f)
     if (syncDone) shown = 1f else if (raw > shown) shown = raw
 
-    fun finish() {
+    // Finishing plays a short welcome (the logo), then the app opens
+    var welcoming by remember { mutableStateOf(false) }
+
+    fun close() {
         container.setOnboardingPending(false)
         try {
             BackgroundTasks.scheduleAll()
@@ -267,7 +270,16 @@ fun OnboardingFlow() {
         }
     }
 
-    PlatformBackHandler(enabled = page > 0) { page -= 1 }
+    fun finish() {
+        if (reduced) close() else welcoming = true
+    }
+
+    PlatformBackHandler(enabled = page > 0 && !welcoming) { page -= 1 }
+
+    if (welcoming) {
+        WelcomeSplash(onDone = { close() })
+        return
+    }
 
     Box(
         Modifier.fillMaxSize().background(scheme.surface).windowInsetsPadding(WindowInsets.safeDrawing),
@@ -916,15 +928,26 @@ private fun HomeStep() {
 
         Spacer(Modifier.height(20.dp))
         Label(L.onboardPlatformTitle)
+        // Several can be picked, as in the settings
+        val picked = platform.split(',').filter { it.isNotEmpty() }.toSet()
+        fun toggle(key: String) {
+            val next = picked.toMutableSet()
+            if (key == "all") {
+                next.clear()
+                next.add("all")
+            } else {
+                next.remove("all")
+                if (!next.remove(key)) next.add(key)
+                if (next.isEmpty()) next.add("all")
+            }
+            settings.put(Prefs.musicPlatform, next.joinToString(","))
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            M3Chip(L.settingsShowAllPlatformLinks, selected = platform == "all", onSelected = { settings.put(Prefs.musicPlatform, "all") }, icon = Icons.Rounded.DoneAll)
-            M3Chip(
-                if (DataSource.lb) "ListenBrainz" else L.platformLastfm,
-                selected = platform == "lastfm",
-                onSelected = { settings.put(Prefs.musicPlatform, "lastfm") },
-            )
-            M3Chip(L.platformSpotify, selected = platform == "spotify", onSelected = { settings.put(Prefs.musicPlatform, "spotify") })
-            M3Chip(L.platformYtMusic, selected = platform == "ytmusic", onSelected = { settings.put(Prefs.musicPlatform, "ytmusic") })
+            M3Chip(L.settingsShowAllPlatformLinks, selected = "all" in picked, onSelected = { toggle("all") }, icon = Icons.Rounded.DoneAll)
+            M3Chip(L.platformLastfm, selected = "lastfm" in picked, onSelected = { toggle("lastfm") })
+            M3Chip("ListenBrainz", selected = "listenbrainz" in picked, onSelected = { toggle("listenbrainz") })
+            M3Chip(L.platformSpotify, selected = "spotify" in picked, onSelected = { toggle("spotify") })
+            M3Chip(L.platformYtMusic, selected = "ytmusic" in picked, onSelected = { toggle("ytmusic") })
         }
     }
 }
@@ -1014,23 +1037,58 @@ private fun NotificationsStep() {
     val auto by settings.collectAsState(Prefs.autoUpdateCheck)
     val beta by settings.collectAsState(Prefs.betaChannel)
 
-    // Saves the choice, asks the system for the permission when it is turned on, then plans the tasks again.
-    fun set(pref: com.sanobld.laststats.data.local.BoolPref, on: Boolean) {
-        settings.put(pref, on)
+    val host = SystemHost.notifications
+    var allowed by remember { mutableStateOf(!host.supported || host.hasPermission()) }
+    var askPermission by remember { mutableStateOf(false) }
+
+    fun plan() {
         scope.launch {
             try {
-                val host = SystemHost.notifications
-                if (on && host.supported && !host.hasPermission()) host.requestPermission()
                 BackgroundTasks.scheduleAll()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // The person can allow notifications later in the system settings.
+                // Planned again at the next start.
             }
         }
     }
 
+    fun allow() {
+        scope.launch {
+            try {
+                host.requestPermission()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+            allowed = !host.supported || host.hasPermission()
+            plan()
+        }
+    }
+
+    // Saves the choice; turning on a notification without the permission asks for it first.
+    fun set(pref: com.sanobld.laststats.data.local.BoolPref, on: Boolean) {
+        settings.put(pref, on)
+        allowed = !host.supported || host.hasPermission()
+        if (on && !allowed) askPermission = true else plan()
+    }
+
     Step(Icons.Outlined.Notifications, L.onboardNotifTitle, L.onboardNotifSub) {
+        if (!allowed) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.tertiaryContainer).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Notifications, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.size(12.dp))
+                Text(
+                    tx("onb_notif_off"), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+                M3LabelButton(label = tx("onb_notif_allow"), onClick = { allow() }, kind = M3ButtonKind.Tonal, height = 40.dp)
+            }
+        }
         Label(L.onboardRecaps)
         OnbSwitch(L.onboardDailyRecapTitle, daily, { set(Prefs.notifDailyEnabled, it) }, icon = Icons.Rounded.Today, sub = L.onboardDailyRecapSub)
         OnbSwitch(L.onboardWeeklyRecapTitle, weekly, { set(Prefs.notifWeeklyEnabled, it) }, icon = Icons.Rounded.DateRange, sub = L.onboardWeeklyRecapSub)
@@ -1043,18 +1101,37 @@ private fun NotificationsStep() {
         Label(tx("onb_news_upd"))
         OnbSwitch(L.onboardNewsTitle, news, { set(Prefs.notifNewsEnabled, it) }, icon = Icons.Rounded.Campaign, sub = L.onboardNewsSub)
         OnbSwitch(L.onboardNewsBadgeTitle, badge, { set(Prefs.showNewsBadge, it) }, icon = Icons.Rounded.CircleNotifications, sub = L.onboardNewsBadgeSub)
-        OnbSwitch(L.settingsAutoUpdate, auto, { settings.put(Prefs.autoUpdateCheck, it) }, icon = Icons.Rounded.SystemUpdate)
+        OnbSwitch(L.settingsAutoUpdate, auto, { set(Prefs.autoUpdateCheck, it) }, icon = Icons.Rounded.SystemUpdate)
         OnbSwitch(L.onboardBetaTitle, beta, { settings.put(Prefs.betaChannel, it) }, icon = Icons.Outlined.Science, sub = L.onboardBetaSub)
         if (PlatformCaps.name != "desktop") {
             Spacer(Modifier.height(18.dp))
             OnbSwitch(L.onboardHapticTitle, haptic, { settings.put(Prefs.hapticFeedback, it) }, icon = Icons.Rounded.Vibration, sub = L.onboardHapticSub)
         }
     }
+
+    if (askPermission) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askPermission = false },
+            icon = { Icon(Icons.Outlined.Notifications, null) },
+            title = { Text(tx("onb_notif_ask_t")) },
+            text = { Text(tx("onb_notif_ask_s")) },
+            confirmButton = {
+                androidx.compose.material3.TextButton({
+                    askPermission = false
+                    allow()
+                }) { Text(tx("onb_notif_allow")) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton({ askPermission = false }) { Text(tx("merge_later")) }
+            },
+        )
+    }
 }
 
 // ── Step 7: ready ───────────────────────────────────────────────────────────
 
 /** Last page: the download state and three tips for the first days. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ReadyStep(syncDone: Boolean, progress: Float) {
     val scheme = MaterialTheme.colorScheme
@@ -1100,8 +1177,13 @@ private fun ReadyStep(syncDone: Boolean, progress: Float) {
                     )
                 }
                 if (!syncDone) {
-                    Spacer(Modifier.height(10.dp))
-                    M3LinearProgress(value = progress, minHeight = 6.dp, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(12.dp))
+                    // Material 3 Expressive wavy line: it ripples while the history comes in
+                    val p by androidx.compose.animation.core.animateFloatAsState(progress, label = "readyProgress")
+                    androidx.compose.material3.LinearWavyProgressIndicator(
+                        progress = { p },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -1136,6 +1218,29 @@ private sealed interface FriendsState {
     data class Ready(val list: List<Friend>) : FriendsState
 }
 
+/** Friends of one account, read once; an empty list when they cannot be read. */
+@Composable
+private fun rememberFriends(service: LastFmService?): FriendsState {
+    var state by remember(service?.username) { mutableStateOf<FriendsState>(FriendsState.Loading) }
+    LaunchedEffect(service?.username) {
+        if (service == null) {
+            state = FriendsState.Ready(emptyList())
+            return@LaunchedEffect
+        }
+        state = try {
+            FriendsState.Ready(
+                service.getFriends(limit = 50, withRecentTrack = false)
+                    .filter { !it.name.equals(service.username, ignoreCase = true) },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            FriendsState.Ready(emptyList())
+        }
+    }
+    return state
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FavoritesStep() {
@@ -1145,21 +1250,17 @@ private fun FavoritesStep() {
     val apiKey by settings.collectAsState(Prefs.apiKey)
     val favs by settings.collectAsState(Prefs.favProfiles)
 
-    var friends by remember { mutableStateOf<FriendsState>(FriendsState.Loading) }
+    // The main account and, when connected, the second one: their friends are listed apart
+    val main = remember(username, apiKey) { LastFmService(apiKey = apiKey, username = username) }
+    val other = remember(username) { FriendsRepository.otherService() }
+    val mainName = if (DataSource.lb) "ListenBrainz" else "Last.fm"
+    val otherName = if (DataSource.lb) "Last.fm" else "ListenBrainz"
+    val mainFriends = rememberFriends(main)
+    val otherFriends = rememberFriends(other)
+
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Friend>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
-
-    LaunchedEffect(username, apiKey) {
-        friends = FriendsState.Loading
-        friends = try {
-            FriendsState.Ready(LastFmService(apiKey = apiKey, username = username).getFriends(limit = 30, withRecentTrack = false))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            FriendsState.Ready(emptyList())
-        }
-    }
 
     LaunchedEffect(query) {
         val q = query.trim()
@@ -1171,7 +1272,7 @@ private fun FavoritesStep() {
         searching = true
         delay(400)
         results = try {
-            LastFmService(apiKey = apiKey, username = username).searchUsers(q, limit = 10)
+            main.searchUsers(q, limit = 10)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1182,12 +1283,30 @@ private fun FavoritesStep() {
 
     fun toggle(name: String) = FriendsRepository.setProfileFavorite(name, !favs.contains(name))
 
+    @Composable
+    fun FriendSection(title: String, asset: String, state: FriendsState, service: LastFmService?) {
+        Row(Modifier.padding(start = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BrandIcon(asset = asset, fallback = Icons.Rounded.BarChart, size = 18.dp, color = scheme.primary)
+            Spacer(Modifier.size(8.dp))
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+        }
+        when (state) {
+            FriendsState.Loading -> M3Spinner(Modifier.padding(vertical = 8.dp).size(18.dp))
+            is FriendsState.Ready -> if (state.list.isEmpty()) {
+                Text(L.onboardFavNoFriends, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp))
+            } else {
+                for (f in state.list) UserTile(f, favs.contains(f.name), service) { toggle(f.name) }
+            }
+        }
+    }
+
     Step(Icons.Rounded.Favorite, L.onboardFavTitle, L.onboardFavSub) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            shape = RoundedCornerShape(20.dp),
             placeholder = { Text(L.onboardFavSearchHint) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = if (searching) {
@@ -1201,19 +1320,15 @@ private fun FavoritesStep() {
             if (!searching && results.isEmpty()) {
                 Text(L.onboardFavNoResults, color = scheme.onSurfaceVariant)
             } else {
-                for (f in results) UserTile(f, favs.contains(f.name)) { toggle(f.name) }
+                for (f in results) UserTile(f, favs.contains(f.name), main) { toggle(f.name) }
             }
         }
 
         Spacer(Modifier.height(20.dp))
-        Label(L.onboardFavFriendsTitle)
-        when (val s = friends) {
-            FriendsState.Loading -> M3Spinner(Modifier.padding(vertical = 8.dp).size(18.dp))
-            is FriendsState.Ready -> if (s.list.isEmpty()) {
-                Text(L.onboardFavNoFriends, color = scheme.onSurfaceVariant)
-            } else {
-                for (f in s.list) UserTile(f, favs.contains(f.name)) { toggle(f.name) }
-            }
+        FriendSection(tx("onb_fav_friends_of", mapOf("s" to mainName)), if (DataSource.lb) "listenbrainz" else "lastfm", mainFriends, main)
+        if (other != null) {
+            Spacer(Modifier.height(18.dp))
+            FriendSection(tx("onb_fav_friends_of", mapOf("s" to otherName)), if (DataSource.lb) "lastfm" else "listenbrainz", otherFriends, other)
         }
 
         Spacer(Modifier.height(20.dp))
@@ -1229,12 +1344,7 @@ private fun FavoritesStep() {
                             .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        BrandIcon(
-                            asset = if (DataSource.lb) "listenbrainz" else "lastfm",
-                            fallback = Icons.Rounded.BarChart,
-                            size = 16.dp,
-                            color = scheme.primary,
-                        )
+                        Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(16.dp), tint = scheme.primary)
                         Spacer(Modifier.size(8.dp))
                         Text(name, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.size(6.dp))
@@ -1248,8 +1358,47 @@ private fun FavoritesStep() {
     }
 }
 
+/** Last.fm's grey default avatar: treated as no picture. */
+private const val DEFAULT_AVATAR = "2a96cbd8b46e442fc41c2b86b821562f"
+
+/**
+ * Round picture of a user. Friends lists often come without one: the profile is then read for
+ * its picture; with none at all (ListenBrainz has no avatars) the first letter is shown.
+ */
 @Composable
-private fun UserTile(user: Friend, selected: Boolean, onToggle: () -> Unit) {
+private fun UserAvatar(user: Friend, service: LastFmService?, size: androidx.compose.ui.unit.Dp) {
+    val scheme = MaterialTheme.colorScheme
+    val given = user.image.best.takeIf { it.isNotEmpty() && !it.contains(DEFAULT_AVATAR) }
+    var url by remember(user.name) { mutableStateOf(given) }
+    LaunchedEffect(user.name) {
+        if (url != null || service == null) return@LaunchedEffect
+        url = try {
+            service.getUserInfo(user.name)?.image?.best?.takeIf { it.isNotEmpty() && !it.contains(DEFAULT_AVATAR) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+    val u = url
+    if (u != null) {
+        M3NetImage(url = u, size = size, shapeIndex = 1) // circle
+    } else {
+        Box(
+            Modifier.size(size).clip(CircleShape).background(scheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                user.name.take(1).uppercase(),
+                fontWeight = FontWeight.ExtraBold, color = scheme.onSecondaryContainer,
+                fontSize = (size.value * 0.45f).sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun UserTile(user: Friend, selected: Boolean, service: LastFmService?, onToggle: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val haptic = rememberHaptics()
     if (user.name.isEmpty()) return
@@ -1263,21 +1412,11 @@ private fun UserTile(user: Friend, selected: Boolean, onToggle: () -> Unit) {
                 haptic(M3Haptic.Selection)
                 onToggle()
             }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val avatar = user.image.best
-        if (avatar.isNotEmpty() && !user.image.best.contains("2a96cbd8b46e442fc41c2b86b821562f")) {
-            M3NetImage(url = avatar, size = 32.dp, seed = user.name, modifier = Modifier.clip(CircleShape))
-        } else {
-            BrandIcon(
-                asset = if (DataSource.lb) "listenbrainz" else "lastfm",
-                fallback = Icons.Rounded.BarChart,
-                size = 22.dp,
-                color = scheme.primary,
-            )
-        }
-        Spacer(Modifier.size(16.dp))
+        UserAvatar(user, service, 40.dp)
+        Spacer(Modifier.size(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 user.name,
@@ -1301,5 +1440,55 @@ private fun UserTile(user: Friend, selected: Boolean, onToggle: () -> Unit) {
             contentDescription = null,
             tint = if (selected) scheme.primary else scheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * End of the tour: the four Google theme logos take turns, then the one of the app colours
+ * settles with a little bounce under "Welcome to LastStats". About two seconds.
+ */
+@Composable
+private fun WelcomeSplash(onDone: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val finalKey = com.sanobld.laststats.ui.components.logoKeyFor(scheme.primary)
+    val order = com.sanobld.laststats.ui.components.GoogleLogoKeys.filter { it != finalKey } + finalKey
+    var index by remember { mutableStateOf(0) }
+    val scale = remember { Animatable(0.4f) }
+    val textIn = remember { Animatable(0f) }
+    // Every logo is read before the show starts, so none blinks in
+    for (k in order) com.sanobld.laststats.ui.components.rememberLogo(k)
+    LaunchedEffect(Unit) {
+        launch { scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 260f)) }
+        for (i in order.indices) {
+            index = i
+            delay(170)
+        }
+        launch { textIn.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) }
+        scale.animateTo(1.12f, tween(140))
+        scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 300f))
+        delay(900)
+        onDone()
+    }
+    Box(Modifier.fillMaxSize().background(scheme.surface), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(160.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
+                AnimatedContent(
+                    targetState = order[index],
+                    transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) },
+                    label = "welcomeLogo",
+                ) { k -> com.sanobld.laststats.ui.components.AppMark(160.dp, key = k) }
+            }
+            Spacer(Modifier.height(24.dp))
+            Text(
+                tx("onb_welcome"),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.graphicsLayer {
+                    alpha = textIn.value
+                    translationY = (1f - textIn.value) * 16.dp.toPx()
+                },
+            )
+        }
     }
 }

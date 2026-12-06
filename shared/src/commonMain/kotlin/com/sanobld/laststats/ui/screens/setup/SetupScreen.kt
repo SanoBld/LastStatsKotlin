@@ -419,6 +419,10 @@ fun SetupScreen(home: SetupHome? = null) {
         }
     }
 
+    /** The person's own Last.fm key when chosen, otherwise the built-in one. */
+    fun lfmKeyFor(): String =
+        if (draft.ownKey && draft.apiKey.trim().length == 32) draft.apiKey.trim() else InternalKeys.pick(settings)
+
     // ── Both services: Last.fm name, ListenBrainz token, then the main service ──
     suspend fun bothNextLfm() {
         if (loading) return
@@ -427,7 +431,11 @@ fun SetupScreen(home: SetupHome? = null) {
             error = tx("ui_please_fill_both_field")
             return
         }
-        val key = InternalKeys.pick(settings)
+        if (draft.ownKey && draft.apiKey.trim().length != 32) {
+            error = tx("setup_own_key_bad")
+            return
+        }
+        val key = lfmKeyFor()
         if (key.isEmpty()) {
             error = tx("lfm_key_missing_build")
             return
@@ -478,14 +486,16 @@ fun SetupScreen(home: SetupHome? = null) {
             val fromLb = DataSource.lb
             val mainLb = draft.bMain == "lb"
             val lfmUser = draft.bLfmUser
-            val lfmKey = InternalKeys.pick(settings)
+            val lfmKey = lfmKeyFor()
             if (!mainLb && lfmKey.isEmpty()) {
                 error = tx("lfm_key_missing_build")
                 return
             }
             // Both logins are kept; the main one decides what the app reads first.
+            val ownKey = draft.ownKey && draft.apiKey.trim().length == 32
             settings.putAll {
                 Prefs.mergeLfmUser.write(it, lfmUser)
+                Prefs.mergeLfmKey.write(it, if (ownKey) lfmKey else "")
                 Prefs.lbUsername.write(it, draft.bLbName)
                 Prefs.lbToken.write(it, draft.bLbToken)
             }
@@ -670,6 +680,8 @@ fun SetupScreen(home: SetupHome? = null) {
                             error = error,
                             obscure = obscureLb,
                             onToggleObscure = { obscureLb = !obscureLb },
+                            obscureKey = obscureKey,
+                            onToggleKey = { obscureKey = !obscureKey },
                             onBack = {
                                 error = null
                                 clipToken = ""
@@ -1171,48 +1183,34 @@ private fun LfmStep(
         icon = Icons.Outlined.Badge,
         hint = L.settingsDisplayNameHint,
     )
-    // By default no key to type (built-in key). A personal key and secret can be used instead.
+    // By default no key to type (built-in key). A personal key can be used instead;
+    // its secret is asked only when the favourites need it.
     Spacer(Modifier.height(4.dp))
-    SwitchRow(draft.ownKey, { draft.ownKey = it }, tx("setup_own_key"))
-    Reveal(draft.ownKey) {
+    OwnKeyBlock(obscureKey, onToggleKey)
+    SwitchRow(draft.enableFavorites, { draft.enableFavorites = it }, L.setupEnableFavorites)
+    Reveal(draft.enableFavorites) {
         Column(Modifier.fillMaxWidth()) {
             Text(
-                tx("setup_own_key_s"),
+                L.setupFavoritesExplain,
                 Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
             )
-            SetupField(
-                value = draft.apiKey,
-                onValueChange = { draft.apiKey = it.trim() },
-                label = tx("acct_api_key_label"),
-                icon = Icons.Rounded.PersonOutline,
-                obscure = obscureKey,
-                secret = true,
-                trailing = { VisibilityToggle(obscureKey, onToggleKey) },
-            )
-            Spacer(Modifier.height(10.dp))
-            SetupField(
-                value = draft.secret,
-                onValueChange = { draft.secret = it.trim() },
-                label = tx("acct_secret_key_label"),
-                icon = Icons.Rounded.PersonOutline,
-                hint = tx("setup_own_secret_hint"),
-                obscure = obscureSecret,
-                secret = true,
-                trailing = { VisibilityToggle(obscureSecret, onToggleSecret) },
-            )
-            Spacer(Modifier.height(8.dp))
+            Reveal(draft.ownKey) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    SetupField(
+                        value = draft.secret,
+                        onValueChange = { draft.secret = it.trim() },
+                        label = L.setupSecretKeyLabel,
+                        icon = Icons.Rounded.Key,
+                        hint = tx("setup_own_secret_need"),
+                        obscure = obscureSecret,
+                        secret = true,
+                        trailing = { VisibilityToggle(obscureSecret, onToggleSecret) },
+                    )
+                }
+            }
         }
-    }
-    SwitchRow(draft.enableFavorites, { draft.enableFavorites = it }, L.setupEnableFavorites)
-    Reveal(draft.enableFavorites) {
-        Text(
-            L.setupFavoritesExplain,
-            Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-        )
     }
     SwitchRow(draft.rememberMe, { draft.rememberMe = it }, L.setupRememberMe)
     Spacer(Modifier.height(12.dp))
@@ -1226,6 +1224,35 @@ private fun LfmStep(
     ErrorBox(error)
 }
 
+/** "Use my own API key" switch and its key field (no secret here: only the favourites need it). */
+@Composable
+private fun OwnKeyBlock(obscureKey: Boolean, onToggleKey: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val draft = SetupDraft
+    SwitchRow(draft.ownKey, { draft.ownKey = it }, tx("setup_own_key"))
+    Reveal(draft.ownKey) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                tx("setup_own_key_s2"),
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+            SetupField(
+                value = draft.apiKey,
+                onValueChange = { draft.apiKey = it.trim() },
+                label = L.setupApiKeyLabel,
+                icon = Icons.Rounded.Key,
+                hint = L.setupApiKeyHint,
+                obscure = obscureKey,
+                secret = true,
+                trailing = { VisibilityToggle(obscureKey, onToggleKey) },
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
 // ── Step 2c: both services ───────────────────────────────────────────────────
 
 @Composable
@@ -1234,6 +1261,8 @@ private fun BothStep(
     error: String?,
     obscure: Boolean,
     onToggleObscure: () -> Unit,
+    obscureKey: Boolean,
+    onToggleKey: () -> Unit,
     onBack: () -> Unit,
     onPaste: () -> Unit,
     onNextLfm: () -> Unit,
@@ -1261,14 +1290,18 @@ private fun BothStep(
     when (step) {
         0 -> {
             StepBlock(n = 1, title = tx("lfm_both_step1"), subtitle = tx("lfm_both_step1_s"), done = draft.bLfmUser.isNotBlank()) {
-                SetupField(
-                    value = draft.bLfmUser,
-                    onValueChange = { draft.bLfmUser = it },
-                    label = L.setupUsernameLabel,
-                    icon = Icons.Rounded.PersonOutline,
-                    imeAction = ImeAction.Go,
-                    onGo = onNextLfm,
-                )
+                Column(Modifier.fillMaxWidth()) {
+                    SetupField(
+                        value = draft.bLfmUser,
+                        onValueChange = { draft.bLfmUser = it },
+                        label = L.setupUsernameLabel,
+                        icon = Icons.Rounded.PersonOutline,
+                        imeAction = ImeAction.Go,
+                        onGo = onNextLfm,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    OwnKeyBlock(obscureKey, onToggleKey)
+                }
             }
             Spacer(Modifier.height(12.dp))
             M3LabelButton(label = tx("lfm_both_next"), onClick = onNextLfm, icon = Icons.Rounded.ArrowForward, expand = true, loading = loading)

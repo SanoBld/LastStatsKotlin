@@ -27,4 +27,6 @@
     <string name="widget_preview_artist">Artist</string>
     <string name="widget_name_heatmap">LastStats — Calendar</string>
     <string name="widget_desc_heatmap">Your listening calendar, one square per day</string>
+    <string name="widget_name_overview">LastStats — Overview</string>
+    <string name="widget_desc_overview">Plays of the year, top artists and your listening calendar</string>
 </resources>

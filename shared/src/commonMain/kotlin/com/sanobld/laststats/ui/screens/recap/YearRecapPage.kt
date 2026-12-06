@@ -916,7 +916,7 @@ private fun isDark(bmp: ImageBitmap): Boolean {
 private fun YrLoading(s: ColorScheme, progress: Float?, label: String = tx("yr_prep")) {
     Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         PulseBlob(130.dp, s.primaryContainer, MaterialShapes.Cookie9) {
-            AppLogo(size = 64.dp, color = s.onPrimaryContainer)
+            com.sanobld.laststats.ui.components.AppMark(72.dp)
         }
         Spacer(Modifier.height(28.dp))
         // Same words as the original app: what is being prepared, then the wavy line

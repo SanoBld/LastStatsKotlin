@@ -57,6 +57,7 @@ object WidgetUtils {
         WidgetNames.WEEKLY -> WeeklyScrobblesWidgetProvider::class.java
         WidgetNames.RECAP -> RecapWidgetProvider::class.java
         WidgetNames.HEATMAP -> HeatmapWidgetProvider::class.java
+        WidgetNames.OVERVIEW -> OverviewWidgetProvider::class.java
         else -> null
     }
 }

@@ -95,7 +95,7 @@ object HistoryMerge {
                 .map { Scrobble(it.ts, it.track, it.artist, it.album) }
         }
         // Main is ListenBrainz, the other one is Last.fm.
-        val key = InternalKeys.pick(settings)
+        val key = settings.get(com.sanobld.laststats.data.local.Prefs.mergeLfmKey).ifEmpty { InternalKeys.pick(settings) }
         if (key.isEmpty()) throw Exception(tx("lbl_key_needed"))
         val svc = LastFmService(apiKey = key, username = acc.lfmUser)
         val out = ArrayList<Scrobble>()

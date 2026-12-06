@@ -15,6 +15,7 @@ import com.sanobld.laststats.ui.theme.isNightByHour
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
 /**
@@ -116,6 +117,7 @@ object WidgetService {
             } catch (_: Exception) {
             }
 
+            data.putAll(overviewValues())
             data["updated_at"] = t.toString()
             host.save(data)
             host.update(WidgetNames.all)
@@ -124,6 +126,46 @@ object WidgetService {
         } catch (_: Exception) {
             // Widgets are best effort: they never crash the caller.
         }
+    }
+
+    /**
+     * Data of the overview widget, from the history saved on the device (no network): plays of
+     * this year and per month, the three top artists of the year, and the labels in the app language.
+     */
+    private suspend fun overviewValues(): Map<String, Any> = try {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val tz = TimeZone.currentSystemDefault()
+            val now = Clock.System.now()
+            val year = now.toLocalDateTime(tz).year
+            val startTs = kotlinx.datetime.LocalDateTime(year, 1, 1, 0, 0).toInstant(tz).epochSeconds
+            val records = com.sanobld.laststats.data.local.ScrobblesStore.recordsBetween(startTs, now.epochSeconds + 1)
+            val months = IntArray(12)
+            val artists = HashMap<String, Int>()
+            val names = HashMap<String, String>()
+            for (s in records) {
+                val m = kotlinx.datetime.Instant.fromEpochSeconds(s.ts).toLocalDateTime(tz).monthNumber
+                months[m - 1]++
+                val k = s.artist.trim().lowercase()
+                if (k.isEmpty()) continue
+                artists[k] = (artists[k] ?: 0) + 1
+                names.getOrPut(k) { s.artist.trim() }
+            }
+            val top = artists.entries.sortedByDescending { it.value }.take(3).map { names[it.key].orEmpty().replace("|", "/") }
+            mapOf(
+                "ov_year" to "$year",
+                "ov_total" to records.size.toString(),
+                "ov_months" to months.joinToString(","),
+                "ov_month_now" to now.toLocalDateTime(tz).monthNumber.toString(),
+                "ov_top" to top.joinToString("|"),
+                "ov_l_plays" to com.sanobld.laststats.core.tx("su_demo_plays"),
+                "ov_l_top" to com.sanobld.laststats.core.tx("su_demo_top"),
+                "ov_l_cal" to com.sanobld.laststats.core.tx("su_demo_calendar"),
+            )
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyMap()
     }
 
     private suspend fun resolveArt(track: String, artist: String): String = try {
@@ -234,7 +276,7 @@ object WidgetService {
             lastHeat = sig
             val json = days.entries.joinToString(prefix = "{", postfix = "}", separator = ",") { "\"${it.key}\":${it.value}" }
             host.save(mapOf("heatmap_days" to json))
-            host.update(listOf(WidgetNames.HEATMAP))
+            host.update(listOf(WidgetNames.HEATMAP, WidgetNames.OVERVIEW))
         } catch (_: Exception) {
         }
     }

@@ -11,6 +11,9 @@ object Prefs {
     val cacheSource = StringPref("ls_cache_source")
     val merge = BoolPref("ls_merge", false)
     val mergeLfmUser = StringPref("ls_merge_lfm_user")
+
+    /** The person's own Last.fm API key for the second account (empty: the built-in one). */
+    val mergeLfmKey = StringPref("ls_merge_lfm_key")
     val mergePending = IntPref("ls_merge_pending", 0)
     val cacheOwner = StringPref("ls_cache_owner")
     val sessionOnly = BoolPref("ls_session_only", false) // "remember me" was off: sign out at next launch
@@ -125,6 +128,12 @@ object Prefs {
 
     /** Same person on both services: "mainName|otherName" (chosen or accepted by the person). */
     val friendLinks = ListPref("ls_friend_links")
+
+    /**
+     * Offer to show two friends as one person when they have the same name on both services.
+     * Off by default: a stranger can use the same name. Links made by hand always apply.
+     */
+    val friendsSameName = BoolPref("ls_friends_same_name", false)
 
     /** Pairs with the same name the person said are not the same person ("mainName|otherName"). */
     val friendLinksNo = ListPref("ls_friend_links_no")

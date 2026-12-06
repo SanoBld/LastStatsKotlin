@@ -111,7 +111,7 @@ private fun FrameWindowScope.TitleBar(maximized: Boolean, onToggle: () -> Unit, 
                     .padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(15.dp))
+                com.sanobld.laststats.ui.components.AppMark(18.dp)
                 Spacer(Modifier.width(8.dp))
                 Text(
                     "LastStats",

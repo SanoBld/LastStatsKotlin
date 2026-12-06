@@ -153,9 +153,7 @@ fun AboutPage(nav: NavController) {
     val scheme = MaterialTheme.colorScheme
     SettingsPageFrame(nav, L.settingsAbout) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            M3CookieBadge(color = scheme.primaryContainer, size = 104.dp) {
-                AppLogo(size = 64.dp, color = scheme.onPrimaryContainer)
-            }
+            com.sanobld.laststats.ui.components.AppMark(96.dp)
             Spacer(Modifier.height(14.dp))
             Text("LastStats", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(4.dp))

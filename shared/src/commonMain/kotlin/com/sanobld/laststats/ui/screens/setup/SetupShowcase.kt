@@ -133,7 +133,7 @@ internal fun SetupShowcase(modifier: Modifier = Modifier, height: androidx.compo
         Column(
             Modifier.weight(1.1f).fillMaxHeight().clip(RoundedCornerShape(32.dp)).background(s.primary).padding(18.dp),
         ) {
-            Icon(Icons.Rounded.GraphicEq, null, Modifier.size(22.dp), tint = s.onPrimary)
+            com.sanobld.laststats.ui.components.AppMark(26.dp, tint = s.onPrimary)
             Spacer(Modifier.height(10.dp))
             Text(tx("su_demo_plays"), style = MaterialTheme.typography.labelLarge, color = s.onPrimary.copy(alpha = 0.8f))
             Text("24 815", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = s.onPrimary)
@@ -287,11 +287,8 @@ internal fun ServiceCard(
     }
 }
 
-/** The app mark used in the top bar: equalizer in a cookie. */
+/** The real app logo used in the top bar. */
 @Composable
 internal fun SetupMark(size: androidx.compose.ui.unit.Dp = 36.dp) {
-    val s = MaterialTheme.colorScheme
-    M3CookieBadge(color = s.primary, size = size, lobes = 9) {
-        Icon(Icons.Rounded.GraphicEq, null, Modifier.size(size * 0.55f), tint = s.onPrimary)
-    }
+    com.sanobld.laststats.ui.components.AppMark(size)
 }

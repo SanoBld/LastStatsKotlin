@@ -46,7 +46,7 @@ object FriendsRepository {
 
     /** Friends of the second service seen last time (for the manual link list). */
     var otherNames by androidx.compose.runtime.mutableStateOf<List<String>>(emptyList())
-        private set
+        internal set
 
     fun links(): Map<String, String> = settings.get(Prefs.friendLinks).mapNotNull { e ->
         val i = e.indexOf('|')
@@ -216,6 +216,7 @@ object FriendsRepository {
         val links = links()
         val linkedOther = links.values.mapTo(HashSet()) { it.lowercase() }
         val refused = settings.get(Prefs.friendLinksNo).toSet()
+        val sameNameAsk = settings.get(Prefs.friendsSameName)
         val mainNames = entries.associateBy { it.username.lowercase() }
         val out = entries.map { e -> links[e.username.lowercase()]?.let { e.copy(alsoAs = it) } ?: e }.toMutableList()
         val asks = ArrayList<FriendPair>()
@@ -224,7 +225,7 @@ object FriendsRepository {
             raw.filter { f ->
                 val n = f.name.lowercase()
                 if (linkedOther.contains(n)) return@filter false
-                val same = mainNames[n]
+                val same = if (sameNameAsk) mainNames[n] else null
                 if (same != null && !refused.contains("${same.username}|${f.name}".lowercase())) {
                     asks.add(FriendPair(same.username, f.name))
                     return@filter false
