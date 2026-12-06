@@ -1,14 +1,18 @@
 package com.sanobld.laststats.ui.screens.settings
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,28 +45,55 @@ import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.resources.Res
 import com.sanobld.laststats.system.AppIconService
 
-/** Launcher icon picker for Settings > Appearance. Shown only where the platform can switch icons. */
-@OptIn(ExperimentalLayoutApi::class)
+private val IconGroups = listOf(
+    "ic_group_main" to listOf("default", "white", "nothing_white", "blue", "red"),
+    "ic_group_colors" to listOf("google", "google_rose", "google_magenta", "google_violet", "google_blue", "google_cyan", "google_turquoise", "google_green", "google_lime", "google_yellow", "google_orange", "google_gray"),
+    "ic_group_thin" to listOf("old_default", "old_white", "old_nothing_black", "old_nothing_white", "old_blue", "old_red"),
+)
+
+/** Launcher icon picker for Settings > Appearance: one swipeable row per group. Shown only where the platform can switch icons. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppIconSection() {
     if (!AppIconService.supported) return
     val scheme = MaterialTheme.colorScheme
-    var current by remember { mutableStateOf(AppIconService.current()) }
+    // the dark "Nothing" icon is now the main one
+    var current by remember { mutableStateOf(AppIconService.current().let { if (it == "nothing_black") "default" else it }) }
 
     SettingsSection(tx("ic_title")) {
         row {
-            Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 14.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    for (k in AppIconService.keys) {
-                        IconTile(k, k == current) {
-                            if (k != current && AppIconService.set(k)) current = k
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp)) {
+                for ((titleKey, keys) in IconGroups) {
+                    Text(
+                        tx(titleKey),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, bottom = 6.dp),
+                    )
+                    val state = rememberLazyListState(initialFirstVisibleItemIndex = (keys.indexOf(current) - 1).coerceAtLeast(0))
+                    LazyRow(
+                        state = state,
+                        flingBehavior = rememberSnapFlingBehavior(state),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(keys, key = { it }) { k ->
+                            IconTile(k, k == current) {
+                                if (k != current && AppIconService.set(k)) current = k
+                            }
                         }
                     }
+                    Spacer(Modifier.height(12.dp))
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(tx("ic_note"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                Text(
+                    tx("ic_note"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
                 Spacer(Modifier.height(12.dp))
-                FilledTonalButton(onClick = { AppIconService.pin(current) }) {
+                FilledTonalButton(onClick = { AppIconService.pin(current) }, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Icon(Icons.Rounded.AddToHomeScreen, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(tx("ic_pin"))
@@ -79,7 +110,7 @@ private fun IconTile(key: String, selected: Boolean, onClick: () -> Unit) {
     val border by animateColorAsState(if (selected) scheme.primary else Color.Transparent, label = "icBorder")
     val fill by animateColorAsState(if (selected) scheme.primaryContainer else Color.Transparent, label = "icFill")
     Column(
-        Modifier.width(84.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
+        Modifier.width(88.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
