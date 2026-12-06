@@ -85,10 +85,14 @@ private fun ExtraCell(label: String, value: String, modifier: Modifier, onClick:
     }
 }
 
-/** Album and length of a track. */
+/** Artist, album and length of a track. */
 @Composable
 fun TrackExtra(model: DetailModel) {
     val cells = ArrayList<@Composable (Modifier) -> Unit>()
+    // The artist is shown first and opens the artist page on tap
+    if (model.artist.isNotEmpty()) {
+        cells.add { m -> ExtraCell(tx("ds_type_artist"), model.artist, m) { DetailLauncher.open("artists", model.artist, "") } }
+    }
     if (model.album.isNotEmpty()) {
         cells.add { m -> ExtraCell(L.detailAlbumLabel, model.album, m) { DetailLauncher.open("albums", model.album, model.artist) } }
     }

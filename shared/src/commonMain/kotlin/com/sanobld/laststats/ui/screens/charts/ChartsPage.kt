@@ -407,9 +407,11 @@ private fun chartSections(state: ChartsState, wide: Boolean, today: LocalDate, o
 private fun HistoryBanner(state: ChartsState, onLoad: () -> Unit) {
     val s = MaterialTheme.colorScheme
     val p = state.history
-    if (p.finished || p.total < BIG_SYNC) return
+    // ListenBrainz never tells the total, so a full download (several years) counts as big too
+    if (p.finished || p.isIdle) return
+    if (p.total < BIG_SYNC && p.totalYears <= 1) return
     if (p.isLoading) {
-        val yearLabel = if (p.currentYear != null) " ${p.currentYear}" else ""
+        val yearLabel = if (p.currentYear > 0) " ${p.currentYear}" else ""
         val pct = (p.fraction * 100).toInt()
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(28.dp)).background(s.primaryContainer).padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(tx("ui_loading_history", mapOf("yearLabel" to yearLabel, "pct" to "$pct")), style = MaterialTheme.typography.bodySmall, color = s.onPrimaryContainer, fontWeight = FontWeight.SemiBold)

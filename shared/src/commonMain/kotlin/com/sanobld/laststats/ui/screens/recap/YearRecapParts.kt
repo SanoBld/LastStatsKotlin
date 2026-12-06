@@ -612,17 +612,18 @@ internal fun YrShareCard(
                         YrImg(top.name, "", "artists", 172.dp)
                     }
                     Spacer(Modifier.height(16.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    // Same rounded tiles as the profile and top cards, so every share card looks like one family
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ShareTop5(tx("yr_top_artists"), data.artists.map { it.name }, Modifier.weight(1f))
                         ShareTop5(tx("yr_top_tracks"), data.tracks.map { it.name }, Modifier.weight(1f))
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        ShareFact(tx("yr_card_hours").replace(Regex("\\s*[\\(（][^\\)）]*[\\)）]"), ""), yrFmt(hours), Modifier.weight(1f))
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ShareFact(tx("yr_scrobbles"), yrFmt(data.total), Modifier.weight(1f))
+                        ShareFact(tx("yr_card_hours").replace(Regex("\\s*[\\(（][^\\)）]*[\\)）]"), ""), yrFmt(hours), Modifier.weight(1f))
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ShareFact(tx("yr_top_albums"), data.albums.firstOrNull()?.name ?: "—", Modifier.weight(1f), small = true)
                         ShareFact(tx("yr_card_streak"), "${data.longestStreak}", Modifier.weight(1f))
                     }
@@ -741,16 +742,7 @@ private fun ShareProfileCard(displayName: String, username: String, year: Int, d
         )
         facts.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (label, value) ->
-                    Column(
-                        Modifier.weight(1f).height(62.dp).clip(RoundedCornerShape(18.dp)).background(scheme.primaryContainer.copy(alpha = 0.55f))
-                            .padding(horizontal = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(value, color = scheme.primary, fontSize = 21.sp, fontWeight = FontWeight.Black, maxLines = 1, lineHeight = 23.sp)
-                        Text(label, color = yrSoft(scheme), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                    }
-                }
+                row.forEach { (label, value) -> ShareStatTile(label, value, Modifier.weight(1f)) }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -761,34 +753,49 @@ private fun ShareProfileCard(displayName: String, username: String, year: Int, d
     }
 }
 
-/** One top-5 column of the summary card: a small label, then "1 Name" lines. */
+/** One top-5 tile of the summary card: a small label, then the rank and the name of each line. */
 @Composable
 private fun ShareTop5(label: String, names: List<String>, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).background(scheme.primaryContainer.copy(alpha = 0.55f))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
         Text(label, color = yrSoft(scheme), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Spacer(Modifier.height(3.dp))
         names.take(5).forEachIndexed { i, n ->
-            Text(
-                "${i + 1} $n", color = scheme.primary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${i + 1}", color = scheme.primary, fontSize = 13.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(14.dp), lineHeight = 17.sp)
+                Text(
+                    n, color = shareName(), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp,
+                )
+            }
         }
+    }
+}
+
+/** A number (or a name) with its label, in a rounded tile. The same tile is used by the profile card. */
+@Composable
+private fun ShareStatTile(label: String, value: String, modifier: Modifier, small: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier.height(62.dp).clip(RoundedCornerShape(18.dp)).background(scheme.primaryContainer.copy(alpha = 0.55f))
+            .padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            value, color = scheme.primary, fontSize = if (small) 15.sp else 21.sp, fontWeight = FontWeight.Black,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = if (small) 18.sp else 23.sp,
+        )
+        Text(label, color = yrSoft(scheme), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
 /** A labelled number (or name) of the summary card. */
 @Composable
-private fun ShareFact(label: String, value: String, modifier: Modifier, small: Boolean = false) {
-    val scheme = MaterialTheme.colorScheme
-    Column(modifier) {
-        Text(label, color = yrSoft(scheme), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(
-            value, color = scheme.primary, fontSize = if (small) 17.sp else 26.sp, fontWeight = FontWeight.Black,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = if (small) 20.sp else 28.sp,
-        )
-    }
-}
+private fun ShareFact(label: String, value: String, modifier: Modifier, small: Boolean = false) =
+    ShareStatTile(label, value, modifier, small)
 
 @Composable
 private fun ShareHeader(name: String, title: String, c1: Color, c2: Color, size: Float) {

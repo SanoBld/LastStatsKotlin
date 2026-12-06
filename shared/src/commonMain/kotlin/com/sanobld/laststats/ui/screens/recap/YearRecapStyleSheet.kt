@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,10 @@ import com.sanobld.laststats.ui.theme.resolveImageShape
  */
 internal class YrStyleBackup {
     private var saved = false
+
+    /** True while the look differs from the saved one, so the sheet can offer "Reset". */
+    var dirty by androidx.compose.runtime.mutableStateOf(false)
+        private set
     private var accent = ""
     private var dynamic = false
     private var nowPlaying = false
@@ -81,12 +87,42 @@ internal class YrStyleBackup {
         shape = s.get(Prefs.imageShape)
         coverColours = s.get(Prefs.yearCoverColours)
         saved = true
+        dirty = true
+        // Kept on disk: if the app is closed before [restore], the next recap puts the look back
+        s.put(
+            Prefs.yearStyleBackup,
+            listOf(
+                accent, flag(dynamic), flag(nowPlaying), flag(artwork), flag(dayNight),
+                theme, font, harmony, shape, flag(coverColours),
+            ).joinToString(SEP),
+        )
     }
+
+    /** Puts back a look left behind by a recap that was closed without [restore] (the app was killed). */
+    fun recoverLeftover() {
+        val s = AppContainer.instance.settings
+        val raw = s.get(Prefs.yearStyleBackup)
+        if (raw.isEmpty()) return
+        val p = raw.split(SEP)
+        if (p.size == 10) {
+            accent = p[0]; dynamic = p[1] == "1"; nowPlaying = p[2] == "1"; artwork = p[3] == "1"
+            dayNight = p[4] == "1"; theme = p[5]; font = p[6]; harmony = p[7]; shape = p[8]
+            coverColours = p[9] == "1"
+            saved = true
+            restore()
+        } else {
+            s.put(Prefs.yearStyleBackup, "")
+        }
+    }
+
+    private fun flag(b: Boolean) = if (b) "1" else "0"
 
     fun restore() {
         if (!saved) return
         saved = false
+        dirty = false
         val s = AppContainer.instance.settings
+        s.put(Prefs.yearStyleBackup, "")
         s.put(Prefs.accent, accent)
         s.put(Prefs.useDynamicColor, dynamic)
         s.put(Prefs.useNowPlayingColor, nowPlaying)
@@ -99,6 +135,8 @@ internal class YrStyleBackup {
         s.put(Prefs.yearCoverColours, coverColours)
     }
 }
+
+private const val SEP = "\u001F"
 
 private val Swatches = listOf(
     "#7C3AED", "#6366F1", "#1D4ED8", "#0EA5E9", "#14B8A6", "#16A34A", "#EAB308", "#F97316", "#E11D48", "#EC4899",
@@ -117,19 +155,39 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
     val shape by settings.collectAsState(Prefs.imageShape)
     val font by settings.collectAsState(Prefs.appFont)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val coverColours by settings.collectAsState(Prefs.yearCoverColours)
+
+    // Half open and without a dark veil: the card stays visible above the sheet and shows each change live
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+        scrimColor = Color.Transparent,
+    ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
         ) {
-            Text(tx("yr_style"), color = sc.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Black)
-            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(tx("yr_style"), Modifier.weight(1f), color = sc.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                // Puts the look of the app back as it was before the first change
+                if (backup.dirty) M3Chip(tx("yr_style_reset"), false, { backup.restore() }, icon = Icons.Rounded.Restore, compact = true)
+            }
+            SheetTitle(tx("yr_accent_t"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // The story follows the colours of each cover by default. Choosing a colour below turns that off, so it needs a way back.
+                M3Chip(
+                    tx("yr_cover_colours"), coverColours,
+                    { backup.save(); settings.put(Prefs.yearCoverColours, true) },
+                    icon = Icons.Rounded.AutoAwesome,
+                )
                 for (hex in Swatches) {
                     val c = Color(0xFF000000L.toInt() or hex.substring(1).toLong(16).toInt())
                     Box(
                         Modifier.size(40.dp).clip(CircleShape).background(c)
-                            .border(BorderStroke(3.dp, if (accent.equals(hex, true)) sc.onSurface else Color.Transparent), CircleShape)
+                            .border(
+                                BorderStroke(3.dp, if (!coverColours && accent.equals(hex, true)) sc.onSurface else Color.Transparent),
+                                CircleShape,
+                            )
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                 backup.save()
                                 settings.put(Prefs.useDynamicColor, false)
@@ -149,10 +207,10 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
                     M3Chip(tx("ap_harmony_$k"), harmony == k, { backup.save(); settings.put(Prefs.colorHarmony, k) })
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            SheetTitle(tx("settings_theme"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                M3Chip("", theme == "light", { backup.save(); settings.put(Prefs.theme, "light") }, icon = Icons.Rounded.LightMode)
-                M3Chip("", theme != "light", { backup.save(); settings.put(Prefs.theme, "dark") }, icon = Icons.Rounded.DarkMode)
+                M3Chip(tx("settings_theme_light"), theme == "light", { backup.save(); settings.put(Prefs.theme, "light") }, icon = Icons.Rounded.LightMode)
+                M3Chip(tx("settings_theme_dark"), theme != "light", { backup.save(); settings.put(Prefs.theme, "dark") }, icon = Icons.Rounded.DarkMode)
             }
             SheetTitle(tx("shape_title"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

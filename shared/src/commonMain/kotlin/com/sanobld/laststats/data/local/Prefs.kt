@@ -199,6 +199,9 @@ object Prefs {
     val widgetTint = BoolPref("ls_widget_tint", false)
     val yearShareProfile = BoolPref("ls_year_share_profile", true)
     val yearSumBg = StringPref("ls_year_sum_bg", "cover")
+
+    /** The look of the app saved while the share style is being changed, so a crash cannot leave it changed. */
+    val yearStyleBackup = StringPref("ls_year_style_backup")
     val yearBg = StringPref("ls_year_bg")
     val yearHeroBg = StringPref("ls_year_hero_bg")
     val yearHaptics = BoolPref("ls_year_haptics", true)

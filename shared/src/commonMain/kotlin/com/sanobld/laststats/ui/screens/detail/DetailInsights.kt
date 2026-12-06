@@ -53,38 +53,120 @@ import com.sanobld.laststats.data.local.ScrobblesStore
 import com.sanobld.laststats.data.remote.ArtistEvent
 import com.sanobld.laststats.ui.components.M3Overlay
 import com.sanobld.laststats.ui.theme.m3Clickable
+import com.sanobld.laststats.data.model.Period
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.monthsUntil
+import kotlinx.datetime.plus
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
-private const val WEEK = 7L * 86_400L
-private const val WEEKS = 52
+/** How long one point of the trend chart lasts. */
+enum class TrendUnit { Day, Week, Month }
 
-/** Plays of one item per week over the 52 weeks that end with the newest saved scrobble. */
-data class ItemTrend(val weeks: List<Int>, val startTs: Long, val endTs: Long) {
-    val total: Int get() = weeks.sum()
+/**
+ * Plays of one item over the period chosen on the page, in equal slices: days for a week or a month,
+ * weeks for 3 months to a year, and for "all time" days, weeks or months depending on how long the item has been played.
+ * [first] is the first day of the first slice and [endDay] the last day shown.
+ */
+data class ItemTrend(
+    val unit: TrendUnit,
+    val buckets: List<Int>,
+    val first: LocalDate,
+    val endDay: LocalDate,
+    val period: Period,
+) {
+    val total: Int get() = buckets.sum()
+
+    /** First day of the slice [i]. */
+    fun dayOf(i: Int): LocalDate = when (unit) {
+        TrendUnit.Day -> first.plus(i, DateTimeUnit.DAY)
+        TrendUnit.Week -> first.plus(i * 7, DateTimeUnit.DAY)
+        TrendUnit.Month -> first.plus(i, DateTimeUnit.MONTH)
+    }
 
     companion object {
+        private const val MAX_MONTHS = 240
+
         private fun key(s: String) = s.trim().lowercase()
 
-        /** Null when the device has no history, or the item was played less than twice in it. */
-        fun of(type: String, name: String, artist: String): ItemTrend? {
-            val end = ScrobblesStore.lastCachedTimestamp()
-            if (end <= 0L) return null
-            val start = end - WEEK * WEEKS
+        /**
+         * Null when the device has no history, or (for "all time") the item was played less than twice in it.
+         * For a fixed period the chart is still built with no plays, so it does not disappear while the
+         * person switches between periods.
+         */
+        fun of(type: String, name: String, artist: String, period: Period): ItemTrend? {
+            val last = ScrobblesStore.lastCachedTimestamp()
+            if (last <= 0L) return null
+            val tz = TimeZone.currentSystemDefault()
+            // Fixed periods end today, like the Last.fm periods of the plays shown above the chart
+            val nowTs = com.sanobld.laststats.core.nowSeconds()
+            val end = if (period == Period.Overall) last else maxOf(last, nowTs)
+            val endDay = Instant.fromEpochSeconds(end).toLocalDateTime(tz).date
             val n = key(name)
             val a = key(artist)
-            val counts = IntArray(WEEKS)
-            for (s in ScrobblesStore.recordsBetween(start, end + 1)) {
-                val hit = when (type) {
-                    "artists" -> key(s.artist) == n
-                    "albums" -> key(s.album) == n && key(s.artist) == a
-                    else -> key(s.track) == n && key(s.artist) == a
-                }
-                if (hit) counts[((s.ts - start) / WEEK).toInt().coerceIn(0, WEEKS - 1)]++
+
+            fun hit(s: com.sanobld.laststats.data.model.Scrobble): Boolean = when (type) {
+                "artists" -> key(s.artist) == n
+                "albums" -> key(s.album) == n && key(s.artist) == a
+                else -> key(s.track) == n && key(s.artist) == a
             }
-            if (counts.sum() < 2) return null
-            return ItemTrend(counts.toList(), start, end)
+
+            val days = period.days
+            if (days != null) {
+                val unit = if (days <= 31) TrendUnit.Day else TrendUnit.Week
+                val step = if (unit == TrendUnit.Day) 1 else 7
+                val count = if (unit == TrendUnit.Day) days else (days + 6) / 7
+                // Slices are aligned on the last day, so the newest slice is complete
+                val first = endDay.plus(-(count * step - 1), DateTimeUnit.DAY)
+                val fromTs = first.atStartOfDayIn(tz).epochSeconds
+                val counts = IntArray(count)
+                for (s in ScrobblesStore.recordsBetween(fromTs, end + 1)) {
+                    if (!hit(s)) continue
+                    val d = Instant.fromEpochSeconds(s.ts).toLocalDateTime(tz).date
+                    counts[(first.daysUntil(d) / step).coerceIn(0, count - 1)]++
+                }
+                return ItemTrend(unit, counts.toList(), first, endDay, period)
+            }
+
+            // All time: from the first saved play of the item
+            val hits = ArrayList<LocalDate>()
+            for (y in ScrobblesStore.getCachedYears()) {
+                for (s in ScrobblesStore.getRecords(y).orEmpty()) if (hit(s)) {
+                    hits.add(Instant.fromEpochSeconds(s.ts).toLocalDateTime(tz).date)
+                }
+            }
+            if (hits.size < 2) return null
+            val firstHit = hits.minOrNull() ?: return null
+            val span = firstHit.daysUntil(endDay) + 1
+            return when {
+                span <= 120 -> {
+                    val counts = IntArray(span)
+                    for (d in hits) counts[firstHit.daysUntil(d).coerceIn(0, span - 1)]++
+                    ItemTrend(TrendUnit.Day, counts.toList(), firstHit, endDay, period)
+                }
+                span <= 730 -> {
+                    val count = (span + 6) / 7
+                    val counts = IntArray(count)
+                    for (d in hits) counts[(firstHit.daysUntil(d) / 7).coerceIn(0, count - 1)]++
+                    ItemTrend(TrendUnit.Week, counts.toList(), firstHit, endDay, period)
+                }
+                else -> {
+                    val first = LocalDate(firstHit.year, firstHit.monthNumber, 1)
+                    val count = (first.monthsUntil(endDay) + 1).coerceIn(2, MAX_MONTHS)
+                    // With more months than the cap, the oldest ones are left out
+                    val start = first.plus(first.monthsUntil(endDay) + 1 - count, DateTimeUnit.MONTH)
+                    val counts = IntArray(count)
+                    for (d in hits) {
+                        val i = start.monthsUntil(d)
+                        if (i in 0 until count) counts[i]++
+                    }
+                    ItemTrend(TrendUnit.Month, counts.toList(), start, endDay, period)
+                }
+            }
         }
     }
 }
@@ -124,40 +206,48 @@ private fun PlainCard(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** Area chart of the person's own plays of the item, week by week. Hidden without data. */
+/** Area chart of the person's own plays of the item over the chosen period. Hidden without data. */
 @Composable
 fun TrendCard(model: DetailModel) {
     val t = model.trend ?: return
     val s = MaterialTheme.colorScheme
-    val tz = TimeZone.currentSystemDefault()
     PlainCard {
         CardTitle(
             Icons.Rounded.ShowChart,
             tx("dt_trend_t"),
-            tx("dt_trend_s", mapOf("n" to fmtFull(t.total.toLong()))),
+            "${tx("dt_trend_plays", mapOf("n" to fmtFull(t.total.toLong())))} · ${t.period.label}",
         )
         Spacer(Modifier.height(12.dp))
         val line = s.primary
         val fill = s.primary.copy(alpha = 0.16f)
         val grid = s.outlineVariant.copy(alpha = 0.5f)
-        val top = niceTop(t.weeks.maxOrNull() ?: 0)
+        val top = niceTop(t.buckets.maxOrNull() ?: 0)
+        fun dayText(d: LocalDate): String = "${d.dayOfMonth} ${L.months.getOrElse(d.monthNumber) { "" }}"
+        fun monthText(d: LocalDate): String = "${L.months.getOrElse(d.monthNumber) { "" }} ${d.year % 100}"
+        fun bucketText(i: Int): String {
+            val d = t.dayOf(i)
+            return when (t.unit) {
+                TrendUnit.Day -> "${dayText(d)} ${d.year}"
+                TrendUnit.Week -> tx("dt_trend_week", mapOf("d" to "${dayText(d)} ${d.year}"))
+                TrendUnit.Month -> "${L.months.getOrElse(d.monthNumber) { "" }} ${d.year}"
+            }
+        }
         // Week under the finger (null: none). A press or a slide picks it.
         var sel by remember { mutableStateOf<Int?>(null) }
-        val n = t.weeks.size
+        val n = t.buckets.size
         fun indexAt(x: Float, width: Float): Int =
             ((x / width.coerceAtLeast(1f)) * (n - 1)).roundToInt().coerceIn(0, n - 1)
 
-        // What the finger points at, or the best week when nothing is touched
-        val shownIndex = sel ?: t.weeks.indices.maxByOrNull { t.weeks[it] } ?: 0
-        val weekStart = Instant.fromEpochSeconds(t.startTs + WEEK * shownIndex).toLocalDateTime(tz).date
+        // What the finger points at, or the best slice when nothing is touched
+        val shownIndex = (sel ?: t.buckets.indices.maxByOrNull { t.buckets[it] } ?: 0).coerceIn(0, n - 1)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                tx("dt_trend_week", mapOf("d" to "${weekStart.dayOfMonth} ${L.months.getOrElse(weekStart.monthNumber) { "" }} ${weekStart.year}")),
+                bucketText(shownIndex),
                 style = MaterialTheme.typography.labelMedium, color = s.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                tx("dt_trend_plays", mapOf("n" to fmtFull(t.weeks[shownIndex].toLong()))),
+                tx("dt_trend_plays", mapOf("n" to fmtFull(t.buckets[shownIndex].toLong()))),
                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                 color = if (sel != null) s.primary else s.onSurface,
             )
@@ -203,12 +293,12 @@ fun TrendCard(model: DetailModel) {
                     drawLine(grid, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1.dp.toPx())
                 }
                 val path = Path()
-                t.weeks.forEachIndexed { i, v ->
+                t.buckets.forEachIndexed { i, v ->
                     val x = i * stepX
                     if (i == 0) path.moveTo(x, y(v)) else {
                         val px = (i - 1) * stepX
                         val mid = (px + x) / 2f
-                        path.cubicTo(mid, y(t.weeks[i - 1]), mid, y(v), x, y(v))
+                        path.cubicTo(mid, y(t.buckets[i - 1]), mid, y(v), x, y(v))
                     }
                 }
                 val area = Path().apply {
@@ -224,25 +314,25 @@ fun TrendCard(model: DetailModel) {
                     // Guide line and dot on the touched week
                     val x = si * stepX
                     drawLine(line.copy(alpha = 0.5f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.5.dp.toPx())
-                    drawCircle(line, radius = 6.dp.toPx(), center = Offset(x, y(t.weeks[si])))
-                    drawCircle(Color.White, radius = 2.5.dp.toPx(), center = Offset(x, y(t.weeks[si])))
+                    drawCircle(line, radius = 6.dp.toPx(), center = Offset(x, y(t.buckets[si])))
+                    drawCircle(Color.White, radius = 2.5.dp.toPx(), center = Offset(x, y(t.buckets[si])))
                 }
             }
         }
         Spacer(Modifier.height(6.dp))
-        // Month names under the chart: start, middle and end of the year shown
+        // Dates under the chart: start, two points in between and end of the period shown
         Row(Modifier.fillMaxWidth().padding(start = 30.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             for (k in 0..3) {
-                val ts = t.startTs + (t.endTs - t.startTs) * k / 3
-                val d = Instant.fromEpochSeconds(ts).toLocalDateTime(tz).date
+                val i = ((n - 1) * k / 3f).roundToInt().coerceIn(0, n - 1)
+                val d = t.dayOf(i)
                 Text(
-                    "${L.months.getOrElse(d.monthNumber) { "" }} ${d.year % 100}",
+                    if (t.unit == TrendUnit.Day) dayText(d) else monthText(d),
                     style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant,
                 )
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(tx("dt_trend_note"), style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant.copy(alpha = 0.8f))
+        Text(tx("dt_trend_note2"), style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant.copy(alpha = 0.8f))
     }
 }
 

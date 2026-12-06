@@ -245,12 +245,13 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
 
     var bgMode by remember { mutableStateOf(YrBg.from(settings.get(Prefs.yearBg), YrBg.Full)) }
     var heroBg by remember { mutableStateOf(YrBg.from(settings.get(Prefs.yearHeroBg).ifEmpty { settings.get(Prefs.yearBg) }, YrBg.Full)) }
-    var sumBg by remember { mutableStateOf(settings.get(Prefs.yearSumBg).ifEmpty { "cover" }) }
+    // What goes behind each share card is chosen per card (summary, profile, top artists...)
+    var sumBg by remember { mutableStateOf(parseSumBg(settings.get(Prefs.yearSumBg))) }
 
     var pageCount by remember { mutableStateOf(1) }
     val pagerState = rememberPagerState { max(pageCount, 1) }
     val preview = remember { YrPreview() }
-    val styleBackup = remember { YrStyleBackup() }
+    val styleBackup = remember { YrStyleBackup().also { it.recoverLeftover() } }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -364,10 +365,11 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
             if (d != null) {
                 SummaryBlock(
                     cardW = cardW, year = year, username = me, d = d, photo = photo, photoDark = photoDark,
-                    sumBg = if (sumBg == "profile" && photo == null) "cover" else sumBg,
-                    onSumBg = {
-                        sumBg = it
-                        settings.put(Prefs.yearSumBg, it)
+                    sumBg = sumBg,
+                    onSumBg = { kind, bg ->
+                        val next = sumBg + (kind to bg)
+                        sumBg = next
+                        settings.put(Prefs.yearSumBg, encodeSumBg(next))
                     },
                     sharing = job != null,
                     onShare = { job = ShareJob.Summary(it) },
@@ -690,15 +692,16 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
         if (j != null && d != null) {
             val idx = if (j is ShareJob.Slide) j.index.coerceIn(0, max(count - 1, 0)) else count - 1
             val kind = (j as? ShareJob.Summary)?.kind ?: "summary"
+            val kindBg = effectiveSumBg(sumBg, kind, photo != null)
             val def = slides.getOrNull(idx)
             val slideMode = if (def?.hero == true) heroBg else bgMode
             val cover = if (j is ShareJob.Slide) (if (slideMode != YrBg.None) def?.bg else null) else null
             YrShareDialog(
                 single = j is ShareJob.Slide,
                 year = year, username = me, d = d,
-                photo = if (j is ShareJob.Summary) yrSumPhoto(kind, sumBg, photo) else null,
+                photo = if (j is ShareJob.Summary) yrSumPhoto(kind, kindBg, photo) else null,
                 photoDark = photoDark,
-                cover = if (j is ShareJob.Summary) yrSumCover(kind, sumBg, photo, d) else cover,
+                cover = if (j is ShareJob.Summary) yrSumCover(kind, kindBg, photo, d) else cover,
                 kind = kind,
                 heroCover = j is ShareJob.Slide && cover != null && slideMode == YrBg.Full,
                 slideContent = if (j is ShareJob.Slide) def?.content else null,
@@ -722,6 +725,33 @@ private fun YearMenu(open: Boolean, years: List<Int>, selected: Int, onDismiss: 
 
 /** Cards that can be shared from the last slide, one per page. */
 private val SumKinds = listOf("summary", "profile", "artists", "tracks", "albums")
+
+/** Background choice of every share card, read from the saved text. A plain value (older versions) fits all cards. */
+private fun parseSumBg(raw: String): Map<String, String> {
+    if (raw.isEmpty()) return emptyMap()
+    if (!raw.contains('=')) return mapOf("*" to raw)
+    val out = HashMap<String, String>()
+    for (part in raw.split(';')) {
+        val kv = part.split('=', limit = 2)
+        if (kv.size == 2 && kv[0].isNotEmpty() && kv[1].isNotEmpty()) out[kv[0]] = kv[1]
+    }
+    return out
+}
+
+private fun encodeSumBg(m: Map<String, String>): String = m.entries.joinToString(";") { "${it.key}=${it.value}" }
+
+/**
+ * What is behind the card [kind]: "cover" (the #1), "profile" (the photo) or "none".
+ * The profile card has no #1 picture: its "cover" is the photo. Without a photo, "profile" falls back to "cover".
+ */
+private fun effectiveSumBg(m: Map<String, String>, kind: String, hasPhoto: Boolean): String {
+    val v = m[kind] ?: m["*"] ?: "cover"
+    return when {
+        kind == "profile" && v == "cover" -> "profile"
+        v == "profile" && !hasPhoto && kind != "profile" -> "cover"
+        else -> v
+    }
+}
 
 /** Picture used by a share card for the background choice [bg] ("cover" = the #1, "profile", "none"). */
 private fun yrSumPhoto(kind: String, bg: String, photo: ImageBitmap?): ImageBitmap? = when {
@@ -753,8 +783,8 @@ private fun SummaryBlock(
     d: YearRecapData,
     photo: ImageBitmap?,
     photoDark: Boolean,
-    sumBg: String,
-    onSumBg: (String) -> Unit,
+    sumBg: Map<String, String>,
+    onSumBg: (kind: String, bg: String) -> Unit,
     sharing: Boolean,
     onShare: (String) -> Unit,
     onStyle: () -> Unit,
@@ -772,6 +802,7 @@ private fun SummaryBlock(
     }
     val pager = androidx.compose.foundation.pager.rememberPagerState { kinds.size }
     val kind = kinds.getOrElse(pager.currentPage) { "summary" }
+    val bg = effectiveSumBg(sumBg, kind, photo != null)
     val cardH = cardW * 16f / 9f
     val scale = cardW.value / 360f
     // Same text size as the shared picture (font scale 1): with a bigger system font the card no longer fits
@@ -789,8 +820,8 @@ private fun SummaryBlock(
                 CompositionLocalProvider(LocalDensity provides Density(dens.density, 1f)) {
                     YrShareCard(
                         year = year, username = username, data = d, hours = yrHours(d.total),
-                        photo = yrSumPhoto(k, sumBg, photo), photoDark = photoDark,
-                        cover = yrSumCover(k, sumBg, photo, d), heroCover = false, slide = null, kind = k,
+                        photo = yrSumPhoto(k, effectiveSumBg(sumBg, k, photo != null), photo), photoDark = photoDark,
+                        cover = yrSumCover(k, effectiveSumBg(sumBg, k, photo != null), photo, d), heroCover = false, slide = null, kind = k,
                     )
                 }
             }
@@ -809,9 +840,9 @@ private fun SummaryBlock(
         Modifier.fillMaxWidth().padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
-        if (kind != "profile") M3Chip(tx("yr_bg_top1"), sumBg == "cover" || (sumBg == "profile" && photo == null), { onSumBg("cover") })
-        if (photo != null) M3Chip(tx("yr_bg_photo"), sumBg == "profile" || (kind == "profile" && sumBg == "cover"), { onSumBg("profile") })
-        M3Chip(tx("yr_sum_none"), sumBg == "none", { onSumBg("none") })
+        if (kind != "profile") M3Chip(tx("yr_bg_top1"), bg == "cover", { onSumBg(kind, "cover") })
+        if (photo != null) M3Chip(tx("yr_bg_photo"), bg == "profile", { onSumBg(kind, "profile") })
+        M3Chip(tx("yr_sum_none"), bg == "none", { onSumBg(kind, "none") })
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Button(onClick = { onShare(kind) }, enabled = !sharing) {

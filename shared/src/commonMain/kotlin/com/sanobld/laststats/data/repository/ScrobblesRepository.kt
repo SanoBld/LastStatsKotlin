@@ -44,6 +44,8 @@ data class SyncProgress(
     val newCount: Int = 0,
     /** True for the last state of a sync. */
     val finished: Boolean = false,
+    /** True when the sync ended with a failed download, so the history is not up to date. */
+    val failed: Boolean = false,
 ) {
     val isIdle: Boolean get() = !isLoading && !finished
 
@@ -69,6 +71,13 @@ data class SyncProgress(
 object ScrobblesRepository {
     private const val PAGE_DELAY_MS = 200L
     private const val PAGE_SIZE = 200
+
+    /**
+     * An incremental sync starts this long before the newest saved scrobble. A scrobbler that was offline
+     * sends its plays later with their old times: asking only for "newer than the last one" would lose them.
+     * Plays already saved are recognised and kept once.
+     */
+    private const val OVERLAP_SECONDS = 3L * 86_400L
 
     private val _progress = MutableStateFlow(SyncProgress.Idle)
 
@@ -116,11 +125,14 @@ object ScrobblesRepository {
         return from to to
     }
 
-    /** One record per timestamp (the first one wins), oldest first. */
+    /**
+     * One record per play (same time, track and artist: the key of the database), oldest first.
+     * Two different tracks at the same second are both kept.
+     */
     fun dedupeSorted(records: List<Scrobble>): List<Scrobble> {
-        val seen = HashSet<Long>(records.size)
+        val seen = HashSet<String>(records.size * 2)
         val out = ArrayList<Scrobble>(records.size)
-        for (r in records) if (seen.add(r.ts)) out.add(r)
+        for (r in records) if (seen.add("${r.ts}\u0001${r.track}\u0001${r.artist}")) out.add(r)
         out.sortBy { it.ts }
         return out
     }
@@ -231,7 +243,11 @@ object ScrobblesRepository {
             }
         } finally {
             isRunning = false
-            _progress.value = SyncProgress(isLoading = false, mode = SyncMode.Full, totalYears = years.size, finished = true)
+            // A year that broke early is saved as not complete: the next sync downloads it again
+            _progress.value = SyncProgress(
+                isLoading = false, mode = SyncMode.Full, totalYears = years.size, finished = true,
+                failed = ScrobblesStore.incompleteYears().isNotEmpty(),
+            )
         }
         if (!force && ScrobblesStore.lastCachedTimestamp() > 0L) syncNew(service, fromLoadAll = true)
     }
@@ -254,9 +270,11 @@ object ScrobblesRepository {
         isRunning = true
         _progress.value = SyncProgress(true, SyncMode.Incremental, totalYears = 1)
         var added = 0
+        var failed = false
         try {
             val now = nowSec()
-            val fetched = fetchMain(service, lastTs + 1, if (DataSource.lb) null else now) { l, t ->
+            val fetchFrom = (lastTs + 1 - OVERLAP_SECONDS).coerceAtLeast(1L)
+            val fetched = fetchMain(service, fetchFrom, if (DataSource.lb) null else now) { l, t ->
                 _progress.value = SyncProgress(true, SyncMode.Incremental, totalYears = 1, loaded = l, total = t)
             }
             // Pages come newest first: a partial result would push the last time forward and leave a hole for good.
@@ -266,7 +284,7 @@ object ScrobblesRepository {
 
             if (syncOk && DataSource.mergeActive(settings)) {
                 val pending = settings.get(Prefs.mergePending).toLong()
-                val from = if (pending > 0L && pending < lastTs + 1) pending else lastTs + 1
+                val from = if (pending > 0L && pending < fetchFrom) pending else fetchFrom
                 try {
                     val other = HistoryMerge.fetchOther(settings, from = from)
                     if (other.isNotEmpty()) {
@@ -284,11 +302,18 @@ object ScrobblesRepository {
                     if (pending == 0L) settings.put(Prefs.mergePending, (lastTs + 1).toInt())
                 }
             }
-            // With nothing new this still saves the time of the sync.
-            added = ScrobblesStore.addNew(newRecords)
+            if (syncOk) {
+                // With nothing new this still saves the time of the sync.
+                added = ScrobblesStore.addNew(newRecords)
+            } else {
+                failed = true
+            }
         } finally {
             isRunning = false
-            _progress.value = SyncProgress(isLoading = false, mode = SyncMode.Incremental, totalYears = 1, newCount = added, finished = true)
+            _progress.value = SyncProgress(
+                isLoading = false, mode = SyncMode.Incremental, totalYears = 1, newCount = added,
+                finished = true, failed = failed,
+            )
         }
         return added
     }

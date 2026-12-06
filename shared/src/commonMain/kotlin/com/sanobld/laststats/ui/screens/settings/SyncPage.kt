@@ -202,9 +202,13 @@ fun SyncPage(nav: NavController) {
                                 if (progress.finished) {
                                     Spacer(Modifier.height(10.dp))
                                     Text(
-                                        if (progress.newCount > 0) L.syncNewScrobblesFound(progress.newCount) else L.syncUpToDateMsg,
+                                        when {
+                                            progress.failed -> com.sanobld.laststats.core.tx("ui_error")
+                                            progress.newCount > 0 -> L.syncNewScrobblesFound(progress.newCount)
+                                            else -> L.syncUpToDateMsg
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = scheme.onSurfaceVariant,
+                                        color = if (progress.failed) scheme.error else scheme.onSurfaceVariant,
                                     )
                                 }
                             }

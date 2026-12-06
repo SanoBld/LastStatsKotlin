@@ -113,7 +113,7 @@ class DetailModel(
         scope.launch { loadInfo() }
         scope.launch { loadUser() }
         scope.launch { loadMotion() }
-        scope.launch { trend = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ItemTrend.of(type, name, startArtist) } }
+        loadTrend()
         if (type == "artists") {
             scope.launch {
                 val today = kotlinx.datetime.Instant.fromEpochSeconds(com.sanobld.laststats.core.nowSeconds())
@@ -231,6 +231,19 @@ class DetailModel(
         period = p
         userJob?.cancel()
         userJob = scope.launch { loadUser() }
+        // The chart under the plays follows the same period
+        loadTrend()
+    }
+
+    private var trendJob: Job? = null
+
+    /** Builds the trend chart for the period chosen on the page. A newer choice cancels the older one. */
+    private fun loadTrend() {
+        trendJob?.cancel()
+        val p = period
+        trendJob = scope.launch {
+            trend = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ItemTrend.of(type, name, startArtist, p) }
+        }
     }
 
     private suspend fun loadMotion() {

@@ -55,6 +55,9 @@ object ScrobblesStore {
 
     private var db: ScrobblesDatabase? = null
     private var loaded = false
+
+    /** Years whose last write to the database failed. They are written again at the next write. */
+    private val dirtyYears = HashSet<Int>()
     private val initLock = Mutex()
     private val writeLock = Mutex()
 
@@ -75,10 +78,24 @@ object ScrobblesStore {
         _revision.update { it + 1 }
     }
 
+    private fun playKey(r: Scrobble): String = "${r.ts}\u0001${r.track}\u0001${r.artist}"
+
     private fun yearOf(ts: Long): Int =
         Instant.fromEpochSeconds(ts).toLocalDateTime(TimeZone.currentSystemDefault()).year
 
     private fun dao(): ScrobblesDao? = db?.dao()
+
+    /** The database, opened again when the first try failed (a full disk, a locked file). Null when it still fails. */
+    private suspend fun ensureDb(): ScrobblesDao? {
+        dao()?.let { return it }
+        return try {
+            val database = openScrobblesDatabase()
+            db = database
+            database.dao()
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     // ── Start ────────────────────────────────────────────────────────────────
 
@@ -104,6 +121,7 @@ object ScrobblesStore {
                 _meta.value = buildMeta(lastSync)
             } catch (_: Exception) {
                 // The history stays empty in memory. The app keeps working and loads it again from the network.
+                // The database is opened again by the next write (see [ensureDb]).
             } finally {
                 loaded = true
                 bump()
@@ -221,12 +239,67 @@ object ScrobblesStore {
     }
 
     private suspend fun persistYear(year: Int, records: List<Scrobble>, complete: Boolean) {
-        val dao = dao() ?: return
         writeLock.withLock {
+            val dao = ensureDb()
+            if (dao == null) {
+                dirtyYears.add(year)
+                return
+            }
             try {
                 val rows = withContext(Dispatchers.Default) { records.map { it.toEntity(year) } }
                 dao.replaceYear(year, rows, complete, nowMs())
+                dirtyYears.remove(year)
             } catch (_: Exception) {
+                dirtyYears.add(year)
+            }
+            flushDirty(dao, except = year)
+        }
+    }
+
+    /** Writes again the years whose earlier write failed. Called with [writeLock] held. */
+    private suspend fun flushDirty(dao: ScrobblesDao, except: Int) {
+        for (y in dirtyYears.toList()) {
+            if (y == except) continue
+            val records = _years.value[y]
+            if (records == null) {
+                dirtyYears.remove(y)
+                continue
+            }
+            try {
+                val rows = withContext(Dispatchers.Default) { records.map { it.toEntity(y) } }
+                dao.replaceYear(y, rows, _yearOk.value[y] ?: true, nowMs())
+                dirtyYears.remove(y)
+            } catch (_: Exception) {
+                // Still failing: tried again at the next write
+            }
+        }
+    }
+
+    /** Adds rows to a year that is already saved, without writing the whole year again. */
+    private suspend fun persistAdded(year: Int, rows: List<Scrobble>) {
+        writeLock.withLock {
+            val dao = ensureDb()
+            if (dao == null || dirtyYears.contains(year)) {
+                // The year is not in the database as it should be: write it whole from memory
+                val all = _years.value[year].orEmpty()
+                if (dao == null) {
+                    dirtyYears.add(year)
+                    return
+                }
+                try {
+                    val entities = withContext(Dispatchers.Default) { all.map { it.toEntity(year) } }
+                    dao.replaceYear(year, entities, _yearOk.value[year] ?: true, nowMs())
+                    dirtyYears.remove(year)
+                } catch (_: Exception) {
+                    dirtyYears.add(year)
+                }
+                return
+            }
+            try {
+                val entities = withContext(Dispatchers.Default) { rows.map { it.toEntity(year) } }
+                dao.insertAll(entities)
+            } catch (_: Exception) {
+                dirtyYears.add(year)
             }
         }
     }
@@ -235,11 +308,13 @@ object ScrobblesStore {
     suspend fun setLastSync(timeMs: Long = nowMs()) {
         init()
         _meta.value = SyncMeta(loadedYears = getCachedYears(), lastSyncTs = timeMs)
-        val dao = dao() ?: return
         writeLock.withLock {
-            try {
-                dao.upsertMeta(SyncMetaEntity(META_LAST_SYNC, timeMs))
-            } catch (_: Exception) {
+            val dao = ensureDb()
+            if (dao != null) {
+                try {
+                    dao.upsertMeta(SyncMetaEntity(META_LAST_SYNC, timeMs))
+                } catch (_: Exception) {
+                }
             }
         }
         bump()
@@ -259,14 +334,41 @@ object ScrobblesStore {
         var added = 0
         for ((year, incoming) in byYear) {
             val existing = _years.value[year].orEmpty()
-            val seen = HashSet<Long>(existing.size + incoming.size)
-            val merged = ArrayList<Scrobble>(existing.size + incoming.size)
-            for (r in existing) if (seen.add(r.ts)) merged.add(r)
-            val before = merged.size
-            for (r in incoming) if (seen.add(r.ts)) merged.add(r)
-            added += merged.size - before
+            val knownYear = _years.value.containsKey(year)
+            // A play is the same time, track and artist (the key of the database)
+            val seen = HashSet<String>((existing.size + incoming.size) * 2)
+            val noMeta = HashSet<Long>()
+            for (r in existing) {
+                seen.add(playKey(r))
+                if (!r.hasMetadata) noMeta.add(r.ts)
+            }
+            val fresh = ArrayList<Scrobble>()
+            val upgraded = HashSet<Long>()
+            for (r in incoming) {
+                // A record saved without track and artist (old backups) is replaced by the full one
+                if (r.hasMetadata && noMeta.contains(r.ts)) {
+                    upgraded.add(r.ts)
+                    fresh.add(r)
+                } else if (seen.add(playKey(r))) {
+                    fresh.add(r)
+                }
+            }
+            if (fresh.isEmpty()) continue
+            val merged = ArrayList<Scrobble>(existing.size + fresh.size)
+            for (r in existing) if (!(upgraded.contains(r.ts) && !r.hasMetadata)) merged.add(r)
+            merged.addAll(fresh)
             merged.sortBy { it.ts }
-            setYear(year, merged, complete = _yearOk.value[year] ?: true)
+            added += fresh.size - upgraded.size
+            val complete = _yearOk.value[year] ?: true
+            if (!knownYear || upgraded.isNotEmpty()) {
+                setYear(year, merged, complete)
+            } else {
+                // Only the new rows are written: a sync does not rewrite a whole year of scrobbles
+                _years.update { it + (year to merged) }
+                bump()
+                persistAdded(year, fresh)
+                _meta.update { cur -> buildMeta(cur?.lastSyncTs ?: 0L) }
+            }
         }
         setLastSync()
         return added
@@ -393,9 +495,10 @@ object ScrobblesStore {
         _years.value = emptyMap()
         _yearOk.value = emptyMap()
         _meta.value = null
-        val dao = dao()
-        if (dao != null) {
-            writeLock.withLock {
+        writeLock.withLock {
+            dirtyYears.clear()
+            val dao = ensureDb()
+            if (dao != null) {
                 try {
                     dao.wipe()
                 } catch (_: Exception) {
