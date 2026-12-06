@@ -142,7 +142,7 @@ internal object SetupDraft {
     var secret by mutableStateOf("")
     var lbToken by mutableStateOf("")
     var rememberMe by mutableStateOf(true)
-    var enableFavorites by mutableStateOf(false)
+    var enableFavorites by mutableStateOf(true)
 
     /** Use a personal Last.fm API key (and its secret) instead of the app's built-in one. */
     var ownKey by mutableStateOf(false)
@@ -170,7 +170,7 @@ internal object SetupDraft {
         ownKey = false
         lbToken = ""
         rememberMe = true
-        enableFavorites = false
+        enableFavorites = true
     }
 }
 
@@ -493,6 +493,11 @@ fun SetupScreen(home: SetupHome? = null) {
             }
             // Both logins are kept; the main one decides what the app reads first.
             val ownKey = draft.ownKey && draft.apiKey.trim().length == 32
+            val wantFav = !mainLb && draft.enableFavorites
+            if (wantFav && ownKey && draft.secret.trim().length != 32) {
+                error = tx("setup_own_secret_needed")
+                return
+            }
             settings.putAll {
                 Prefs.mergeLfmUser.write(it, lfmUser)
                 Prefs.mergeLfmKey.write(it, if (ownKey) lfmKey else "")
@@ -515,6 +520,12 @@ fun SetupScreen(home: SetupHome? = null) {
                 container.accounts.setSingle(AccountEntry(username = user, apiKey = key))
                 settings.remove(Prefs.secretKey)
                 settings.remove(Prefs.sessionKey)
+                if (ownKey && draft.secret.trim().length == 32) settings.put(Prefs.secretKey, draft.secret.trim())
+                if (wantFav) {
+                    // Opens Last.fm to allow the app, then keeps the session (built-in keys bring their own secret)
+                    connectFavorites(user, key, draft.secret)
+                    delay(900)
+                }
                 settings.putAll {
                     Prefs.sessionOnly.write(it, false)
                     Prefs.username.write(it, user)
@@ -1361,6 +1372,37 @@ private fun BothStep(
                     }
                     SwitchRow(draft.bMerge, { draft.bMerge = it }, tx("lfm_merge_t"))
                     Text(tx("lfm_merge_s"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    Spacer(Modifier.height(10.dp))
+                    if (draft.bMain == "lfm") {
+                        // Loved tracks on Last.fm need the app to be allowed once
+                        SwitchRow(draft.enableFavorites, { draft.enableFavorites = it }, L.setupEnableFavorites)
+                        Reveal(draft.enableFavorites) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(
+                                    L.setupFavoritesExplain,
+                                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                                if (draft.ownKey) {
+                                    var hide by remember { mutableStateOf(true) }
+                                    SetupField(
+                                        value = draft.secret,
+                                        onValueChange = { draft.secret = it.trim() },
+                                        label = L.setupSecretKeyLabel,
+                                        icon = Icons.Rounded.Key,
+                                        hint = tx("setup_own_secret_need"),
+                                        obscure = hide,
+                                        secret = true,
+                                        trailing = { VisibilityToggle(hide) { hide = !hide } },
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        // ListenBrainz keeps its own loved tracks: nothing to connect
+                        Text(tx("setup_fav_lb_note"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
