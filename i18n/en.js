@@ -53,13 +53,6 @@ window.I18N.en = {
   dlFmtScript: "Automatically picks the right package for your distribution",
   dlFmtIpa: "Unsigned: install with AltStore, Sideloadly or TrollStore",
   dlIosNote: "This iOS app is unsigned: install the .ipa file with AltStore, Sideloadly or TrollStore (or re-sign it with your own Apple account).",
-  webBtn: "Web version",
-  webBetaChip: "Preview",
-  webWarnTitle: "Web preview",
-  webWarnBody: "This web version is only a preview, to see what the app looks like. It most likely has bugs, missing images and features that don't work. For the real experience, use the native app.",
-  webOpen: "Open the web version",
-  webCancel: "Cancel",
-  webClose: "Close",
   readmeError: "Could not load the README right now.",
 
   // ---- common ----
@@ -216,7 +209,7 @@ window.I18N.en = {
   "legal.minors": "Minors",
   "legal.the_app_is_not_intended": "The app is not intended for children under 15 without a parent's consent. In addition, Last.fm's terms of use apply to your Last.fm account.",
   "legal.trademarks_credits_and_licenses": "Trademarks, credits and licenses",
-  "legal.laststats_is_an_independent_app": "LastStats is an independent app, neither affiliated with nor endorsed by Last.fm, Spotify, YouTube, Apple, Deezer, TheAudioDB, MusicBrainz, Wikipedia or GitHub. Their names and logos belong to their respective owners. Artwork, images and metadata belong to their rights holders and come from the sources listed above, and Wikipedia texts are published under the CC BY-SA license. The open-source components used (Flutter, pub.dev packages) keep their own licenses, which you can read in the app and in the repository.",
+  "legal.laststats_is_an_independent_app": "LastStats is an independent app, neither affiliated with nor endorsed by Last.fm, Spotify, YouTube, Apple, Deezer, TheAudioDB, MusicBrainz, Wikipedia or GitHub. Their names and logos belong to their respective owners. Artwork, images and metadata belong to their rights holders and come from the sources listed above, and Wikipedia texts are published under the CC BY-SA license. The open-source components used (Kotlin, Compose, Maven packages) keep their own licenses, which you can read in the app and in the repository.",
   "legal.changes": "Changes",
   "legal.this_page_may_be_updated": "This page may be updated when the app evolves; the date of the last update is shown below.",
   "legal.last_updated": "Last updated: {date}.",
