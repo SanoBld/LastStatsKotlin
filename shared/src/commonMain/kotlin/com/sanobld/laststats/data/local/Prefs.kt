@@ -166,6 +166,7 @@ object Prefs {
     val notifMilestoneEnabled = BoolPref("ls_notif_milestone_enabled", true)
     val notifGrandEnabled = BoolPref("ls_notif_grand_enabled", true)
     val notifSyncEnabled = BoolPref("ls_notif_sync_enabled", true)
+    val notifSyncFullEnabled = BoolPref("ls_notif_sync_full_enabled", true)
     val notifSyncProgressDetail = BoolPref("ls_notif_sync_progress_detail", true)
     val notifDownloadEnabled = BoolPref("ls_notif_download_enabled", true)
     val notifNewsEnabled = BoolPref("ls_notif_news_enabled", false)

@@ -34,6 +34,8 @@ import androidx.compose.material.icons.rounded.SpatialAudioOff
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -165,7 +167,7 @@ fun StatsRow(model: DetailModel) {
     Box(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 14.dp, bottomEnd = 32.dp, bottomStart = 14.dp))
-            .background(s.primaryContainer.copy(alpha = 0.55f)),
+            .background(accentCardColor(s.primaryContainer, s.onPrimaryContainer, s.surface)),
     ) {
         Row(Modifier.padding(vertical = 6.dp).height(IntrinsicSize.Min)) {
             for ((i, c) in cells.withIndex()) {
@@ -254,6 +256,25 @@ fun TagsRow(tags: List<String>) {
             )
         }
     }
+}
+
+/**
+ * Card colour: the soft see-through look, but never so faint that the text colour (onPrimaryContainer)
+ * becomes hard to read. The container gets more solid until the contrast is at least 4.5:1.
+ */
+private fun accentCardColor(container: androidx.compose.ui.graphics.Color, text: androidx.compose.ui.graphics.Color, base: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color {
+    fun ratio(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
+        val l1 = a.luminance() + 0.05f
+        val l2 = b.luminance() + 0.05f
+        return if (l1 > l2) l1 / l2 else l2 / l1
+    }
+    var alpha = 0.55f
+    while (alpha < 1f) {
+        val bg = container.copy(alpha = alpha).compositeOver(base)
+        if (ratio(text, bg) >= 4.5f) return container.copy(alpha = alpha)
+        alpha += 0.05f
+    }
+    return container
 }
 
 /** A rounded card in the tone of the page, used by the bio, the lyrics and the shoutbox. */

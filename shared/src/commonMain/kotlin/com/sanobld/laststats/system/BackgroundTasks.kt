@@ -9,10 +9,8 @@ import com.sanobld.laststats.data.remote.LastFmService
 import com.sanobld.laststats.data.remote.NewsService
 import com.sanobld.laststats.data.remote.UpdateService
 import com.sanobld.laststats.data.repository.ScrobblesRepository
-import com.sanobld.laststats.data.repository.SyncMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DateTimeUnit
@@ -216,28 +214,17 @@ object BackgroundTasks {
         val service = service() ?: return
         if (ScrobblesRepository.isRunning) return // do not overlap
 
-        val scope = AppContainer.instance.appScope
-        val watcher = scope.launch {
-            ScrobblesRepository.progress.collect { p ->
-                if (!p.isLoading) return@collect
-                val subtitle = if (p.mode == SyncMode.Full && p.currentYear != 0) tx("ntf_year", mapOf("y" to "${p.currentYear}")) else ""
-                NotificationCenter.showSyncProgress(p.loaded, p.total, subtitle)
-            }
-        }
         try {
             if (ScrobblesRepository.isFirstLoad) {
                 ScrobblesRepository.loadAll(service)
             } else {
                 ScrobblesRepository.syncNew(service)
             }
-            NotificationCenter.showSyncDone(ScrobblesRepository.progress.value.newCount)
         } catch (e: CancellationException) {
             NotificationCenter.cancelSyncProgress()
             throw e
         } catch (_: Exception) {
             NotificationCenter.cancelSyncProgress()
-        } finally {
-            watcher.cancel()
         }
     }
 

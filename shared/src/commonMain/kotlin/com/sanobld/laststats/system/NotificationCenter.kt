@@ -4,6 +4,7 @@ import com.sanobld.laststats.AppContainer
 import com.sanobld.laststats.core.L
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.local.Prefs
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -273,20 +274,84 @@ object NotificationCenter {
         else -> 0xFF1D4ED8
     }.toInt()
 
-    /** Ongoing progress while a full sync runs. [max] 0 gives a bar without end. */
-    fun showSyncProgress(progress: Int, max: Int, subtitle: String = "") {
-        if (!settings.get(Prefs.notifSyncEnabled)) return
+    private var syncServiceOn = false
+    private var syncWatching = false
+    private var lastSyncPost = 0L
+    private var lastSyncPercent = -1
+
+    /**
+     * Follows every history sync, whoever started it (the app screens or the background task), and keeps one
+     * live progress notification: real percentage over all the years, year and counter. A foreground service keeps
+     * the sync alive while the app is closed.
+     */
+    fun watchSync(scope: kotlinx.coroutines.CoroutineScope) {
+        if (syncWatching) return
+        syncWatching = true
+        scope.launch {
+            var wasLoading = false
+            com.sanobld.laststats.data.repository.ScrobblesRepository.progress.collect { p ->
+                try {
+                    if (p.isLoading) {
+                        wasLoading = true
+                        showSyncProgress(p)
+                    } else if (wasLoading) {
+                        wasLoading = false
+                        lastSyncPercent = -1
+                        if (p.failed || p.mode == com.sanobld.laststats.data.repository.SyncMode.Full) {
+                            cancelSyncProgress()
+                        } else {
+                            showSyncDone(p.newCount)
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    /** Ongoing progress while a sync runs: bar and percentage over all the years. */
+    fun showSyncProgress(p: com.sanobld.laststats.data.repository.SyncProgress) {
+        val fullLoad = p.mode == com.sanobld.laststats.data.repository.SyncMode.Full
+        // Two separate choices: the whole history download, and the other (regular) syncs
+        if (!host.supported || !settings.get(if (fullLoad) Prefs.notifSyncFullEnabled else Prefs.notifSyncEnabled)) return
         val detail = settings.get(Prefs.notifSyncProgressDetail)
-        val indeterminate = max <= 0 || !detail
-        post(
-            NotificationSpec(
-                id = NotifId.SYNC, channel = NotifChannel.Sync, title = tx("ntf_sync_title"),
-                body = if (indeterminate) subtitle else "$progress / $max  ·  $subtitle",
-                style = NotifStyle.Plain, ongoing = true, autoCancel = false, onlyAlertOnce = true,
-                progress = if (indeterminate) 0 else progress, progressMax = if (indeterminate) 0 else max,
-                indeterminate = indeterminate,
-            ),
+        val known = p.totalYears > 0 && (p.mode == com.sanobld.laststats.data.repository.SyncMode.Full || p.total > 0)
+        val percent = (p.fraction * 100).toInt().coerceIn(0, 100)
+        // Android limits how often a notification can change: only when the percentage moved, or twice a second
+        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        if (syncServiceOn && percent == lastSyncPercent && now - lastSyncPost < 1500) return
+        if (syncServiceOn && now - lastSyncPost < 400) return
+        lastSyncPost = now
+        lastSyncPercent = percent
+        val parts = ArrayList<String>()
+        if (known && detail) parts.add("$percent %")
+        if (p.mode == com.sanobld.laststats.data.repository.SyncMode.Full && p.currentYear != 0) {
+            parts.add(tx("ntf_year", mapOf("y" to "${p.currentYear}")))
+        }
+        if (detail && p.loaded > 0) parts.add(if (p.total > 0) "${p.loaded} / ${p.total}" else "${p.loaded}")
+        val indeterminate = !known
+        val spec = NotificationSpec(
+            id = NotifId.SYNC, channel = NotifChannel.Sync, title = tx("ntf_sync_title"),
+            body = parts.joinToString("  ·  "),
+            style = NotifStyle.Plain, ongoing = true, autoCancel = false, onlyAlertOnce = true,
+            progress = if (indeterminate) 0 else percent, progressMax = if (indeterminate) 0 else 100,
+            indeterminate = indeterminate,
         )
+        if (!syncServiceOn) {
+            syncServiceOn = true
+            host.startDownloadService(spec)
+        } else {
+            host.post(spec)
+        }
+    }
+
+    private fun stopSyncService() {
+        if (!syncServiceOn) return
+        syncServiceOn = false
+        try {
+            host.stopDownloadService()
+        } catch (_: Exception) {
+        }
     }
 
     // ── History merge (Last.fm + ListenBrainz) ───────────────────────────────
@@ -331,10 +396,12 @@ object NotificationCenter {
     }
 
     fun cancelSyncProgress() {
+        stopSyncService()
         if (host.supported) host.cancel(NotifId.SYNC)
     }
 
     fun showSyncDone(newCount: Int) {
+        stopSyncService()
         if (newCount <= 0 || !settings.get(Prefs.notifSyncEnabled)) {
             cancelSyncProgress()
             return

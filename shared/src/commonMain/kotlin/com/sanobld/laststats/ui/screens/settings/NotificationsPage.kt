@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Tune
@@ -95,6 +96,7 @@ fun NotificationsPage(nav: NavController) {
     val newsOn by settings.collectAsState(Prefs.notifNewsEnabled)
     val showBadge by settings.collectAsState(Prefs.showNewsBadge)
     val syncOn by settings.collectAsState(Prefs.notifSyncEnabled)
+    val syncFullOn by settings.collectAsState(Prefs.notifSyncFullEnabled)
     val syncDetail by settings.collectAsState(Prefs.notifSyncProgressDetail)
     val dlOn by settings.collectAsState(Prefs.notifDownloadEnabled)
 
@@ -251,12 +253,19 @@ fun NotificationsPage(nav: NavController) {
         SettingsSection(L.notifSyncSection) {
             row {
                 SettingSwitchRow(
-                    Icons.Rounded.Sync, L.notifSyncTitle, syncOn,
-                    if (hasPermission) ({ v -> setBool(Prefs.notifSyncEnabled, v) }) else null,
-                    subtitle = L.notifSyncSubtitle,
+                    Icons.Rounded.History, L.notifSyncFullTitle, syncFullOn,
+                    if (hasPermission) ({ v -> setBool(Prefs.notifSyncFullEnabled, v) }) else null,
+                    subtitle = L.notifSyncFullSubtitle,
                 )
             }
-            if (syncOn) {
+            row {
+                SettingSwitchRow(
+                    Icons.Rounded.Sync, L.notifSyncOtherTitle, syncOn,
+                    if (hasPermission) ({ v -> setBool(Prefs.notifSyncEnabled, v) }) else null,
+                    subtitle = L.notifSyncOtherSubtitle,
+                )
+            }
+            if (syncOn || syncFullOn) {
                 row {
                     SettingSwitchRow(
                         Icons.Rounded.DonutLarge, L.notifSyncDetailTitle, syncDetail,

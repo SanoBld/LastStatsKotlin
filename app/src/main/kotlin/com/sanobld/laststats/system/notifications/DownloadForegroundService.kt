@@ -22,7 +22,7 @@ class DownloadForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val spec = NotificationSpec(
             id = intent?.getIntExtra(ID, 20) ?: 20,
-            channel = NotifChannel.Download,
+            channel = intent?.getStringExtra(CHANNEL)?.let { n -> NotifChannel.values().firstOrNull { it.name == n } } ?: NotifChannel.Download,
             title = intent?.getStringExtra(TITLE).orEmpty(),
             body = intent?.getStringExtra(BODY).orEmpty(),
             style = NotifStyle.Plain,
@@ -67,6 +67,7 @@ class DownloadForegroundService : Service() {
         private const val ID = "id"
         private const val TITLE = "title"
         private const val BODY = "body"
+        private const val CHANNEL = "channel"
         private const val COLOR = "color"
         private const val PROGRESS = "progress"
         private const val MAX = "max"
@@ -77,6 +78,7 @@ class DownloadForegroundService : Service() {
                 .putExtra(ID, spec.id)
                 .putExtra(TITLE, spec.title)
                 .putExtra(BODY, spec.body)
+                .putExtra(CHANNEL, spec.channel.name)
                 .putExtra(COLOR, spec.colorArgb)
                 .putExtra(PROGRESS, spec.progress)
                 .putExtra(MAX, spec.progressMax)
