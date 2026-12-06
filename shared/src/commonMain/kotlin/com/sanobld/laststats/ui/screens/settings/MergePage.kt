@@ -67,7 +67,14 @@ internal object MergeJob {
     var error by mutableStateOf("")
     private var job: kotlinx.coroutines.Job? = null
 
-    fun start() {
+    /** Scrobbles added by the last automatic run (null: none ran). */
+    var added by mutableStateOf<Int?>(null)
+
+    /**
+     * Compares both histories year by year. [autoAdd] adds every missing scrobble at once
+     * (welcome tour: no list to pick from). [only] limits the run to these years.
+     */
+    fun start(autoAdd: Boolean = false, only: Set<Int>? = null) {
         if (loading) return
         val container = AppContainer.instance
         val settings = container.settings
@@ -75,9 +82,10 @@ internal object MergeJob {
         step = 0f
         error = ""
         done = false
+        added = null
         loading = true
         job = container.appScope.launch {
-            val list = ScrobblesStore.getCachedYears()
+            val list = ScrobblesStore.getCachedYears().filter { only == null || it in only }
             total = list.size.coerceAtLeast(1)
             try {
                 for ((i, y) in list.withIndex()) {
@@ -95,6 +103,23 @@ internal object MergeJob {
             } catch (e: Exception) {
                 error = e.message ?: tx("merge_error")
             }
+            if (autoAdd) {
+                try {
+                    val all = years.flatMap { it.missing }
+                    if (all.isNotEmpty()) ScrobblesStore.addNew(all)
+                    added = all.size
+                    years.clear()
+                } catch (e: CancellationException) {
+                    loading = false
+                    throw e
+                } catch (e: Exception) {
+                    error = e.message ?: tx("merge_error")
+                }
+                com.sanobld.laststats.system.NotificationCenter.cancelMerge()
+                loading = false
+                done = true
+                return@launch
+            }
             loading = false
             done = true
             com.sanobld.laststats.system.NotificationCenter.showMergeDone(years.sumOf { it.missing.size })
@@ -107,6 +132,7 @@ internal object MergeJob {
         years.clear()
         loading = false
         done = false
+        added = null
     }
 }
 

@@ -125,6 +125,9 @@ import androidx.compose.material.icons.rounded.MergeType
 import androidx.compose.material.icons.rounded.Check
 import com.sanobld.laststats.data.repository.SwitchChoice
 import kotlinx.coroutines.delay
+import com.sanobld.laststats.system.BackupService
+import com.sanobld.laststats.system.ScrobbleConflictMode
+import androidx.compose.foundation.layout.fillMaxHeight
 import kotlinx.coroutines.launch
 
 /**
@@ -193,11 +196,12 @@ private fun lbErrorText(r: LbAuthResult): String {
  * First screen when nobody is signed in. Step 1: choose ListenBrainz or Last.fm.
  * Step 2: ListenBrainz (paste the user token) or Last.fm (username and API key, optional favorites).
  *
- * [onRestoreBackup] shows the "restore a backup" card when it is not null.
- * Signing in saves the login and the app moves to the home screen by itself.
+ * [home] is given when nobody is signed in: it adds the news banner and the restore of a backup
+ * (left out when an account is added from the settings).
+ * Signing in saves the login and the app moves to the welcome tour by itself.
  */
 @Composable
-fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
+fun SetupScreen(home: SetupHome? = null) {
     val container = AppContainer.instance
     val settings = container.settings
     val scope = rememberCoroutineScope()
@@ -518,10 +522,58 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
         }
     }
 
-    // ── Entrance animation: language row, logo, card, footer one after the other ──
+    // ── Restore a backup (only from the signed-out home) ──
+    suspend fun restoreBackup() {
+        val say: (String) -> Unit = { msg -> scope.launch { snackbar.showApp(msg) } }
+        val file = try {
+            com.sanobld.laststats.system.SystemHost.files.pickFile(listOf("application/json", "text/plain", "application/octet-stream"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return // cancelled
+        val raw = try {
+            file.bytes.decodeToString()
+        } catch (_: Exception) {
+            ""
+        }
+        val preview = BackupService.previewBackup(raw)
+        if (preview == null) {
+            say(L.importInvalidFormat)
+            return
+        }
+        // Broken years of history are skipped: the first sync downloads them again.
+        val mode = if (preview.hasScrobbles && BackupService.checkScrobbles(preview.raw).hasErrors) {
+            ScrobbleConflictMode.SkipAndRefetch
+        } else {
+            ScrobbleConflictMode.KeepAnyway
+        }
+        // A restored app is already set up: no welcome tour after it.
+        container.setOnboardingPending(false)
+        val r = BackupService.applyBackupJson(
+            preview.raw,
+            restoreApiKey = true,
+            restoreSecretKey = true,
+            restoreScrobbles = preview.hasScrobbles,
+            scrobbleMode = mode,
+        )
+        when {
+            !r.success -> say(L.importInvalidFormat)
+            settings.get(Prefs.username).isEmpty() || settings.get(Prefs.apiKey).isEmpty() -> say(tx("su_restore_nologin"))
+            else -> try {
+                com.sanobld.laststats.system.BackgroundTasks.scheduleAll()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Planned again at the next start.
+            }
+        }
+    }
+
+    // ── Entrance: top bar, title, preview, then the form ──
     val appear = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (!reduced) appear.animateTo(1f, tween(1200, easing = M3Motion.EaseOutCubic))
+        if (!reduced) appear.animateTo(1f, tween(1100, easing = M3Motion.EaseOutCubic))
     }
     fun stage(from: Float, to: Float, dy: Dp): Modifier = Modifier.graphicsLayer {
         val t = ((appear.value - from) / (to - from)).coerceIn(0f, 1f)
@@ -535,234 +587,168 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
         rememberInfiniteTransition(label = "setupSpin").animateFloat(
             initialValue = 0f,
             targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(60_000, easing = LinearEasing), RepeatMode.Restart),
+            animationSpec = infiniteRepeatable(tween(90_000, easing = LinearEasing), RepeatMode.Restart),
             label = "setupSpinValue",
         )
     }
 
-    Box(Modifier.fillMaxSize().background(scheme.surface)) {
-        SetupBackground(spin)
-        Box(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                Modifier
-                    .widthIn(max = 440.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
-            ) {
-                // Language
-                Row(Modifier.fillMaxWidth().then(stage(0f, 0.4f, 16.dp))) {
-                    Spacer(Modifier.weight(1f))
-                    val (flag, name) = currentLanguageLabel(language)
-                    HeaderPill(
-                        label = name,
-                        onClick = { showLanguage = true },
-                        leading = { Text(flag, fontSize = 18.sp) },
-                        showArrow = true,
+    @Composable
+    fun LanguagePill() {
+        val (flag, name) = currentLanguageLabel(language)
+        HeaderPill(label = name, onClick = { showLanguage = true }, leading = { Text(flag, fontSize = 18.sp) }, showArrow = true)
+    }
+
+    @Composable
+    fun BrandRow(big: Boolean) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SetupMark(if (big) 44.dp else 36.dp)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "LastStats",
+                style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = scheme.onSurface,
+            )
+        }
+    }
+
+    /** Service choice on the home, or the sign-in form of the chosen service in a card. */
+    @Composable
+    fun FormArea() {
+        AnimatedContent(
+            targetState = draft.service,
+            transitionSpec = {
+                fadeIn(tween(280, easing = M3Motion.EaseOutCubic)) togetherWith fadeOut(tween(120))
+            },
+            label = "setupStep",
+        ) { svc ->
+            if (svc == null) {
+                Column(Modifier.fillMaxWidth()) {
+                    ChoiceStep(
+                        onLb = {
+                            draft.service = "lb"
+                            error = null
+                            checkClipboard()
+                        },
+                        onLfm = {
+                            draft.service = "lfm"
+                            error = null
+                        },
+                        onBoth = {
+                            draft.service = "both"
+                            draft.bothStep = 0
+                            error = null
+                        },
+                        open = ::open,
+                        restoring = restoring,
+                        onRestore = if (home == null) null else ({
+                            if (!restoring) {
+                                scope.launch {
+                                    restoring = true
+                                    try {
+                                        restoreBackup()
+                                    } finally {
+                                        restoring = false
+                                    }
+                                }
+                            }
+                        }),
                     )
                 }
-                Spacer(Modifier.height(20.dp))
-
-                // Logo
+            } else {
                 Column(
-                    Modifier.fillMaxWidth().then(stage(0.1f, 0.55f, 24.dp)),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    SetupLogo(spin)
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        "LastStats",
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = scheme.primary,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        L.setupTagline,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                Spacer(Modifier.height(28.dp))
-
-                // Card
-                Box(
                     Modifier
                         .fillMaxWidth()
-                        .then(stage(0.3f, 0.8f, 32.dp))
                         .clip(RoundedCornerShape(32.dp))
                         .background(scheme.surfaceContainer)
                         .animateContentSize(M3Motion.spatialFast())
                         .padding(20.dp),
                 ) {
-                    AnimatedContent(
-                        targetState = draft.service,
-                        transitionSpec = {
-                            fadeIn(tween(300, easing = M3Motion.EaseOutCubic)) togetherWith fadeOut(tween(150))
-                        },
-                        label = "setupStep",
-                    ) { svc ->
-                        Column(Modifier.fillMaxWidth()) {
-                            when (svc) {
-                                null -> ChoiceStep(
-                                    onLb = {
-                                        draft.service = "lb"
+                    when (svc) {
+                        "both" -> BothStep(
+                            loading = loading,
+                            error = error,
+                            obscure = obscureLb,
+                            onToggleObscure = { obscureLb = !obscureLb },
+                            onBack = {
+                                error = null
+                                clipToken = ""
+                                if (draft.bothStep == 0) draft.service = null else draft.bothStep -= 1
+                            },
+                            onPaste = {
+                                scope.launch {
+                                    val t = try {
+                                        clipboard.getText()?.text.orEmpty()
+                                    } catch (_: Exception) {
+                                        ""
+                                    }
+                                    if (t.trim().isNotEmpty()) {
+                                        draft.lbToken = LbAuth.clean(t)
                                         error = null
-                                        checkClipboard()
-                                    },
-                                    onLfm = {
-                                        draft.service = "lfm"
-                                        error = null
-                                    },
-                                    onBoth = {
-                                        draft.service = "both"
-                                        draft.bothStep = 0
-                                        error = null
-                                    },
-                                    open = ::open,
-                                )
-                                "both" -> BothStep(
-                                    loading = loading,
-                                    error = error,
-                                    obscure = obscureLb,
-                                    onToggleObscure = { obscureLb = !obscureLb },
-                                    onBack = {
-                                        error = null
-                                        clipToken = ""
-                                        if (draft.bothStep == 0) draft.service = null else draft.bothStep -= 1
-                                    },
-                                    onPaste = {
-                                        scope.launch {
-                                            val t = try {
-                                                clipboard.getText()?.text.orEmpty()
-                                            } catch (_: Exception) {
-                                                ""
-                                            }
-                                            if (t.trim().isNotEmpty()) {
-                                                draft.lbToken = LbAuth.clean(t)
-                                                error = null
-                                            }
-                                        }
-                                    },
-                                    onNextLfm = { scope.launch { bothNextLfm() } },
-                                    onNextLb = { scope.launch { bothNextLb() } },
-                                    onFinish = { scope.launch { bothFinish() } },
-                                    open = ::open,
-                                )
-                                "lb" -> LbStep(
-                                    loading = loading,
-                                    error = error,
-                                    clipToken = clipToken,
-                                    obscure = obscureLb,
-                                    showOptions = showLbOptions,
-                                    onToggleObscure = { obscureLb = !obscureLb },
-                                    onToggleOptions = { showLbOptions = !showLbOptions },
-                                    onBack = {
-                                        draft.service = null
-                                        error = null
-                                        clipToken = ""
-                                    },
-                                    onTokenChange = {
-                                        draft.lbToken = it
-                                        error = null
-                                    },
-                                    onPaste = {
-                                        scope.launch {
-                                            val t = try {
-                                                clipboard.getText()?.text.orEmpty()
-                                            } catch (_: Exception) {
-                                                ""
-                                            }
-                                            if (t.trim().isNotEmpty()) {
-                                                draft.lbToken = LbAuth.clean(t)
-                                                error = null
-                                                clipToken = ""
-                                                if (LbAuth.looksLikeToken(t)) lbConnect()
-                                            }
-                                        }
-                                    },
-                                    onUseClip = {
-                                        draft.lbToken = clipToken
-                                        clipToken = ""
-                                        scope.launch { lbConnect() }
-                                    },
-                                    onConnect = { scope.launch { lbConnect() } },
-                                    open = ::open,
-                                )
-                                else -> LfmStep(
-                                    loading = loading,
-                                    error = error,
-                                    obscureKey = obscureKey,
-                                    obscureSecret = obscureSecret,
-                                    onToggleKey = { obscureKey = !obscureKey },
-                                    onToggleSecret = { obscureSecret = !obscureSecret },
-                                    onBack = {
-                                        draft.service = null
-                                        error = null
-                                    },
-                                    onConnect = { scope.launch { lfmConnect() } },
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-
-                // Footer
-                Column(Modifier.fillMaxWidth().then(stage(0.5f, 1f, 24.dp))) {
-                    if (onRestoreBackup != null) {
-                        M3PressCard(
-                            color = scheme.surfaceContainer,
-                            padding = 16.dp,
-                            onClick = {
-                                if (!restoring) {
-                                    scope.launch {
-                                        restoring = true
-                                        try {
-                                            onRestoreBackup()
-                                        } finally {
-                                            restoring = false
-                                        }
                                     }
                                 }
                             },
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                M3CookieBadge(color = scheme.tertiaryContainer, size = 44.dp) {
-                                    Icon(
-                                        Icons.Rounded.UploadFile,
-                                        null,
-                                        tint = scheme.onTertiaryContainer,
-                                        modifier = Modifier.size(22.dp),
-                                    )
+                            onNextLfm = { scope.launch { bothNextLfm() } },
+                            onNextLb = { scope.launch { bothNextLb() } },
+                            onFinish = { scope.launch { bothFinish() } },
+                            open = ::open,
+                        )
+                        "lb" -> LbStep(
+                            loading = loading,
+                            error = error,
+                            clipToken = clipToken,
+                            obscure = obscureLb,
+                            showOptions = showLbOptions,
+                            onToggleObscure = { obscureLb = !obscureLb },
+                            onToggleOptions = { showLbOptions = !showLbOptions },
+                            onBack = {
+                                draft.service = null
+                                error = null
+                                clipToken = ""
+                            },
+                            onTokenChange = {
+                                draft.lbToken = it
+                                error = null
+                            },
+                            onPaste = {
+                                scope.launch {
+                                    val t = try {
+                                        clipboard.getText()?.text.orEmpty()
+                                    } catch (_: Exception) {
+                                        ""
+                                    }
+                                    if (t.trim().isNotEmpty()) {
+                                        draft.lbToken = LbAuth.clean(t)
+                                        error = null
+                                        clipToken = ""
+                                        if (LbAuth.looksLikeToken(t)) lbConnect()
+                                    }
                                 }
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        L.setupRestoreBackup,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Text(
-                                        L.setupRestoreBackupSub,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = scheme.onSurfaceVariant,
-                                    )
-                                }
-                                if (restoring) {
-                                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(Icons.Rounded.ChevronRight, null, tint = scheme.onSurfaceVariant)
-                                }
-                            }
-                        }
+                            },
+                            onUseClip = {
+                                draft.lbToken = clipToken
+                                clipToken = ""
+                                scope.launch { lbConnect() }
+                            },
+                            onConnect = { scope.launch { lbConnect() } },
+                            open = ::open,
+                        )
+                        else -> LfmStep(
+                            loading = loading,
+                            error = error,
+                            obscureKey = obscureKey,
+                            obscureSecret = obscureSecret,
+                            onToggleKey = { obscureKey = !obscureKey },
+                            onToggleSecret = { obscureSecret = !obscureSecret },
+                            onBack = {
+                                draft.service = null
+                                error = null
+                            },
+                            onConnect = { scope.launch { lfmConnect() } },
+                        )
                     }
-                    if (draft.service == "lfm") {
-                        Spacer(Modifier.height(6.dp))
+                    if (svc == "lfm") {
+                        Spacer(Modifier.height(4.dp))
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             M3LabelButton(
                                 label = L.setupGetApiKey,
@@ -773,7 +759,95 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
                             )
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(scheme.surface)) {
+        SetupBackground(spin)
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            val wide = maxWidth >= 860.dp
+            if (wide) {
+                // Big screens: the app on the left, the sign-in on the right
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                        Column(
+                            Modifier
+                                .widthIn(max = 640.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 56.dp, vertical = 32.dp),
+                        ) {
+                            Box(stage(0f, 0.35f, 12.dp)) { BrandRow(big = true) }
+                            Spacer(Modifier.height(36.dp))
+                            Column(stage(0.1f, 0.5f, 20.dp)) {
+                                if (home != null) {
+                                    NewsBanner(home)
+                                    Spacer(Modifier.height(20.dp))
+                                }
+                                SetupHero(big = true)
+                            }
+                            Spacer(Modifier.height(28.dp))
+                            Column(stage(0.25f, 0.7f, 28.dp)) {
+                                SetupShowcase(height = 264.dp)
+                                Spacer(Modifier.height(14.dp))
+                                FeaturePills()
+                            }
+                        }
+                    }
+                    Box(Modifier.width(500.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 32.dp, top = 24.dp, bottom = 24.dp),
+                        ) {
+                            Row(Modifier.fillMaxWidth().then(stage(0f, 0.35f, 12.dp))) {
+                                Spacer(Modifier.weight(1f))
+                                LanguagePill()
+                            }
+                            Spacer(Modifier.height(20.dp))
+                            Box(stage(0.35f, 0.9f, 32.dp)) { FormArea() }
+                        }
+                    }
+                }
+            } else {
+                // Phones: one column; the presentation folds away once a service is chosen
+                Column(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = 520.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth().then(stage(0f, 0.35f, 12.dp)), verticalAlignment = Alignment.CenterVertically) {
+                        BrandRow(big = false)
+                        Spacer(Modifier.weight(1f))
+                        LanguagePill()
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = draft.service == null,
+                        enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(M3Motion.spatialFast()),
+                        exit = fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(M3Motion.spatialFast()),
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Column(stage(0.1f, 0.5f, 20.dp)) {
+                                if (home != null) {
+                                    NewsBanner(home)
+                                    Spacer(Modifier.height(18.dp))
+                                }
+                                SetupHero(big = false)
+                            }
+                            Spacer(Modifier.height(22.dp))
+                            Column(stage(0.25f, 0.7f, 28.dp)) {
+                                SetupShowcase()
+                                Spacer(Modifier.height(12.dp))
+                                FeaturePills()
+                            }
+                            Spacer(Modifier.height(32.dp))
+                        }
+                    }
+                    Box(stage(0.35f, 0.9f, 32.dp)) { FormArea() }
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
@@ -792,40 +866,52 @@ fun SetupScreen(onRestoreBackup: (suspend () -> Unit)? = null) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChoiceStep(onLb: () -> Unit, onLfm: () -> Unit, onBoth: () -> Unit, open: (String) -> Unit) {
+private fun ChoiceStep(
+    onLb: () -> Unit,
+    onLfm: () -> Unit,
+    onBoth: () -> Unit,
+    open: (String) -> Unit,
+    restoring: Boolean,
+    onRestore: (() -> Unit)?,
+) {
     val scheme = MaterialTheme.colorScheme
-    Text(tx("svc_title"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+    Text(tx("su_start"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
     Spacer(Modifier.height(4.dp))
-    Text(tx("svc_sub"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-    Spacer(Modifier.height(18.dp))
-    ServiceTile(
-        icon = Icons.Rounded.Favorite,
+    Text(tx("su_start_s"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+    Spacer(Modifier.height(16.dp))
+    ServiceCard(
+        asset = "listenbrainz",
+        fallback = Icons.Rounded.Favorite,
         title = "ListenBrainz",
         badge = tx("svc_recommended") + " · " + tx("svc_free"),
-        warn = false,
         subtitle = tx("svc_lb_s"),
+        main = true,
+        warn = false,
         onClick = onLb,
     )
     Spacer(Modifier.height(10.dp))
-    ServiceTile(
-        icon = Icons.Rounded.GraphicEq,
+    ServiceCard(
+        asset = "lastfm",
+        fallback = Icons.Rounded.GraphicEq,
         title = "Last.fm",
         badge = tx("svc_lfm_paid"),
-        warn = true,
         subtitle = tx("svc_lfm_s"),
+        main = false,
+        warn = true,
         onClick = onLfm,
     )
     Spacer(Modifier.height(10.dp))
-    // Third choice: both services, set up in steps (as in the original app).
-    ServiceTile(
-        icon = Icons.Rounded.MergeType,
+    ServiceCard(
+        asset = "",
+        fallback = Icons.Rounded.MergeType,
         title = tx("lfm_both_t"),
-        badge = "Last.fm + ListenBrainz",
-        warn = false,
+        badge = "",
         subtitle = tx("lfm_both_s"),
+        main = false,
+        warn = false,
         onClick = onBoth,
     )
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(8.dp))
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
@@ -844,6 +930,26 @@ private fun ChoiceStep(onLb: () -> Unit, onLfm: () -> Unit, onBoth: () -> Unit, 
             icon = Icons.Rounded.OpenInNew,
             height = 44.dp,
         )
+    }
+    if (onRestore != null) {
+        Spacer(Modifier.height(8.dp))
+        M3PressCard(color = scheme.surfaceContainerLow, padding = 14.dp, onClick = onRestore) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                M3CookieBadge(color = scheme.tertiaryContainer, size = 40.dp) {
+                    Icon(Icons.Rounded.UploadFile, null, tint = scheme.onTertiaryContainer, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(L.setupRestoreBackup, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(L.setupRestoreBackupSub, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+                if (restoring) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Rounded.ChevronRight, null, tint = scheme.onSurfaceVariant)
+                }
+            }
+        }
     }
 }
 
@@ -1257,30 +1363,6 @@ private fun SetupBackground(spin: State<Float>) {
                 .requiredSize(w * 0.90f)
                 .graphicsLayer { rotationZ = -spin.value }
                 .background(scheme.tertiary.copy(alpha = 0.07f), CookieShape(lobes = 5, amplitude = 0.08f)),
-        )
-    }
-}
-
-/** The app mark: a turning cookie with the equalizer symbol in the middle. */
-@Composable
-private fun SetupLogo(spin: State<Float>) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.background.luminance() < 0.5f
-    Box(Modifier.size(140.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .size(140.dp)
-                .graphicsLayer { rotationZ = spin.value }
-                .background(
-                    if (dark) Color.Black else Color(0xFFF5F5F5),
-                    CookieShape(lobes = 9, amplitude = 0.07f),
-                ),
-        )
-        Icon(
-            Icons.Rounded.GraphicEq,
-            contentDescription = null,
-            tint = if (dark) Color.White else Color.Black,
-            modifier = Modifier.size(72.dp),
         )
     }
 }

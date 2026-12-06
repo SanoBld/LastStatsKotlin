@@ -118,6 +118,16 @@ import com.sanobld.laststats.core.rememberHaptics
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.local.CacheOwner
 import com.sanobld.laststats.data.local.Prefs
+import com.sanobld.laststats.data.local.ScrobblesStore
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Settings
 import com.sanobld.laststats.data.local.collectAsState
 import com.sanobld.laststats.data.model.Friend
 import com.sanobld.laststats.data.remote.LastFmService
@@ -150,7 +160,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private const val PAGES = 11
+private const val PAGES = 7
 
 /**
  * First download that runs behind the tour: the main data (30 %) and the scrobble history (70 %).
@@ -186,12 +196,40 @@ private object OnboardingSync {
                 // The home screen retries the download by itself.
             }
             _done.value = true
+            runBackfill()
         }
+    }
+
+    /** Years saved before the merge was switched on: they still lack the other service. */
+    private var backfillYears: Set<Int>? = null
+
+    private fun runBackfill() {
+        val years = backfillYears ?: return
+        backfillYears = null
+        if (years.isEmpty() || !DataSource.mergeActive(AppContainer.instance.settings)) return
+        com.sanobld.laststats.ui.screens.settings.MergeJob.start(autoAdd = true, only = years)
+    }
+
+    /**
+     * The merge was just switched on. Years downloaded from now on are merged by the download
+     * itself; the ones already saved get the missing scrobbles once the download ends (at once
+     * when it is over). Nothing to wait for or to pick.
+     */
+    fun mergeTurnedOn() {
+        backfillYears = (backfillYears.orEmpty() + ScrobblesStore.getCachedYears()).toSet()
+        if (_done.value) runBackfill()
+    }
+
+    fun mergeTurnedOff() {
+        backfillYears = null
+        com.sanobld.laststats.ui.screens.settings.MergeJob.reset()
     }
 }
 
 /**
- * Welcome tour shown once after the first sign-in: eleven steps (the first one connects the other service and offers the merge), every choice saved at once.
+ * Welcome tour shown once after the first sign-in, seven steps: the other service and the merge
+ * (done by itself, nothing to wait for), style, home screen, library and sync, notifications,
+ * favourite profiles, then a ready page. Every choice is saved at once.
  * Skip and Finish only close the tour. The first download runs behind it with its progress shown on top.
  */
 @Composable
@@ -245,16 +283,24 @@ fun OnboardingFlow() {
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (syncDone) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+                // What the download is doing, in words: it goes on behind the tour
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(scheme.surfaceContainerHigh)
+                        .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (syncDone) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+                    } else {
+                        M3LoadingIndicator(size = 22.dp)
+                    }
                     Spacer(Modifier.size(6.dp))
-                    Text("100%", color = scheme.primary, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                } else {
-                    M3LoadingIndicator(size = 28.dp)
-                    Spacer(Modifier.size(8.dp))
-                    Text("${(shown * 100).toInt()}%", color = scheme.primary, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        if (syncDone) tx("onb_dl_done") else tx("onb_dl", mapOf("p" to "${(shown * 100).toInt()}")),
+                        color = scheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    )
                 }
-                Spacer(Modifier.size(12.dp))
+                Spacer(Modifier.size(10.dp))
                 Text(
                     "${page + 1}/$PAGES",
                     color = scheme.onSurfaceVariant,
@@ -262,7 +308,9 @@ fun OnboardingFlow() {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.weight(1f))
-                M3LabelButton(label = L.onboardSkip, onClick = { finish() }, kind = M3ButtonKind.Text, height = 40.dp)
+                if (page < PAGES - 1) {
+                    M3LabelButton(label = L.onboardSkip, onClick = { finish() }, kind = M3ButtonKind.Text, height = 40.dp)
+                }
             }
 
             AnimatedContent(
@@ -281,16 +329,12 @@ fun OnboardingFlow() {
             ) { index ->
                 when (index) {
                     0 -> ServicesStep(syncDone)
-                    1 -> AppearanceStep()
-                    2 -> CoversStep()
-                    3 -> NotificationsStep()
-                    4 -> DashboardStep()
-                    5 -> LibraryStep()
-                    6 -> StartupStep()
-                    7 -> MusicPlatformStep()
-                    8 -> SyncBatteryStep()
-                    9 -> UpdatesStep()
-                    else -> FavoritesStep()
+                    1 -> StyleStep()
+                    2 -> HomeStep()
+                    3 -> DataStep()
+                    4 -> NotificationsStep()
+                    5 -> FavoritesStep()
+                    else -> ReadyStep(syncDone, shown)
                 }
             }
 
@@ -308,7 +352,7 @@ fun OnboardingFlow() {
                 }
                 Spacer(Modifier.weight(1f))
                 M3LabelButton(
-                    label = if (page == PAGES - 1) L.onboardFinish else L.onboardNext,
+                    label = if (page == PAGES - 1) tx("onb_open") else L.onboardNext,
                     onClick = { if (page == PAGES - 1) finish() else page += 1 },
                     icon = if (page == PAGES - 1) Icons.Rounded.Check else Icons.Rounded.ArrowForward,
                 )
@@ -515,7 +559,7 @@ private fun Segmented(options: List<Triple<String, ImageVector, String>>, select
     }
 }
 
-// ── Step 1: the other service and the merge ─────────────────────────────────
+// ── Step 1: both services and the merge ─────────────────────────────────────
 
 @Composable
 private fun ServicesStep(historyReady: Boolean) {
@@ -524,21 +568,52 @@ private fun ServicesStep(historyReady: Boolean) {
     val scope = rememberCoroutineScope()
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val lfmUser by settings.collectAsState(Prefs.mergeLfmUser)
     val lbUser by settings.collectAsState(Prefs.lbUsername)
     val lbToken by settings.collectAsState(Prefs.lbToken)
     val mainUser by settings.collectAsState(Prefs.username)
+    val mergeOn by settings.collectAsState(Prefs.merge)
     val both = remember(lfmUser, lbUser, lbToken, mainUser) { DataSource.canMerge(settings) }
     val toLb = !DataSource.lb
     val other = if (DataSource.lb) "Last.fm" else "ListenBrainz"
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val job = com.sanobld.laststats.ui.screens.settings.MergeJob
+
+    fun setMerge(on: Boolean) {
+        DataSource.setMerge(settings, on)
+        if (on) OnboardingSync.mergeTurnedOn() else OnboardingSync.mergeTurnedOff()
+    }
+
+    fun connect() {
+        if (busy || input.isBlank()) return
+        focus.clearFocus()
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                error = com.sanobld.laststats.ui.screens.settings.connectOtherService(settings, toLb, input)
+                if (error == null) {
+                    input = ""
+                    // Connecting the second service is asking for one history without holes.
+                    setMerge(true)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: tx("merge_error")
+            } finally {
+                busy = false
+            }
+        }
+    }
 
     Step(
         Icons.Rounded.MergeType,
-        if (both) tx("merge_title") else tx("merge_add_other", mapOf("other" to other)),
-        if (both) tx("conn_other_on") else tx("merge_add_other_s"),
+        if (both) tx("onb_both_t") else tx("merge_add_other", mapOf("other" to other)),
+        if (both) tx("onb_both_s") else tx("onb_add_s", mapOf("other" to other)),
     ) {
         if (!both) {
             Text(
@@ -555,89 +630,115 @@ private fun ServicesStep(historyReady: Boolean) {
                         }
                     },
                     kind = M3ButtonKind.Text,
+                    icon = Icons.Rounded.OpenInNew,
                     height = 40.dp,
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            androidx.compose.material3.OutlinedTextField(
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
                 value = input,
                 onValueChange = { input = it; error = null },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                shape = RoundedCornerShape(20.dp),
                 label = { Text(if (toLb) tx("merge_lb_token") else tx("merge_lfm_user")) },
                 isError = error != null,
                 supportingText = error?.let { e -> { Text(e) } },
-            )
-            Spacer(Modifier.height(12.dp))
-            M3LabelButton(
-                label = tx("merge_connect"),
-                enabled = !busy && input.isNotBlank(),
-                onClick = {
-                    focus.clearFocus()
-                    busy = true
-                    error = null
-                    scope.launch {
-                        try {
-                            error = com.sanobld.laststats.ui.screens.settings.connectOtherService(settings, toLb, input)
-                            if (error == null) input = ""
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            error = e.message ?: tx("merge_error")
-                        } finally {
-                            busy = false
-                        }
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { connect() }),
+                trailingIcon = if (toLb) {
+                    {
+                        androidx.compose.material3.IconButton(onClick = {
+                            val t = try {
+                                clipboard.getText()?.text.orEmpty()
+                            } catch (_: Exception) {
+                                ""
+                            }
+                            if (t.isNotBlank()) {
+                                input = com.sanobld.laststats.data.remote.LbAuth.clean(t)
+                                error = null
+                            }
+                        }) { Icon(Icons.Rounded.ContentPaste, tx("lbl_paste")) }
                     }
+                } else {
+                    null
                 },
             )
+            Spacer(Modifier.height(8.dp))
+            M3LabelButton(
+                label = tx("merge_connect"),
+                enabled = input.isNotBlank(),
+                loading = busy,
+                onClick = { connect() },
+                icon = Icons.Rounded.Link,
+                expand = true,
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Info, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(tx("onb_svc_opt"), fontSize = 12.sp, color = scheme.onSurfaceVariant)
+            }
         } else {
-            val job = com.sanobld.laststats.ui.screens.settings.MergeJob
-            Text(tx("conn_both_on"), fontWeight = FontWeight.Bold, color = scheme.primary)
-            Spacer(Modifier.height(12.dp))
-            when {
-                job.loading -> {
+            // Both accounts, side by side
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for ((asset, name, user) in listOf(
+                    Triple("lastfm", "Last.fm", lfmUser.ifEmpty { if (!DataSource.lb) mainUser else "" }),
+                    Triple("listenbrainz", "ListenBrainz", lbUser),
+                )) {
+                    Row(
+                        Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainerLow).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BrandIcon(asset = asset, fallback = Icons.Rounded.GraphicEq, size = 24.dp, color = scheme.primary)
+                        Spacer(Modifier.size(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                            Text(user, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(Icons.Rounded.CheckCircle, null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            OnbSwitch(tx("lfm_merge_t"), mergeOn, { setMerge(it) }, icon = Icons.Rounded.MergeType, sub = tx("lfm_merge_s"))
+            if (mergeOn) {
+                Spacer(Modifier.height(10.dp))
+                val added = job.added
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(scheme.secondaryContainer.copy(alpha = 0.5f)).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (job.loading) {
+                        M3Spinner(Modifier.size(18.dp))
+                    } else {
+                        Icon(
+                            if (added != null || !historyReady) Icons.Rounded.CheckCircle else Icons.Outlined.Info,
+                            null, tint = scheme.primary, modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Spacer(Modifier.size(10.dp))
                     Text(
-                        tx("merge_loading", mapOf("n" to "${job.years.size}", "t" to "${job.total}")),
+                        when {
+                            job.loading -> tx("onb_merge_scan", mapOf("n" to "${job.years.size}", "t" to "${job.total}"))
+                            added != null && added > 0 -> tx("onb_merge_added", mapOf("n" to "$added", "other" to other))
+                            added != null -> tx("merge_nothing")
+                            else -> tx("onb_merge_live")
+                        },
                         style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurface,
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(tx("merge_background"), fontSize = 12.sp, color = scheme.onSurfaceVariant)
-                }
-                job.done -> {
-                    val found = job.years.sumOf { it.missing.size }
-                    Text(
-                        if (found == 0) tx("merge_nothing") else tx("merge_found", mapOf("n" to "$found", "other" to other)),
-                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
-                    )
-                    if (found > 0) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(tx("onb_svc_pick"), fontSize = 12.sp, color = scheme.onSurfaceVariant)
-                    }
-                }
-                else -> {
-                    Text(tx("merge_open_s"), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                    Spacer(Modifier.height(10.dp))
-                    M3LabelButton(
-                        label = tx("merge_ask_yes"),
-                        enabled = historyReady,
-                        onClick = { job.start() },
-                        icon = Icons.Rounded.MergeType,
-                    )
-                    if (!historyReady) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(tx("onb_svc_wait"), fontSize = 12.sp, color = scheme.onSurfaceVariant)
-                    }
                 }
             }
         }
     }
 }
 
-// ── Step 1: appearance ───────────────────────────────────────────────────────
+// ── Step 2: style (theme, colours, picture shapes, animations) ──────────────
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AppearanceStep() {
+private fun StyleStep() {
     val settings = AppContainer.instance.settings
     val scheme = MaterialTheme.colorScheme
     val haptic = rememberHaptics()
@@ -646,9 +747,13 @@ private fun AppearanceStep() {
     val oled by settings.collectAsState(Prefs.oledMode)
     val dynamic by settings.collectAsState(Prefs.useDynamicColor)
     val nowPlayingColor by settings.collectAsState(Prefs.useNowPlayingColor)
+    val shape by settings.collectAsState(Prefs.imageShape)
+    val living by settings.collectAsState(Prefs.livingArtwork)
+    val motion by settings.collectAsState(Prefs.motionArtwork)
     val dynamicOn = PlatformCaps.dynamicColor && dynamic
+    val isMix = shape == "mix"
 
-    Step(Icons.Rounded.Palette, L.onboardAppearanceTitle, L.onboardAppearanceSub) {
+    Step(Icons.Rounded.Palette, tx("onb_style_t"), tx("onb_style_s")) {
         Label(L.settingsTheme)
         Segmented(
             listOf(
@@ -658,20 +763,28 @@ private fun AppearanceStep() {
             ),
             selected = theme,
         ) { settings.put(Prefs.theme, it) }
-        Spacer(Modifier.height(22.dp))
+        if (theme != "light") {
+            Spacer(Modifier.height(10.dp))
+            OnbSwitch(L.onboardOledTitle, oled, { settings.put(Prefs.oledMode, it) }, icon = Icons.Rounded.Contrast, sub = L.onboardOledSub)
+        }
 
+        Spacer(Modifier.height(20.dp))
+        Label(L.settingsAccentColor)
         if (PlatformCaps.dynamicColor) {
             OnbSwitch(
                 title = L.settingsDynamicColor,
                 sub = if (PlatformCaps.name == "desktop") tx("my_desktop_s") else L.onboardDynamicColorSub,
                 value = dynamic,
                 onChange = { settings.put(Prefs.useDynamicColor, it) },
+                icon = Icons.Rounded.AutoAwesome,
             )
         }
         if (!dynamicOn) {
-            Spacer(Modifier.height(10.dp))
-            Label(L.settingsAccentColor)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(
+                Modifier.padding(start = 4.dp, top = 10.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 for ((key, color) in AccentSwatches) {
                     val selected = accent == key
                     Box(
@@ -694,38 +807,6 @@ private fun AppearanceStep() {
                 }
             }
         }
-
-        Spacer(Modifier.height(22.dp))
-        Label(L.onboardPreview)
-        FlowRow(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(scheme.surfaceContainerHighest)
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            M3LabelButton(label = L.onboardPreviewButton, onClick = {}, kind = M3ButtonKind.Tonal, height = 48.dp)
-            M3LabelButton(label = L.onboardPreviewOutline, onClick = {}, height = 48.dp)
-            Text(L.onboardPreviewText, color = scheme.primary, fontWeight = FontWeight.Bold)
-            Box(
-                Modifier.clip(RoundedCornerShape(16.dp)).background(scheme.secondaryContainer).padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Text(L.onboardPreviewBubble, color = scheme.onSecondaryContainer, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            }
-        }
-
-        Spacer(Modifier.height(22.dp))
-        Label(L.onboardDisplay)
-        OnbSwitch(
-            title = L.onboardOledTitle,
-            sub = L.onboardOledSub,
-            icon = Icons.Rounded.Contrast,
-            value = oled,
-            onChange = { settings.put(Prefs.oledMode, it) },
-        )
         OnbSwitch(
             title = L.onboardArtworkColorTitle,
             sub = L.onboardArtworkColorSub,
@@ -738,68 +819,185 @@ private fun AppearanceStep() {
                 }
             },
         )
+
+        Spacer(Modifier.height(20.dp))
+        Label(tx("shape_title"))
+        // Mixed shapes first, then each Material shape: the preview is the choice itself
+        FlowRow(
+            Modifier.padding(start = 4.dp, end = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(if (isMix) 56.dp else 48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isMix) scheme.primary else scheme.secondaryContainer)
+                    .clickable {
+                        haptic(M3Haptic.Selection)
+                        settings.put(Prefs.imageShape, "mix")
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.AutoAwesomeMosaic, tx("shape_mix"),
+                    tint = if (isMix) scheme.onPrimary else scheme.onSecondaryContainer,
+                )
+            }
+            for (i in 0 until ImageShapeCount) {
+                val selected = shape == "shape:$i"
+                Box(
+                    Modifier
+                        .size(if (selected) 56.dp else 48.dp)
+                        .clip(ImageShape(i))
+                        .background(if (selected) scheme.primary else scheme.secondaryContainer)
+                        .clickable {
+                            haptic(M3Haptic.Selection)
+                            settings.put(Prefs.imageShape, "shape:$i")
+                        },
+                )
+            }
+        }
+        if (isMix) {
+            Text(
+                tx("shape_covers"),
+                fontSize = 12.sp, color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 6.dp, top = 8.dp),
+            )
+        }
+
+        Spacer(Modifier.height(20.dp))
+        Label(tx("onb_anim"))
+        OnbSwitch(tx("set_living_t"), living, { settings.put(Prefs.livingArtwork, it) }, icon = Icons.Rounded.ViewInAr, sub = tx("set_living_s"))
+        OnbSwitch(tx("set_motion_t"), motion, { settings.put(Prefs.motionArtwork, it) }, icon = Icons.Rounded.MovieFilter, sub = tx("set_motion_s"))
     }
 }
 
-// ── Step 2: covers, images and animations ────────────────────────────────────
+// ── Step 3: home screen, start tab and links ────────────────────────────────
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CoversStep() {
+private fun HomeStep() {
     val settings = AppContainer.instance.settings
-    val scheme = MaterialTheme.colorScheme
-    val haptic = rememberHaptics()
-    val shape by settings.collectAsState(Prefs.imageShape)
-    val living by settings.collectAsState(Prefs.livingArtwork)
-    val motion by settings.collectAsState(Prefs.motionArtwork)
-    val labels by settings.collectAsState(Prefs.navLabels)
-    val blur by settings.collectAsState(Prefs.motionBlur)
-    val isMix = shape == "mix"
+    val nowPlaying by settings.collectAsState(Prefs.showNowPlaying)
+    val stats by settings.collectAsState(Prefs.showStats)
+    val recent by settings.collectAsState(Prefs.showRecent)
+    val discover by settings.collectAsState(Prefs.showDiscover)
+    val friends by settings.collectAsState(Prefs.showFriends)
+    val chart by settings.collectAsState(Prefs.dashboardChart)
+    val startup by settings.collectAsState(Prefs.startupTab)
+    val stored by settings.collectAsState(Prefs.musicPlatform)
+    val platform = if (stored.isEmpty()) "all" else stored
 
-    Step(Icons.Rounded.PhotoLibrary, tx("onb_cov_t"), tx("onb_cov_s")) {
-        Text(
-            tx("shape_title"),
-            fontWeight = FontWeight.ExtraBold,
-            color = scheme.primary,
-            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-        )
-        OnbSwitch(
-            title = tx("shape_mix"),
-            sub = tx("shape_covers"),
-            icon = Icons.Rounded.AutoAwesomeMosaic,
-            value = isMix,
-            onChange = { settings.put(Prefs.imageShape, if (it) "mix" else "shape:0") },
-        )
-        if (!isMix) {
-            FlowRow(
-                Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                for (i in 0 until ImageShapeCount) {
-                    val selected = shape == "shape:$i"
-                    Box(
-                        Modifier
-                            .size(if (selected) 56.dp else 48.dp)
-                            .clip(ImageShape(i))
-                            .background(if (selected) scheme.primary else scheme.secondaryContainer)
-                            .clickable {
-                                haptic(M3Haptic.Selection)
-                                settings.put(Prefs.imageShape, "shape:$i")
-                            },
-                    )
-                }
+    Step(Icons.Rounded.DashboardCustomize, tx("onb_home_t"), tx("onb_home_s")) {
+        OnbSwitch(tx("dash_nowplay"), nowPlaying, { settings.put(Prefs.showNowPlaying, it) }, icon = Icons.Rounded.PlayCircleOutline)
+        OnbSwitch(tx("dash_stats"), stats, { settings.put(Prefs.showStats, it) }, icon = Icons.Rounded.BarChart)
+        OnbSwitch(tx("dash_recent"), recent, { settings.put(Prefs.showRecent, it) }, icon = Icons.Rounded.History)
+        OnbSwitch(tx("dash_discover"), discover, { settings.put(Prefs.showDiscover, it) }, icon = Icons.Rounded.Explore)
+        OnbSwitch(tx("dash_friends"), friends, { settings.put(Prefs.showFriends, it) }, icon = Icons.Rounded.People)
+        Spacer(Modifier.height(18.dp))
+        Label(tx("dash_chart"))
+        Segmented(
+            listOf(
+                Triple("calendar", Icons.Rounded.CalendarMonth, tx("dash_calendar")),
+                Triple("monthly", Icons.Rounded.BarChart, tx("dash_monthly")),
+            ),
+            selected = chart,
+        ) { settings.put(Prefs.dashboardChart, it) }
+
+        Spacer(Modifier.height(20.dp))
+        Label(L.onboardStartupTitle)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (index in 0..AppTab.HISTORY_INDEX) {
+                val tab = AppTab.entries[index]
+                M3Chip(tab.label, selected = startup == index, onSelected = { settings.put(Prefs.startupTab, index) }, icon = tab.filled)
             }
         }
-        Spacer(Modifier.height(16.dp))
-        OnbSwitch(tx("set_living_t"), living, { settings.put(Prefs.livingArtwork, it) }, icon = Icons.Rounded.ViewInAr, sub = tx("set_living_s"))
-        OnbSwitch(tx("set_motion_t"), motion, { settings.put(Prefs.motionArtwork, it) }, icon = Icons.Rounded.MovieFilter, sub = tx("set_motion_s"))
-        OnbSwitch(L.apShowTabLabels, labels, { settings.put(Prefs.navLabels, it) }, icon = Icons.Rounded.Label, sub = L.apShowTabLabelsSub)
-        OnbSwitch(tx("set_mblur_t"), blur, { settings.put(Prefs.motionBlur, it) }, icon = Icons.Rounded.LensBlur, sub = tx("set_mblur_s"))
+
+        Spacer(Modifier.height(20.dp))
+        Label(L.onboardPlatformTitle)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            M3Chip(L.settingsShowAllPlatformLinks, selected = platform == "all", onSelected = { settings.put(Prefs.musicPlatform, "all") }, icon = Icons.Rounded.DoneAll)
+            M3Chip(
+                if (DataSource.lb) "ListenBrainz" else L.platformLastfm,
+                selected = platform == "lastfm",
+                onSelected = { settings.put(Prefs.musicPlatform, "lastfm") },
+            )
+            M3Chip(L.platformSpotify, selected = platform == "spotify", onSelected = { settings.put(Prefs.musicPlatform, "spotify") })
+            M3Chip(L.platformYtMusic, selected = platform == "ytmusic", onSelected = { settings.put(Prefs.musicPlatform, "ytmusic") })
+        }
     }
 }
 
-// ── Step 3: notifications ────────────────────────────────────────────────────
+// ── Step 4: library and sync ────────────────────────────────────────────────
+
+private val syncFrequencies = listOf(1, 3, 6, 12, 24)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DataStep() {
+    val settings = AppContainer.instance.settings
+    val scope = rememberCoroutineScope()
+    val merge by settings.collectAsState(Prefs.mergeVersions)
+    val split by settings.collectAsState(Prefs.splitCollabs)
+    val sync by settings.collectAsState(Prefs.scrobbleSyncEnabled)
+    val freq by settings.collectAsState(Prefs.scrobbleSyncFreqHours)
+    val eco by settings.collectAsState(Prefs.ecoModeAuto)
+
+    fun plan() {
+        try {
+            BackgroundTasks.scheduleAll()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Planned again at the next start.
+        }
+    }
+
+    Step(Icons.Rounded.Sync, tx("onb_data_t"), tx("onb_data_s")) {
+        Label(tx("lib_step_t"))
+        OnbSwitch(tx("lib_merge_t"), merge, { v -> scope.launch { LibraryMerge.setMerge(v) } }, icon = Icons.Rounded.MergeType, sub = tx("lib_merge_s"))
+        OnbSwitch(tx("lib_split_t"), split, { v -> scope.launch { LibraryMerge.setSplit(v) } }, icon = Icons.Rounded.CallSplit, sub = tx("lib_split_s"))
+
+        Spacer(Modifier.height(20.dp))
+        Label(tx("onb_sync_t"))
+        OnbSwitch(
+            tx("onb_autosync_t"), sync,
+            {
+                settings.put(Prefs.scrobbleSyncEnabled, it)
+                plan()
+            },
+            icon = Icons.Rounded.Sync, sub = tx("onb_autosync_s"),
+        )
+        Column(Modifier.fillMaxWidth().animateContentSize()) {
+            if (sync) {
+                FlowRow(
+                    Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (h in syncFrequencies) {
+                        M3Chip(
+                            label = if (h == 1) tx("onb_every_1h") else tx("onb_every_h", mapOf("h" to "$h")),
+                            selected = freq == h,
+                            onSelected = {
+                                settings.put(Prefs.scrobbleSyncFreqHours, h)
+                                plan()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        OnbSwitch(
+            tx("ui_turn_on_below_a_batter"), eco,
+            { settings.put(Prefs.ecoModeAuto, it) },
+            icon = Icons.Rounded.BatteryAlert, sub = tx("ui_switches_on_by_itself_"),
+        )
+    }
+}
+
+// ── Step 5: notifications and updates ───────────────────────────────────────
 
 @Composable
 private fun NotificationsStep() {
@@ -813,6 +1011,8 @@ private fun NotificationsStep() {
     val milestones by settings.collectAsState(Prefs.notifMilestoneEnabled)
     val grand by settings.collectAsState(Prefs.notifGrandEnabled)
     val achievements by settings.collectAsState(Prefs.achievementsEnabled)
+    val auto by settings.collectAsState(Prefs.autoUpdateCheck)
+    val beta by settings.collectAsState(Prefs.betaChannel)
 
     // Saves the choice, asks the system for the permission when it is turned on, then plans the tasks again.
     fun set(pref: com.sanobld.laststats.data.local.BoolPref, on: Boolean) {
@@ -831,203 +1031,105 @@ private fun NotificationsStep() {
     }
 
     Step(Icons.Outlined.Notifications, L.onboardNotifTitle, L.onboardNotifSub) {
-        OnbSwitch(L.onboardNewsTitle, news, { set(Prefs.notifNewsEnabled, it) }, icon = Icons.Rounded.Campaign, sub = L.onboardNewsSub)
-        OnbSwitch(L.onboardNewsBadgeTitle, badge, { set(Prefs.showNewsBadge, it) }, icon = Icons.Rounded.CircleNotifications, sub = L.onboardNewsBadgeSub)
-        if (PlatformCaps.name != "desktop") {
-            OnbSwitch(L.onboardHapticTitle, haptic, { set(Prefs.hapticFeedback, it) }, icon = Icons.Rounded.Vibration, sub = L.onboardHapticSub)
-        }
-        Spacer(Modifier.height(22.dp))
         Label(L.onboardRecaps)
         OnbSwitch(L.onboardDailyRecapTitle, daily, { set(Prefs.notifDailyEnabled, it) }, icon = Icons.Rounded.Today, sub = L.onboardDailyRecapSub)
         OnbSwitch(L.onboardWeeklyRecapTitle, weekly, { set(Prefs.notifWeeklyEnabled, it) }, icon = Icons.Rounded.DateRange, sub = L.onboardWeeklyRecapSub)
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(18.dp))
         Label(L.onboardMilestonesSection)
         OnbSwitch(L.onboardMilestonesTitle, milestones, { set(Prefs.notifMilestoneEnabled, it) }, icon = Icons.Rounded.Flag, sub = L.onboardMilestonesSub)
         OnbSwitch(L.onboardGrandMilestonesTitle, grand, { set(Prefs.notifGrandEnabled, it) }, icon = Icons.Rounded.EmojiEvents, sub = L.onboardGrandMilestonesSub)
-        Spacer(Modifier.height(22.dp))
-        Label(tx("ui_achievements"))
         OnbSwitch(tx("set_achv_t"), achievements, { set(Prefs.achievementsEnabled, it) }, icon = Icons.Rounded.EmojiEvents, sub = tx("set_achv_s"))
-    }
-}
-
-// ── Step 4: dashboard ────────────────────────────────────────────────────────
-
-@Composable
-private fun DashboardStep() {
-    val settings = AppContainer.instance.settings
-    val nowPlaying by settings.collectAsState(Prefs.showNowPlaying)
-    val stats by settings.collectAsState(Prefs.showStats)
-    val recent by settings.collectAsState(Prefs.showRecent)
-    val discover by settings.collectAsState(Prefs.showDiscover)
-    val friends by settings.collectAsState(Prefs.showFriends)
-    val chart by settings.collectAsState(Prefs.dashboardChart)
-
-    Step(Icons.Rounded.DashboardCustomize, L.onboardDashTitle, L.onboardDashSub) {
-        OnbSwitch(tx("dash_nowplay"), nowPlaying, { settings.put(Prefs.showNowPlaying, it) }, icon = Icons.Rounded.PlayCircleOutline)
-        OnbSwitch(tx("dash_stats"), stats, { settings.put(Prefs.showStats, it) }, icon = Icons.Rounded.BarChart)
-        OnbSwitch(tx("dash_recent"), recent, { settings.put(Prefs.showRecent, it) }, icon = Icons.Rounded.History)
-        OnbSwitch(tx("dash_discover"), discover, { settings.put(Prefs.showDiscover, it) }, icon = Icons.Rounded.Explore)
-        OnbSwitch(tx("dash_friends"), friends, { settings.put(Prefs.showFriends, it) }, icon = Icons.Rounded.People)
-        Spacer(Modifier.height(20.dp))
-        Label(tx("dash_chart"))
-        Segmented(
-            listOf(
-                Triple("calendar", Icons.Rounded.CalendarMonth, tx("dash_calendar")),
-                Triple("monthly", Icons.Rounded.BarChart, tx("dash_monthly")),
-            ),
-            selected = chart,
-        ) { settings.put(Prefs.dashboardChart, it) }
-    }
-}
-
-// ── Step 5: library ──────────────────────────────────────────────────────────
-
-@Composable
-private fun LibraryStep() {
-    val settings = AppContainer.instance.settings
-    val scope = rememberCoroutineScope()
-    val merge by settings.collectAsState(Prefs.mergeVersions)
-    val split by settings.collectAsState(Prefs.splitCollabs)
-
-    Step(Icons.Rounded.MergeType, tx("lib_step_t"), tx("lib_step_s")) {
-        OnbSwitch(
-            tx("lib_merge_t"), merge,
-            { v -> scope.launch { LibraryMerge.setMerge(v) } },
-            icon = Icons.Rounded.MergeType, sub = tx("lib_merge_s"),
-        )
-        OnbSwitch(
-            tx("lib_split_t"), split,
-            { v -> scope.launch { LibraryMerge.setSplit(v) } },
-            icon = Icons.Rounded.CallSplit, sub = tx("lib_split_s"),
-        )
-    }
-}
-
-// ── Step 6: start-up tab ─────────────────────────────────────────────────────
-
-@Composable
-private fun StartupStep() {
-    val settings = AppContainer.instance.settings
-    val startup by settings.collectAsState(Prefs.startupTab)
-
-    Step(Icons.Rounded.RocketLaunch, L.onboardStartupTitle, L.onboardStartupSub) {
-        for (index in 0..AppTab.HISTORY_INDEX) {
-            val tab = AppTab.entries[index]
-            OnbChoice(
-                title = tab.label,
-                selected = startup == index,
-                onClick = { settings.put(Prefs.startupTab, index) },
-            ) { tint -> Icon(tab.filled, contentDescription = null, tint = tint) }
+        Spacer(Modifier.height(18.dp))
+        Label(tx("onb_news_upd"))
+        OnbSwitch(L.onboardNewsTitle, news, { set(Prefs.notifNewsEnabled, it) }, icon = Icons.Rounded.Campaign, sub = L.onboardNewsSub)
+        OnbSwitch(L.onboardNewsBadgeTitle, badge, { set(Prefs.showNewsBadge, it) }, icon = Icons.Rounded.CircleNotifications, sub = L.onboardNewsBadgeSub)
+        OnbSwitch(L.settingsAutoUpdate, auto, { settings.put(Prefs.autoUpdateCheck, it) }, icon = Icons.Rounded.SystemUpdate)
+        OnbSwitch(L.onboardBetaTitle, beta, { settings.put(Prefs.betaChannel, it) }, icon = Icons.Outlined.Science, sub = L.onboardBetaSub)
+        if (PlatformCaps.name != "desktop") {
+            Spacer(Modifier.height(18.dp))
+            OnbSwitch(L.onboardHapticTitle, haptic, { settings.put(Prefs.hapticFeedback, it) }, icon = Icons.Rounded.Vibration, sub = L.onboardHapticSub)
         }
     }
 }
 
-// ── Step 7: music platform ───────────────────────────────────────────────────
+// ── Step 7: ready ───────────────────────────────────────────────────────────
 
+/** Last page: the download state and three tips for the first days. */
 @Composable
-private fun MusicPlatformStep() {
-    val settings = AppContainer.instance.settings
-    val stored by settings.collectAsState(Prefs.musicPlatform)
-    val current = if (stored.isEmpty()) "all" else stored
-    val home = if (DataSource.lb) "listenbrainz" else "lastfm"
-
-    Step(Icons.Rounded.Headphones, L.onboardPlatformTitle, L.onboardPlatformSub) {
-        OnbChoice(L.settingsShowAllPlatformLinks, current == "all", { settings.put(Prefs.musicPlatform, "all") }) { tint ->
-            Icon(Icons.Rounded.DoneAll, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+private fun ReadyStep(syncDone: Boolean, progress: Float) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        OnbReveal {
+            M3CookieBadge(color = scheme.primary, size = 120.dp, lobes = 9) {
+                Icon(Icons.Rounded.Check, null, tint = scheme.onPrimary, modifier = Modifier.size(56.dp))
+            }
         }
-        OnbChoice(
-            if (DataSource.lb) "ListenBrainz" else L.platformLastfm,
-            current == "lastfm",
-            { settings.put(Prefs.musicPlatform, "lastfm") },
-        ) { tint -> BrandIcon(asset = home, fallback = Icons.Rounded.BarChart, size = 22.dp, color = tint) }
-        OnbChoice(L.platformSpotify, current == "spotify", { settings.put(Prefs.musicPlatform, "spotify") }) { tint ->
-            BrandIcon(asset = "spotify", fallback = Icons.Rounded.GraphicEq, size = 22.dp, color = tint)
-        }
-        OnbChoice(L.platformYtMusic, current == "ytmusic", { settings.put(Prefs.musicPlatform, "ytmusic") }) { tint ->
-            BrandIcon(asset = "ytmusic", fallback = Icons.Rounded.MusicVideo, size = 22.dp, color = tint)
-        }
-    }
-}
-
-// ── Step 8: sync and battery ─────────────────────────────────────────────────
-
-private val syncFrequencies = listOf(1, 3, 6, 12, 24)
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SyncBatteryStep() {
-    val settings = AppContainer.instance.settings
-    val sync by settings.collectAsState(Prefs.scrobbleSyncEnabled)
-    val freq by settings.collectAsState(Prefs.scrobbleSyncFreqHours)
-    val eco by settings.collectAsState(Prefs.ecoModeAuto)
-
-    fun plan() {
-        try {
-            BackgroundTasks.scheduleAll()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Planned again at the next start.
-        }
-    }
-
-    Step(Icons.Rounded.BatteryChargingFull, tx("onb_sync_t"), tx("onb_sync_s")) {
-        OnbSwitch(
-            tx("onb_autosync_t"), sync,
-            {
-                settings.put(Prefs.scrobbleSyncEnabled, it)
-                plan()
-            },
-            icon = Icons.Rounded.Sync, sub = tx("onb_autosync_s"),
-        )
-        Column(Modifier.fillMaxWidth().animateContentSize()) {
-            if (sync) {
-                Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(22.dp))
+        OnbReveal(delayMs = 60) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    tx("onb_freq"),
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                    tx("onb_ready_t"),
+                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (h in syncFrequencies) {
-                        M3Chip(
-                            label = if (h == 1) tx("onb_every_1h") else tx("onb_every_h", mapOf("h" to "$h")),
-                            selected = freq == h,
-                            onSelected = {
-                                settings.put(Prefs.scrobbleSyncFreqHours, h)
-                                plan()
-                            },
-                        )
-                    }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (syncDone) tx("onb_ready_done_s") else tx("onb_ready_s"),
+                    style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        OnbReveal(delayMs = 120) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainer).padding(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (syncDone) Icons.Rounded.CheckCircle else Icons.Rounded.CloudDownload,
+                        null, tint = scheme.primary, modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.size(10.dp))
+                    Text(
+                        if (syncDone) tx("onb_dl_done") else tx("onb_dl", mapOf("p" to "${(progress * 100).toInt()}")),
+                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
-                Spacer(Modifier.height(4.dp))
+                if (!syncDone) {
+                    Spacer(Modifier.height(10.dp))
+                    M3LinearProgress(value = progress, minHeight = 6.dp, modifier = Modifier.fillMaxWidth())
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
-        OnbSwitch(
-            tx("ui_turn_on_below_a_batter"), eco,
-            { settings.put(Prefs.ecoModeAuto, it) },
-            icon = Icons.Rounded.BatteryAlert, sub = tx("ui_switches_on_by_itself_"),
-        )
+        OnbReveal(delayMs = 180) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((icon, text) in listOf(
+                    Icons.Rounded.Refresh to tx("onb_tip1"),
+                    Icons.Rounded.TouchApp to tx("onb_tip2"),
+                    Icons.Rounded.Settings to tx("onb_tip3"),
+                )) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainerLow).padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        M3CookieBadge(color = scheme.secondaryContainer, size = 36.dp) {
+                            Icon(icon, null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.size(12.dp))
+                        Text(text, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
     }
 }
 
-// ── Step 9: updates ──────────────────────────────────────────────────────────
-
-@Composable
-private fun UpdatesStep() {
-    val settings = AppContainer.instance.settings
-    val auto by settings.collectAsState(Prefs.autoUpdateCheck)
-    val beta by settings.collectAsState(Prefs.betaChannel)
-
-    Step(Icons.Rounded.SystemUpdate, L.onboardUpdatesTitle, L.onboardUpdatesSub) {
-        OnbSwitch(L.settingsAutoUpdate, auto, { settings.put(Prefs.autoUpdateCheck, it) }, icon = Icons.Outlined.Notifications)
-        OnbSwitch(L.onboardBetaTitle, beta, { settings.put(Prefs.betaChannel, it) }, icon = Icons.Outlined.Science, sub = L.onboardBetaSub)
-    }
-}
-
-// ── Step 10: favorite profiles ───────────────────────────────────────────────
+// ── Step 6: favorite profiles ───────────────────────────────────────────────
 
 private sealed interface FriendsState {
     data object Loading : FriendsState

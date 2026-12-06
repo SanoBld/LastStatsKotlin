@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -290,10 +291,48 @@ private fun TabPending(tab: AppTab) {
     }
 }
 
-/** Sign-in flow. */
+/**
+ * Sign-in flow. The project news open above it as pages, the same ones as on the home
+ * screen, so they can be read before signing in.
+ */
 @Composable
 private fun SignedOutHost() {
-    SetupScreen()
+    val settings = AppContainer.instance.settings
+    val nav = remember { NavController() }
+    var news by remember { androidx.compose.runtime.mutableStateOf<List<com.sanobld.laststats.data.model.NewsItem>>(emptyList()) }
+    val seen by settings.collectAsState(Prefs.newsSeen)
+    LaunchedEffect(Unit) { news = com.sanobld.laststats.data.remote.NewsService.fetch() }
+
+    fun openNews() {
+        nav.push("news") { n ->
+            com.sanobld.laststats.ui.screens.dashboard.NewsPage(
+                items = news,
+                update = null,
+                seen = settings.get(Prefs.newsSeen).toSet(),
+                onSeen = { ids -> settings.put(Prefs.newsSeen, (settings.get(Prefs.newsSeen) + ids).distinct()) },
+                onBack = { n.pop() },
+                onOpen = { d ->
+                    n.push("notification_detail") { n2 ->
+                        com.sanobld.laststats.ui.screens.dashboard.NotificationDetailPage(d, onBack = { n2.pop() })
+                    }
+                },
+            )
+        }
+    }
+
+    CompositionLocalProvider(LocalNavController provides nav) {
+        Box(Modifier.fillMaxSize()) {
+            SetupScreen(
+                home = com.sanobld.laststats.ui.screens.setup.SetupHome(
+                    news = news,
+                    unread = news.count { it.id !in seen },
+                    onOpenNews = { openNews() },
+                ),
+            )
+            PageStack(nav)
+        }
+    }
+    PlatformBackHandler(enabled = nav.canPop) { nav.pop() }
 }
 
 /**
