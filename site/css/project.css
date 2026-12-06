@@ -64,7 +64,7 @@
   align-items: center;
   justify-content: center;
 }
-.project-logo svg { width: 85%; height: 85%; }
+.project-logo svg, .project-logo img { width: 85%; height: 85%; object-fit: contain; }
 
 .back-link {
   display: inline-flex;

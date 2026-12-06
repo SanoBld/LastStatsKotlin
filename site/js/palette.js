@@ -33,7 +33,18 @@
   const st = document.createElement('style');
   document.head.appendChild(st);
 
+  // Logo follows the accent hue: the coloured logo whose hue is closest to the chosen color.
+  const LOGOS = {"google":0,"google_rose":353,"google_orange":33,"google_yellow":38,"google_lime":113,"google_green":145,"google_turquoise":173,"google_cyan":193,"google_blue":223,"google_violet":273,"google_magenta":313};
+  function setLogo(hue) {
+    let best = 'google_blue', bd = 999;
+    for (const k in LOGOS) { const d = Math.abs(LOGOS[k] - hue), dd = Math.min(d, 360 - d); if (dd < bd) { bd = dd; best = k; } }
+    document.querySelectorAll('img.app-logo').forEach((im) => { const s = 'assets/img/logo/' + best + '.png'; if (im.getAttribute('src') !== s) im.setAttribute('src', s); });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => setLogo(hue));
+
   function apply(hue) {
+  setLogo(hue);
   const h2 = (hue + 60) % 360; // multi: tertiary hue shifted
   const multi = mode === 'multi';
 

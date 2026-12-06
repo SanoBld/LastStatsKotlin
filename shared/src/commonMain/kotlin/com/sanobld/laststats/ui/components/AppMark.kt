@@ -18,12 +18,16 @@ import com.sanobld.laststats.resources.Res
 import com.sanobld.laststats.system.AppIconService
 import kotlinx.coroutines.withContext
 
-/** The four logos of the Google theme set, in the order of the colour wheel used to pick one. */
+/** The four original logos of the Google theme set (used by the onboarding animation). */
 val GoogleLogoKeys = listOf("google", "google_yellow", "google_green", "google_blue")
 
+/** Every colour logo with its hue (degrees); the grey one is used for grey themes. */
+val LogoHues = listOf("google" to 0f, "google_rose" to 353f, "google_orange" to 33f, "google_yellow" to 38f, "google_lime" to 113f, "google_green" to 145f, "google_turquoise" to 173f, "google_cyan" to 193f, "google_blue" to 223f, "google_violet" to 273f, "google_magenta" to 313f)
+val AllLogoKeys = LogoHues.map { it.first } + "google_gray"
+
 /**
- * Which real logo to show: the launcher icon when it is one of the Google theme logos,
- * otherwise the one whose colour is closest to the app colours (red, yellow, green or blue).
+ * Which real logo to show: the launcher icon when it is one of the logos of the set,
+ * otherwise the one whose hue is closest to the app colour.
  */
 fun logoKeyFor(primary: Color): String {
     val chosen = try {
@@ -31,25 +35,20 @@ fun logoKeyFor(primary: Color): String {
     } catch (_: Exception) {
         "default"
     }
-    if (chosen in GoogleLogoKeys) return chosen
+    if (chosen in AllLogoKeys) return chosen
     val argb = primary.toArgb()
     val r = ((argb shr 16) and 0xFF) / 255f
     val g = ((argb shr 8) and 0xFF) / 255f
     val b = (argb and 0xFF) / 255f
     val max = maxOf(r, g, b)
     val min = minOf(r, g, b)
-    if (max - min < 0.08f) return "google_blue" // grey themes
+    if (max - min < 0.08f) return "google_gray" // grey themes
     val h = when (max) {
         r -> 60f * (((g - b) / (max - min)) % 6f)
         g -> 60f * ((b - r) / (max - min) + 2f)
         else -> 60f * ((r - g) / (max - min) + 4f)
     }.let { if (it < 0f) it + 360f else it }
-    return when {
-        h < 35f || h >= 300f -> "google"
-        h < 75f -> "google_yellow"
-        h < 185f -> "google_green"
-        else -> "google_blue"
-    }
+    return LogoHues.minByOrNull { val d = kotlin.math.abs(it.second - h); minOf(d, 360f - d) }!!.first
 }
 
 private val logoCache = HashMap<String, ImageBitmap>()

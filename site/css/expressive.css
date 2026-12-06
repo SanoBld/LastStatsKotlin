@@ -699,7 +699,7 @@ html:not(.gsap-on) .project-page-header .reveal:not(.back-link) { opacity: 1 !im
   background: color-mix(in srgb, var(--md-primary) 14%, var(--md-surface-container-high));
   border: 2px solid color-mix(in srgb, var(--md-primary) 55%, transparent); box-sizing: border-box;
 }
-.project-logo svg { position: relative; z-index: 1; }
+.project-logo svg, .project-logo img { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
   .project-hero-grid::after, .project-hero-grid::before { animation: none !important; }
 }
