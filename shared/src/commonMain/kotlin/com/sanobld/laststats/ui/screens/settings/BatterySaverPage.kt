@@ -59,6 +59,7 @@ fun BatterySaverPage(nav: NavController) {
     val system by settings.collectAsState(Prefs.ecoModeSystem)
     val auto by settings.collectAsState(Prefs.ecoModeAuto)
     val saved by settings.collectAsState(Prefs.ecoModeThreshold)
+    val animLevel by settings.collectAsState(Prefs.animLevel)
     var drag by remember { mutableStateOf<Int?>(null) }
     val threshold = drag ?: saved
 
@@ -111,6 +112,33 @@ fun BatterySaverPage(nav: NavController) {
                 )
             }
         }
+
+        SettingsSection(tx("anim_sec")) {
+            row {
+                SettingChoiceRow(
+                    icon = Icons.Rounded.Animation,
+                    title = tx("anim_t"),
+                    description = when (animLevel) {
+                        2 -> tx("anim_none_s")
+                        1 -> tx("anim_reduce_s")
+                        else -> tx("anim_full_s")
+                    },
+                    options = listOf(
+                        ChoiceOption("0", tx("anim_full")),
+                        ChoiceOption("1", tx("anim_reduce")),
+                        ChoiceOption("2", tx("anim_none")),
+                    ),
+                    value = animLevel.toString(),
+                    onChanged = { settings.put(Prefs.animLevel, it.toIntOrNull() ?: 0) },
+                )
+            }
+        }
+        Text(
+            tx("anim_perf_note"),
+            modifier = Modifier.padding(horizontal = 16.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         SettingsSection(tx("eco_chg")) {
             row { SettingTile(title = tx("eco_chg1"), icon = Icons.Rounded.ScreenRotationAlt) }

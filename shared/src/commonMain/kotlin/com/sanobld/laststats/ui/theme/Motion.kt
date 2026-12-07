@@ -90,6 +90,9 @@ fun rememberLoop(durationMs: Int, enabled: Boolean = true): State<Float> {
     return anim.asState()
 }
 
+/** True when animations are turned off completely: every change shows at once. */
+val LocalNoAnimations = staticCompositionLocalOf { false }
+
 /** Soft blur allowed: setting on, eco mode off. */
 val LocalBlurEnabled = staticCompositionLocalOf { true }
 

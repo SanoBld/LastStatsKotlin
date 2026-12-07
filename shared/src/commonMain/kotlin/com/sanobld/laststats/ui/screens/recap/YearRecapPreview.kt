@@ -11,6 +11,7 @@ import com.sanobld.laststats.core.path
 import com.sanobld.laststats.core.text
 import com.sanobld.laststats.data.remote.ApiHttp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 
 /**
@@ -292,9 +293,59 @@ internal class YrPreview {
 
     private fun same(a: String, b: String) = a.trim().equals(b.trim(), ignoreCase = true)
 
+    /** Letters and digits only, lower case, accents removed, so spellings compare alike. */
+    private fun norm(x: String): String {
+        val d = x.lowercase()
+            .replace('é', 'e').replace('è', 'e').replace('ê', 'e').replace('ë', 'e')
+            .replace('à', 'a').replace('â', 'a').replace('ä', 'a').replace('î', 'i').replace('ï', 'i')
+            .replace('ô', 'o').replace('ö', 'o').replace('ù', 'u').replace('û', 'u').replace('ü', 'u')
+            .replace('ç', 'c').replace('ñ', 'n')
+        return d.filter { it.isLetterOrDigit() }
+    }
+
+    /** Same artist, even when one side adds "feat." names or writes the separator differently. */
+    private fun sameArtist(found: String, wanted: String): Boolean {
+        val a = norm(found)
+        val b = norm(wanted)
+        if (a.isEmpty() || b.isEmpty()) return false
+        return a == b || a.contains(b) || b.contains(a)
+    }
+
+    /** Deezer allows about 50 requests per 5 s: requests go one at a time, ~130 ms apart. */
+    private val gate = kotlinx.coroutines.sync.Mutex()
+    private var lastCallMs = 0L
+
+    /**
+     * Asks Deezer. Throws when the answer is not usable (network, quota, server error), so the
+     * caller does NOT remember "no preview" for a song that only failed to load this time.
+     */
     private suspend fun get(host: String, path: String, query: Map<String, String>): JsonElement? {
-        val res = ApiHttp.get(ApiHttp.url(host, path, query), timeoutMs = 6_000)
-        return if (res.status == 200) parseJson(res.text) else null
+        var lastError: Exception? = null
+        for (attempt in 0 until 3) {
+            try {
+                val res = gate.withLock {
+                    val wait = 130L - (nowMs() - lastCallMs)
+                    if (wait > 0) kotlinx.coroutines.delay(wait)
+                    try {
+                        ApiHttp.get(ApiHttp.url(host, path, query), timeoutMs = 8_000)
+                    } finally {
+                        lastCallMs = nowMs()
+                    }
+                }
+                if (res.status == 404) return null
+                if (res.status != 200) throw IllegalStateException("Deezer ${res.status}")
+                val json = parseJson(res.text)
+                // Deezer answers 200 with an "error" object when the quota is used up
+                if (json.path("error").path("code").text().isNotEmpty()) throw IllegalStateException("Deezer quota")
+                return json
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+                kotlinx.coroutines.delay(700L * (attempt + 1))
+            }
+        }
+        throw lastError ?: IllegalStateException("Deezer")
     }
 
     private fun pick(list: List<JsonElement>, artist: String? = null): PvRes? {
@@ -302,7 +353,7 @@ internal class YrPreview {
             val preview = t.path("preview").text()
             if (preview.isEmpty()) continue
             val an = t.path("artist", "name").text()
-            if (artist.isNullOrEmpty() || same(an, artist)) {
+            if (artist.isNullOrEmpty() || sameArtist(an, artist)) {
                 return PvRes(preview, "${t.path("title").text()} — $an", t.path("album", "cover_medium").text())
             }
         }
@@ -313,6 +364,8 @@ internal class YrPreview {
         val key = "${q.type}|${q.artist}|${q.name}"
         if (cache.containsKey(key)) return cache[key]
         var res: PvRes? = null
+        // True when Deezer really answered "nothing": only then the result is remembered
+        var definitive = true
         try {
             when (q.type) {
                 "tracks" -> {
@@ -323,24 +376,25 @@ internal class YrPreview {
                     )
                     if (res == null) {
                         res = pick(
-                            get("api.deezer.com", "/search", mapOf("q" to "${q.artist} ${q.name}", "limit" to "8"))
+                            get("api.deezer.com", "/search", mapOf("q" to "${q.artist} ${q.name}", "limit" to "10"))
                                 .path("data").asItems(),
                             q.artist,
                         )
                     }
-                }
-                "artists" -> {
-                    val arts = get("api.deezer.com", "/search/artist", mapOf("q" to q.name, "limit" to "5")).path("data").asItems()
-                    val a = arts.firstOrNull { same(it.path("name").text(), q.name) }
-                    if (a != null) {
-                        res = pick(
-                            get("api.deezer.com", "/artist/${a.path("id").text()}/top", mapOf("limit" to "10")).path("data").asItems(),
-                        )
+                    if (res == null) {
+                        // Title only: some tracks are filed under another artist spelling
+                        val wanted = norm(q.name)
+                        val list = get("api.deezer.com", "/search", mapOf("q" to "track:\"${q.name}\"", "limit" to "15"))
+                            .path("data").asItems()
+                        res = pick(list.filter { val t = norm(it.path("title").text()); t == wanted || t.startsWith(wanted) }, q.artist)
                     }
+                    // Last resort: a top song of the same artist (its real title is shown)
+                    if (res == null) res = artistTop(q.artist)
                 }
+                "artists" -> res = artistTop(q.name)
                 else -> {
-                    val als = get("api.deezer.com", "/search/album", mapOf("q" to "${q.artist} ${q.name}", "limit" to "3")).path("data").asItems()
-                    val a = als.firstOrNull { same(it.path("artist", "name").text(), q.artist) }
+                    val als = get("api.deezer.com", "/search/album", mapOf("q" to "${q.artist} ${q.name}", "limit" to "5")).path("data").asItems()
+                    val a = als.firstOrNull { sameArtist(it.path("artist", "name").text(), q.artist) }
                     if (a != null) {
                         val tracks = get("api.deezer.com", "/album/${a.path("id").text()}/tracks", mapOf("limit" to "10")).path("data").asItems()
                         for (t in tracks) {
@@ -351,14 +405,23 @@ internal class YrPreview {
                             }
                         }
                     }
+                    if (res == null) res = artistTop(q.artist)
                 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // No preview for this slide.
+            // Network or quota problem: not remembered, so the slide itself asks again later
+            definitive = false
         }
-        cache[key] = res
+        if (res != null || definitive) cache[key] = res
         return res
+    }
+
+    /** A top song with a preview of the artist [name] (null when Deezer has none). */
+    private suspend fun artistTop(name: String): PvRes? {
+        val arts = get("api.deezer.com", "/search/artist", mapOf("q" to name, "limit" to "5")).path("data").asItems()
+        val a = arts.firstOrNull { sameArtist(it.path("name").text(), name) } ?: return null
+        return pick(get("api.deezer.com", "/artist/${a.path("id").text()}/top", mapOf("limit" to "15")).path("data").asItems())
     }
 }

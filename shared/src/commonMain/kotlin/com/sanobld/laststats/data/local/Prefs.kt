@@ -82,6 +82,9 @@ object Prefs {
     val ecoModeThreshold = IntPref("ls_eco_mode_threshold", 20)
     val ecoModeSystem = BoolPref("ls_eco_mode_system", false)
 
+    /** Animations: 0 full, 1 reduced (short fades, no loops or blur), 2 none (everything appears at once). */
+    val animLevel = IntPref("ls_anim_level", 0)
+
     // ── Dashboard ────────────────────────────────────────────────────────────
     val showNowPlaying = BoolPref("ls_show_nowplay", true)
     val showRecent = BoolPref("ls_show_recent", true)

@@ -113,11 +113,16 @@ fun LastStatsTheme(content: @Composable () -> Unit) {
     val blurSetting by settings.collectAsState(Prefs.motionBlur)
     val eco by state.ecoModeActive.collectFlowAsState()
     val customFamily by CustomFontStore.family.collectFlowAsState()
+    val animLevel by settings.collectAsState(Prefs.animLevel)
     val systemAnimsOff by rememberSystemAnimationsDisabled()
 
     val dark = isDarkFor(mode, isSystemInDarkTheme())
     val motionScheme = remember { androidx.compose.material3.MotionScheme.expressive() }
-    val scheme = animatedScheme(resolveColorScheme(dark), motionScheme.defaultEffectsSpec())
+    val noAnims = animLevel >= 2
+    val target = resolveColorScheme(dark)
+    // No animations: the colours change at once (no tween of the whole scheme on every change)
+    val animated = animatedScheme(target, motionScheme.defaultEffectsSpec())
+    val scheme = if (noAnims) target else animated
     val expressiveFonts = rememberExpressiveFonts()
     val typography = remember(fontKey, customFamily, expressiveFonts) {
         appTypography(
@@ -125,8 +130,8 @@ fun LastStatsTheme(content: @Composable () -> Unit) {
             if (fontKey == FontCatalog.DEFAULT_KEY) expressiveFonts else null,
         )
     }
-    val reduced = systemAnimsOff || eco
-    val blurOn = blurSetting && !eco
+    val reduced = systemAnimsOff || eco || animLevel >= 1
+    val blurOn = blurSetting && !eco && animLevel == 0
 
     // Material 3 Expressive, as Metrolist: expressive motion scheme (springs) for every component.
     androidx.compose.material3.MaterialExpressiveTheme(
@@ -139,6 +144,7 @@ fun LastStatsTheme(content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalIsDarkTheme provides dark,
             LocalReducedMotion provides reduced,
+            com.sanobld.laststats.ui.theme.LocalNoAnimations provides noAnims,
             LocalBlurEnabled provides blurOn,
             LocalIndication provides indication,
         ) {

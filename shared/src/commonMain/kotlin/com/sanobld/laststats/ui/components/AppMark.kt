@@ -10,6 +10,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import com.sanobld.laststats.core.IoDispatcher
@@ -87,3 +88,29 @@ fun AppMark(size: Dp, modifier: Modifier = Modifier, key: String? = null, tint: 
         }
     }
 }
+
+/**
+ * The LastStats logo in ONE flat colour (three rounded bars and a dot), drawn in code so it stays
+ * sharp at any size. Use [monoMarkColor] to get black or white from the background behind it.
+ */
+@Composable
+fun MonoMark(size: Dp, color: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.size(size)) {
+        val k = this.size.minDimension / 192f
+        fun pill(l: Float, t: Float, r: Float, b: Float) {
+            val rad = (r - l) / 2f * k
+            drawRoundRect(
+                color, topLeft = androidx.compose.ui.geometry.Offset(l * k, t * k),
+                size = androidx.compose.ui.geometry.Size((r - l) * k, (b - t) * k),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(rad, rad),
+            )
+        }
+        pill(82f, 22f, 110f, 134f) // tall bar
+        pill(45f, 47f, 73f, 108f) // left bar
+        pill(119f, 54f, 147f, 101f) // right bar
+        drawCircle(color, radius = 14f * k, center = androidx.compose.ui.geometry.Offset(96f * k, 156f * k)) // dot
+    }
+}
+
+/** Black on a light background, white on a dark one. */
+fun monoMarkColor(background: Color): Color = if (background.luminance() > 0.5f) Color.Black else Color.White

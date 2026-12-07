@@ -121,6 +121,7 @@ private fun MainHost() {
 @Composable
 private fun PageStack(nav: NavController) {
     val reduced = LocalReducedMotion.current
+    val none = com.sanobld.laststats.ui.theme.LocalNoAnimations.current
     val blurOn = com.sanobld.laststats.ui.theme.LocalBlurEnabled.current && !reduced
     val density = androidx.compose.ui.platform.LocalDensity.current
     val cover = nav.coverIndex
@@ -136,12 +137,12 @@ private fun PageStack(nav: NavController) {
             LaunchedEffect(entry.closing) {
                 val linear = androidx.compose.animation.core.LinearEasing
                 if (!entry.closing) {
-                    val ms = if (reduced) 200 else if (entry.rise) 480 else 450
+                    val ms = if (none) 1 else if (reduced) 200 else if (entry.rise) 480 else 450
                     entry.raw.animateTo(1f, androidx.compose.animation.core.tween((ms * (1f - entry.raw.value)).toInt().coerceAtLeast(1), easing = linear))
                     entry.settled = true
                 } else {
                     entry.settled = false
-                    val ms = if (reduced) 150 else if (entry.rise) 380 else 350
+                    val ms = if (none) 1 else if (reduced) 150 else if (entry.rise) 380 else 350
                     entry.raw.animateTo(0f, androidx.compose.animation.core.tween((ms * entry.raw.value).toInt().coerceAtLeast(1), easing = linear))
                     nav.remove(entry.id)
                 }
