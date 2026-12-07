@@ -1,5 +1,8 @@
 package com.sanobld.laststats.ui.screens.recap
 
+import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Person
@@ -642,10 +645,14 @@ internal fun buildYearSlides(
                 Label(s, tx("yr_friends_h"))
                 Spacer(Modifier.height(10.dp))
                 YrBlurTitle(rankLine, TextStyle(color = s.primary, fontSize = 28.sp, fontWeight = FontWeight.Black), delayMs = 250)
-                Spacer(Modifier.height(20.dp))
-                shown.forEachIndexed { i, r ->
-                    YrReveal(700 + i * 180, modifier = Modifier.fillMaxWidth()) {
-                        FriendBar(s, r, maxT, 900 + i * 180, rows.indexOf(r) + 1)
+                Spacer(Modifier.height(22.dp))
+                // Podium for the top 3, then the others as bars (you are always shown)
+                FriendPodium(s, rows.take(3), maxT)
+                val rest = shown.filter { rows.indexOf(it) >= 3 }
+                if (rest.isNotEmpty()) Spacer(Modifier.height(14.dp))
+                rest.forEachIndexed { i, r ->
+                    YrReveal(1300 + i * 150, modifier = Modifier.fillMaxWidth()) {
+                        FriendBar(s, r, maxT, 1400 + i * 150, rows.indexOf(r) + 1)
                     }
                 }
             }
@@ -761,6 +768,62 @@ private fun CtxTrack(s: ColorScheme, label: String, r: RankedEntry) {
                     if (r.artist.isEmpty()) plays else "${r.artist} · $plays",
                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = yrSoft(s), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FriendPodium(s: ColorScheme, top: List<YearFriendTotal>, maxT: Int) {
+    // Visual order 2 - 1 - 3: the winner is in the middle and the highest
+    val order = listOf(1, 0, 2).filter { it < top.size }
+    val heights = listOf(150, 112, 84)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+        for (idx in order) {
+            val r = top[idx]
+            val me = r.name.isEmpty()
+            val name = if (me) tx("yr_you") else r.name
+            val f = if (maxT == 0) 0f else r.total.toFloat() / maxT
+            val skip = LocalYrInstant.current
+            val p = remember(f) { Animatable(if (skip) 1f else 0f) }
+            LaunchedEffect(f) { if (p.value != 1f) p.animateTo(1f, tween(900 + idx * 200, easing = EaseOutCubic)) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                YrReveal(500 + idx * 220) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(contentAlignment = Alignment.BottomEnd) {
+                            Box(
+                                Modifier.clip(CircleShape)
+                                    .background(if (me) s.primary else Color.Transparent)
+                                    .padding(if (me) 3.dp else 0.dp),
+                            ) { YrAvatar(r.image, name, if (idx == 0) 64.dp else 52.dp) }
+                            Box(
+                                Modifier.size(22.dp).clip(CircleShape).background(if (idx == 0) s.primary else s.secondaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("${idx + 1}", color = if (idx == 0) s.onPrimary else s.onSecondaryContainer, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            name, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                            color = s.onPrimaryContainer, fontSize = 13.sp, fontWeight = if (me) FontWeight.Black else FontWeight.Bold,
+                        )
+                        YrCountUp(
+                            r.total, TextStyle(color = if (me) s.primary else yrSoft(s), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold),
+                            delayMs = 700 + idx * 220, durationMs = 1100,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+                }
+                // Step of the podium: its height follows the rank, its colour the share of the leader
+                Box(
+                    Modifier.fillMaxWidth().height((heights[idx] * p.value).dp.coerceAtLeast(8.dp))
+                        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 6.dp, bottomEnd = 6.dp))
+                        .background(if (me) s.primary else s.primary.copy(alpha = 0.18f + 0.3f * f)),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    if (idx == 0) Text("\uD83D\uDC51", Modifier.padding(top = 10.dp), fontSize = 22.sp)
+                }
             }
         }
     }

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sanobld.laststats.AppContainer
+import com.sanobld.laststats.core.L
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.local.Prefs
 import com.sanobld.laststats.data.local.collectAsState
@@ -207,10 +208,10 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
                     M3Chip(tx("ap_harmony_$k"), harmony == k, { backup.save(); settings.put(Prefs.colorHarmony, k) })
                 }
             }
-            SheetTitle(tx("settings_theme"))
+            SheetTitle(L.settingsTheme)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                M3Chip(tx("settings_theme_light"), theme == "light", { backup.save(); settings.put(Prefs.theme, "light") }, icon = Icons.Rounded.LightMode)
-                M3Chip(tx("settings_theme_dark"), theme != "light", { backup.save(); settings.put(Prefs.theme, "dark") }, icon = Icons.Rounded.DarkMode)
+                M3Chip(L.settingsThemeLight, theme == "light", { backup.save(); settings.put(Prefs.theme, "light") }, icon = Icons.Rounded.LightMode)
+                M3Chip(L.settingsThemeDark, theme != "light", { backup.save(); settings.put(Prefs.theme, "dark") }, icon = Icons.Rounded.DarkMode)
             }
             SheetTitle(tx("shape_title"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

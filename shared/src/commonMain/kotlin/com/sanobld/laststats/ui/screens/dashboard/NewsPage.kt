@@ -201,6 +201,16 @@ fun NewsPage(
         for (n in loaded) translationCache["$lang|${n.id}"]?.let { translated[n.id] = it }
     }
 
+    // Release notes of the update are in English: translated like the news
+    var updateNotes by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(translate, update?.version, lang) {
+        val u = update
+        if (!translate || u == null || u.notes.isBlank()) { updateNotes = null; return@LaunchedEffect }
+        val k = "$lang|update|${u.version}"
+        updateNotes = translationCache[k]?.second ?: TranslationService.translate(u.notes, lang).ifEmpty { u.notes }
+            .also { translationCache[k] = "" to it }
+    }
+
     fun shown(n: NewsItem): NewsItem {
         if (!translate) return n
         val t = translated[n.id] ?: return n
@@ -324,7 +334,7 @@ fun NewsPage(
             } else {
                 val rows = buildList {
                     if (update != null && type == null && range == null && query.isEmpty()) {
-                        add(Triple("update", update.toDetail(), true))
+                        add(Triple("update", update.toDetail().let { d -> updateNotes?.let { d + ("body" to it) } ?: d }, true))
                     }
                     for (n in filtered) add(Triple(n.id, n.toDetail(), n.id !in read))
                 }
@@ -410,7 +420,7 @@ private fun NewsTile(index: Int, count: Int, detail: Map<String, String>, unread
                         .padding(horizontal = 10.dp, vertical = 3.dp),
                 ) {
                     Text(
-                        type.uppercase(), color = color, style = MaterialTheme.typography.labelSmall,
+                        typeLabel(type).uppercase(), color = color, style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
                     )
                 }

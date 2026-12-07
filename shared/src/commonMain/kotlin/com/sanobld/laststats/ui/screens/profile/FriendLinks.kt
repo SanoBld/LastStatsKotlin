@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sanobld.laststats.core.DataSource
+import com.sanobld.laststats.core.L
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.repository.FriendsRepository
 
@@ -83,6 +84,6 @@ fun FriendLinkDialog(username: String, onDone: () -> Unit) {
                 }
             }
         },
-        dismissButton = { TextButton(onDone) { Text(tx("common_cancel")) } },
+        dismissButton = { TextButton(onDone) { Text(L.commonCancel) } },
     )
 }

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sanobld.laststats.core.DataSource
 import com.sanobld.laststats.data.local.Prefs
+import com.sanobld.laststats.core.L
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.remote.MotionArtworkService
 import com.sanobld.laststats.data.remote.SpotifyCanvasService
@@ -216,7 +217,7 @@ fun ConnectionsPage(nav: NavController, username: String) {
                         M3Overlay.toast(tx("conn_other_off_done"))
                     }) { Text(tx("conn_disconnect")) }
                 },
-                dismissButton = { androidx.compose.material3.TextButton({ askOff = false }) { Text(tx("common_cancel")) } },
+                dismissButton = { androidx.compose.material3.TextButton({ askOff = false }) { Text(L.commonCancel) } },
             )
         }
 

@@ -431,8 +431,9 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
         val colourReq = cur?.bg
         LaunchedEffect(started, ready, year, colourReq, coverColours) {
             when {
-                !started || !ready -> onSeed(yearSeed(year))
+                // A colour chosen in the style sheet wins over the year colour
                 !coverColours -> onSeed(null)
+                !started || !ready -> onSeed(yearSeed(year))
                 colourReq != null -> {
                     val url = yrResolveUrl(colourReq.type, colourReq.name, colourReq.artist)
                     com.sanobld.laststats.ui.theme.ArtworkColor.seedOf(url)?.let { onSeed(it) }

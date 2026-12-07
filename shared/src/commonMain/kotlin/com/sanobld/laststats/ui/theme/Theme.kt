@@ -66,7 +66,7 @@ private fun resolveColorScheme(dark: Boolean): ColorScheme {
         dark, system, accentKey, accentDarkKey, useDayNight, useHours, dayStart, nightStart,
         useDynamic, useNowPlaying, oled, harmony, override, if (useHours) tick else 0,
     ) {
-        val accent = override ?: accentFromString(accentKey)
+        val accent = (if (useNowPlaying) override else null) ?: accentFromString(accentKey)
         val accentNight = if (accentDarkKey.isNotEmpty()) accentFromString(accentDarkKey) else accentFromString(accentKey)
         val nightNow = useHours && isNightByHour(dayStart, nightStart, currentHour())
         val music = useNowPlaying && !useDynamic
