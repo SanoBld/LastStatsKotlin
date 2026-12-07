@@ -1,5 +1,14 @@
 package com.sanobld.laststats.ui.screens.recap
 
+import com.sanobld.laststats.ui.components.SegmentedToggle
+import com.sanobld.laststats.data.local.CustomFontStore
+import androidx.compose.runtime.collectAsState as collectFlowAsState
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -143,8 +152,9 @@ private val Swatches = listOf(
     "#7C3AED", "#6366F1", "#1D4ED8", "#0EA5E9", "#14B8A6", "#16A34A", "#EAB308", "#F97316", "#E11D48", "#EC4899",
 )
 private val Harmonies = listOf("mono", "tinted", "classic", "vivid", "soft")
+private val ThemeModes = listOf("system", "light", "dark")
 
-/** Colour, harmony, theme, shape and font, for the look of the share image. Changes are undone when the recap closes. */
+/** Look of the share image: a live preview, then colour, style, theme, shape and font. Changes are undone when the recap closes. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
@@ -155,10 +165,10 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
     val theme by settings.collectAsState(Prefs.theme)
     val shape by settings.collectAsState(Prefs.imageShape)
     val font by settings.collectAsState(Prefs.appFont)
-
     val coverColours by settings.collectAsState(Prefs.yearCoverColours)
+    val customFamily by CustomFontStore.family.collectFlowAsState()
 
-    // Half open and without a dark veil: the card stays visible above the sheet and shows each change live
+    // Half open and without a dark veil: the card stays visible above the sheet
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
@@ -166,16 +176,40 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(tx("yr_style"), Modifier.weight(1f), color = sc.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                // Puts the look of the app back as it was before the first change
-                if (backup.dirty) M3Chip(tx("yr_style_reset"), false, { backup.restore() }, icon = Icons.Rounded.Restore, compact = true)
+                Text(tx("yr_style"), Modifier.weight(1f), color = sc.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                if (backup.dirty) {
+                    M3Chip(tx("yr_style_reset"), false, { backup.restore() }, icon = Icons.Rounded.Restore, compact = true)
+                    Spacer(Modifier.width(4.dp))
+                }
+                TextButton(onClick = onDismiss) { Text(tx("yr_style_done"), fontWeight = FontWeight.Bold) }
             }
-            SheetTitle(tx("yr_accent_t"))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // The story follows the colours of each cover by default. Choosing a colour below turns that off, so it needs a way back.
+
+            // Live preview: follows the colour, shape, theme and font chosen below
+            Row(
+                Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                    .background(sc.surfaceContainerHigh).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(60.dp).clip(resolveImageShape(shape, 0)).background(sc.primary),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Aa", color = sc.onPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black) }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Aa Bb Cc 123", color = sc.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.fillMaxWidth(0.7f).height(8.dp).clip(CircleShape).background(sc.primary))
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.fillMaxWidth(0.45f).height(8.dp).clip(CircleShape).background(sc.primary.copy(alpha = 0.35f)))
+                }
+            }
+
+            StyleTitle(tx("yr_accent_t"))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                // The story follows the colours of each cover by default; choosing a colour turns that off
                 M3Chip(
                     tx("yr_cover_colours"), coverColours,
                     { backup.save(); settings.put(Prefs.yearCoverColours, true) },
@@ -183,63 +217,75 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
                 )
                 for (hex in Swatches) {
                     val c = Color(0xFF000000L.toInt() or hex.substring(1).toLong(16).toInt())
+                    val on = !coverColours && accent.equals(hex, true)
                     Box(
                         Modifier.size(40.dp).clip(CircleShape).background(c)
-                            .border(
-                                BorderStroke(3.dp, if (!coverColours && accent.equals(hex, true)) sc.onSurface else Color.Transparent),
-                                CircleShape,
-                            )
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                            .border(BorderStroke(3.dp, if (on) sc.onSurface else Color.Transparent), CircleShape)
+                            .clickable {
                                 backup.save()
                                 settings.put(Prefs.useDynamicColor, false)
                                 settings.put(Prefs.useNowPlayingColor, false)
                                 settings.put(Prefs.artworkColorTheme, false)
                                 settings.put(Prefs.useDayNightAccent, false)
-                                // The story follows the cover colours by default: a chosen colour turns that off
                                 settings.put(Prefs.yearCoverColours, false)
                                 settings.put(Prefs.accent, hex)
                             },
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) { if (on) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = Color.White) }
                 }
             }
-            SheetTitle(tx("ap_harmony_title"))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
+            StyleTitle(tx("ap_harmony_title"))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (k in Harmonies) {
                     M3Chip(tx("ap_harmony_$k"), harmony == k, { backup.save(); settings.put(Prefs.colorHarmony, k) })
                 }
             }
-            SheetTitle(L.settingsTheme)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                M3Chip(L.settingsThemeLight, theme == "light", { backup.save(); settings.put(Prefs.theme, "light") }, icon = Icons.Rounded.LightMode)
-                M3Chip(L.settingsThemeDark, theme != "light", { backup.save(); settings.put(Prefs.theme, "dark") }, icon = Icons.Rounded.DarkMode)
-            }
-            SheetTitle(tx("shape_title"))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+            StyleTitle(L.settingsTheme)
+            SegmentedToggle(
+                selectedIndex = ThemeModes.indexOf(theme).coerceAtLeast(0),
+                labels = listOf(L.settingsThemeAuto, L.settingsThemeLight, L.settingsThemeDark),
+                modifier = Modifier.fillMaxWidth(),
+                icons = listOf(Icons.Rounded.BrightnessAuto, Icons.Rounded.LightMode, Icons.Rounded.DarkMode),
+                onSelected = { i -> backup.save(); settings.put(Prefs.theme, ThemeModes[i]) },
+            )
+
+            StyleTitle(tx("shape_title"))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 val modes = listOf("mix") + (0 until ImageShapeCount).map { "shape:$it" }
-                for (m in modes) {
+                for ((n, m) in modes.withIndex()) {
                     val on = shape == m
-                    val bg = if (on) sc.primary else sc.secondaryContainer
-                    val s = if (m == "mix") CircleShape else resolveImageShape(m, 0)
                     Box(
-                        Modifier.size(44.dp).clip(s).background(bg)
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                backup.save()
-                                settings.put(Prefs.imageShape, m)
-                            },
+                        Modifier.size(48.dp).clip(if (m == "mix") CircleShape else resolveImageShape(m, 0))
+                            .background(if (on) sc.primary else sc.secondaryContainer)
+                            .clickable { backup.save(); settings.put(Prefs.imageShape, m) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (m == "mix") Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(20.dp), tint = if (on) sc.onPrimary else sc.onSecondaryContainer)
+                        if (m == "mix") Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(22.dp), tint = if (on) sc.onPrimary else sc.onSecondaryContainer)
+                        else if (on) Icon(Icons.Rounded.Check, null, Modifier.size(22.dp), tint = sc.onPrimary)
                     }
                 }
             }
-            SheetTitle(tx("txt_font"))
+
+            StyleTitle(tx("txt_font"))
+            // Each font is shown in its own letters
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (o in FontCatalog.options) {
-                    M3Chip(
-                        if (o.key.isEmpty()) tx("txt_font_def") else o.label,
-                        font == o.key,
-                        { backup.save(); settings.put(Prefs.appFont, o.key) },
-                    )
+                    val on = font == o.key
+                    Box(
+                        Modifier.clip(RoundedCornerShape(16.dp))
+                            .background(if (on) sc.primaryContainer else sc.surfaceContainerHighest)
+                            .clickable { backup.save(); settings.put(Prefs.appFont, o.key) }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            if (o.key.isEmpty()) tx("txt_font_def") else o.label,
+                            fontFamily = FontCatalog.familyFor(o.key, customFamily),
+                            color = if (on) sc.onPrimaryContainer else sc.onSurface,
+                            fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -247,9 +293,9 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SheetTitle(t: String) {
+private fun StyleTitle(t: String) {
     Text(
-        t, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
-        modifier = Modifier.padding(top = 18.dp, bottom = 10.dp),
+        t, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+        modifier = Modifier.padding(top = 20.dp, bottom = 10.dp),
     )
 }

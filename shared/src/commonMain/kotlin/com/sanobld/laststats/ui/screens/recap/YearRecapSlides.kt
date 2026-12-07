@@ -1,5 +1,7 @@
 package com.sanobld.laststats.ui.screens.recap
 
+import com.sanobld.laststats.ui.components.M3NetImage
+import com.sanobld.laststats.core.L
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.CircleShape
@@ -775,54 +777,56 @@ private fun CtxTrack(s: ColorScheme, label: String, r: RankedEntry) {
 
 @Composable
 private fun FriendPodium(s: ColorScheme, top: List<YearFriendTotal>, maxT: Int) {
-    // Visual order 2 - 1 - 3: the winner is in the middle and the highest
+    // Same podium as the rankings page: 2 - 1 - 3, shaped pictures, rank badge, step with the rank inside
     val order = listOf(1, 0, 2).filter { it < top.size }
-    val heights = listOf(150, 112, 84)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-        for (idx in order) {
-            val r = top[idx]
+    val heights = listOf(96.dp, 128.dp, 78.dp)
+    val sizes = listOf(56.dp, 68.dp, 48.dp)
+    val shapes = listOf(0, 2, 7)
+    val bars = listOf(s.primary, s.secondaryContainer, s.tertiaryContainer)
+    val barsOn = listOf(s.onPrimary, s.onSecondaryContainer, s.onTertiaryContainer)
+    val skip = LocalYrInstant.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        for ((col, di) in order.withIndex()) {
+            val r = top[di]
             val me = r.name.isEmpty()
             val name = if (me) tx("yr_you") else r.name
-            val f = if (maxT == 0) 0f else r.total.toFloat() / maxT
-            val skip = LocalYrInstant.current
-            val p = remember(f) { Animatable(if (skip) 1f else 0f) }
-            LaunchedEffect(f) { if (p.value != 1f) p.animateTo(1f, tween(900 + idx * 200, easing = EaseOutCubic)) }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                YrReveal(500 + idx * 220) {
+            val pos = listOf(1, 0, 2).indexOf(di)
+            val h = remember { Animatable(if (skip) 1f else 0f) }
+            LaunchedEffect(Unit) { if (h.value != 1f) h.animateTo(1f, tween(650 + col * 120, easing = EaseOutCubic)) }
+            Column(
+                Modifier.weight(1f).padding(horizontal = 5.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
+            ) {
+                YrReveal(300 + col * 150) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(contentAlignment = Alignment.BottomEnd) {
+                        Box {
+                            M3NetImage(url = r.image, size = sizes[pos], seed = name, shapeIndex = shapes[pos])
                             Box(
-                                Modifier.clip(CircleShape)
-                                    .background(if (me) s.primary else Color.Transparent)
-                                    .padding(if (me) 3.dp else 0.dp),
-                            ) { YrAvatar(r.image, name, if (idx == 0) 64.dp else 52.dp) }
-                            Box(
-                                Modifier.size(22.dp).clip(CircleShape).background(if (idx == 0) s.primary else s.secondaryContainer),
+                                Modifier.align(Alignment.BottomEnd).size(22.dp).background(s.surface, CircleShape).padding(2.dp)
+                                    .background(s.primary, CircleShape),
                                 contentAlignment = Alignment.Center,
-                            ) {
-                                Text("${idx + 1}", color = if (idx == 0) s.onPrimary else s.onSecondaryContainer, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                            }
+                            ) { Text("${di + 1}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = s.onPrimary) }
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             name, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                            color = s.onPrimaryContainer, fontSize = 13.sp, fontWeight = if (me) FontWeight.Black else FontWeight.Bold,
+                            color = if (me) s.primary else s.onPrimaryContainer, fontSize = 12.sp,
+                            fontWeight = if (me) FontWeight.Black else FontWeight.Bold,
                         )
-                        YrCountUp(
-                            r.total, TextStyle(color = if (me) s.primary else yrSoft(s), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold),
-                            delayMs = 700 + idx * 220, durationMs = 1100,
-                        )
-                        Spacer(Modifier.height(6.dp))
+                        Text("${yrFmt(r.total)} ${L.commonPlays}", color = yrSoft(s), fontSize = 10.sp, maxLines = 1)
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
-                // Step of the podium: its height follows the rank, its colour the share of the leader
                 Box(
-                    Modifier.fillMaxWidth().height((heights[idx] * p.value).dp.coerceAtLeast(8.dp))
-                        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 6.dp, bottomEnd = 6.dp))
-                        .background(if (me) s.primary else s.primary.copy(alpha = 0.18f + 0.3f * f)),
+                    Modifier.fillMaxWidth().height(heights[pos] * h.value)
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
+                        .background(bars[di]),
                     contentAlignment = Alignment.TopCenter,
                 ) {
-                    if (idx == 0) Text("\uD83D\uDC51", Modifier.padding(top = 10.dp), fontSize = 22.sp)
+                    Text(
+                        "${di + 1}", Modifier.padding(top = 10.dp).graphicsLayer { alpha = h.value.coerceIn(0f, 1f) },
+                        style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = barsOn[di],
+                    )
                 }
             }
         }

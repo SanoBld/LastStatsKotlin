@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.recap
 
+import androidx.compose.runtime.collectAsState as collectFlowAsState
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.foundation.pager.VerticalPager
@@ -173,8 +174,19 @@ fun YearRecapPage(nav: NavController) {
     val settings = AppContainer.instance.settings
     val harmony by settings.collectAsState(Prefs.colorHarmony)
     val oled by settings.collectAsState(Prefs.oledMode)
-    val dark = app.surface.luminance() < 0.5f
-    val target = remember(seed, dark, harmony, oled, app) {
+    // Theme and font are read here, so a change in the style sheet reaches the whole story at once
+    val themeMode by settings.collectAsState(Prefs.theme)
+    val fontKey by settings.collectAsState(Prefs.appFont)
+    val customFamily by com.sanobld.laststats.data.local.CustomFontStore.family.collectFlowAsState()
+    val expressiveFonts = com.sanobld.laststats.ui.theme.rememberExpressiveFonts()
+    val typography = remember(fontKey, customFamily, expressiveFonts) {
+        com.sanobld.laststats.ui.theme.appTypography(
+            com.sanobld.laststats.ui.theme.FontCatalog.familyFor(fontKey, customFamily),
+            if (fontKey == com.sanobld.laststats.ui.theme.FontCatalog.DEFAULT_KEY) expressiveFonts else null,
+        )
+    }
+    val dark = com.sanobld.laststats.ui.theme.isDarkFor(themeMode, androidx.compose.foundation.isSystemInDarkTheme())
+    val target = remember(seed, dark, harmony, oled, app, themeMode) {
         val sd = seed
         if (sd == null) app else {
             val sc = com.sanobld.laststats.ui.theme.buildAppScheme(sd, dark, harmony)
@@ -192,7 +204,7 @@ fun YearRecapPage(nav: NavController) {
         }
         shown = target
     }
-    MaterialTheme(colorScheme = shown, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+    MaterialTheme(colorScheme = shown, typography = typography, shapes = MaterialTheme.shapes) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides shown.onSurface) {
             YearRecapBody(nav) { seed = it }
         }
