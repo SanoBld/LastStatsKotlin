@@ -44,6 +44,7 @@ import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.local.ScrobblesStore
 import com.sanobld.laststats.data.model.Scrobble
 import com.sanobld.laststats.domain.HistoryMerge
+import com.sanobld.laststats.domain.PrefetchService
 import com.sanobld.laststats.ui.components.M3Overlay
 import com.sanobld.laststats.ui.navigation.NavController
 import kotlinx.coroutines.CancellationException
@@ -107,6 +108,8 @@ internal object MergeJob {
                 try {
                     val all = years.flatMap { it.missing }
                     if (all.isNotEmpty()) ScrobblesStore.addNew(all)
+                    // Saved top lists were counted without the other service
+                    PrefetchService.clearTopLists()
                     added = all.size
                     years.clear()
                 } catch (e: CancellationException) {
@@ -208,6 +211,7 @@ fun MergePage(nav: NavController) {
                                 val add = years.filter { it.picked }.flatMap { it.missing }
                                 ScrobblesStore.addNew(add)
                                 DataSource.setMerge(settings, true)
+                                PrefetchService.clearTopLists()
                                 MergeJob.reset()
                                 M3Overlay.toast(tx("merge_done", mapOf("n" to "${add.size}")))
                                 nav.pop()
