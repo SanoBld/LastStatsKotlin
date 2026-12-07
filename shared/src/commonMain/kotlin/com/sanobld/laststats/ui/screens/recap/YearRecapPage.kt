@@ -110,7 +110,6 @@ import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.local.Prefs
 import com.sanobld.laststats.data.local.ScrobblesStore
 import com.sanobld.laststats.data.local.collectAsState
-import com.sanobld.laststats.data.model.Period
 import com.sanobld.laststats.data.model.RankedEntry
 import com.sanobld.laststats.data.model.Scrobble
 import com.sanobld.laststats.data.model.YearFriends
@@ -322,20 +321,14 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
             data = result
             loading = false
             if (result.total > 0) {
-                val fr = YearFriendsLoader.load(service, year, result.topArtistNames, container.friendsLibrary.libraries.value, nowMs, tz)
+                val fr = YearFriendsLoader.load(
+                    service, year, result.topArtistNames, container.friendsLibrary.libraries.value, nowMs, tz,
+                    mineTracks = result.tracksAll,
+                )
                 friends = fr
-                val twin = fr?.twin
-                if (twin != null) {
-                    try {
-                        val top = service.getTopTracks(Period.Year, 1, 1, twin)
-                        val t = top.firstOrNull()
-                        if (t != null) twinTrack = RankedEntry(name = t.name, artist = t.artist, count = 1)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // No song for the twin slide cover.
-                    }
-                }
+                // The music of the "what links you" slide is a song that really links both of you
+                // (not the twin's own number one, which says nothing about you)
+                twinTrack = fr?.linkTrack
             }
         } catch (e: CancellationException) {
             throw e

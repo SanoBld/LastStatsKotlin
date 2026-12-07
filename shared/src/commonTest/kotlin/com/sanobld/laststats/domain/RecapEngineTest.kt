@@ -2,6 +2,8 @@ package com.sanobld.laststats.domain
 
 import com.sanobld.laststats.data.model.FriendLibrary
 import com.sanobld.laststats.data.model.LibraryItem
+import com.sanobld.laststats.data.model.RankedEntry
+import com.sanobld.laststats.data.model.YearFriendTotal
 import com.sanobld.laststats.data.model.RecapKind
 import com.sanobld.laststats.data.model.Scrobble
 import com.sanobld.laststats.data.model.Track
@@ -300,5 +302,63 @@ class RecapEngineTest {
         val (f2, t2) = RecapEngine.yearRangeSec(2024, now.toEpochMilliseconds(), utc)
         assertEquals(at("2024-01-01T00:00:00Z").epochSeconds, f2)
         assertEquals(now.epochSeconds + 60, t2)
+    }
+
+    @Test
+    fun twinMatchingIgnoresAccentsAndCase() {
+        val (twin, shared, count) = RecapEngine.findTwin(listOf("Beyoncé"), listOf("Bob"), mapOf("bob" to lib("beyonce")))
+        assertEquals("Bob", twin)
+        assertEquals(listOf("Beyoncé"), shared)
+        assertEquals(1, count)
+    }
+
+    @Test
+    fun twinTieGoesToTheFriendWhoSharesMyTopArtists() {
+        val libs = mapOf("bob" to lib("c"), "cat" to lib("a"))
+        val (twin, _, count) = RecapEngine.findTwin(listOf("A", "B", "C"), listOf("Bob", "Cat"), libs)
+        assertEquals("Cat", twin)
+        assertEquals(1, count)
+    }
+
+    private fun theirTracks(vararg t: Triple<String, String, Long>) =
+        t.map { LibraryItem(name = it.first, artist = it.second, playCount = it.third) }
+
+    @Test
+    fun linkTrackIsASongBothPlay() {
+        val mine = listOf(RankedEntry("Solo", "A", 50), RankedEntry("Duo", "B", 9), RankedEntry("Other", "B", 3))
+        val theirs = theirTracks(Triple("duo", "b", 100L), Triple("Other", "B", 1L))
+        val pick = RecapEngine.pickLinkTrack(mine, theirs, listOf("B"))!!
+        assertEquals("Duo", pick.entry.name)
+        assertTrue(pick.both)
+    }
+
+    @Test
+    fun linkTrackFallsBackToASharedArtist() {
+        val mine = listOf(RankedEntry("Solo", "A", 50))
+        val pick = RecapEngine.pickLinkTrack(mine, theirTracks(Triple("Zed", "A", 5L)), listOf("A"))!!
+        assertEquals("Solo", pick.entry.name)
+        assertTrue(!pick.both)
+        val theirsOnly = RecapEngine.pickLinkTrack(emptyList(), theirTracks(Triple("Zed", "A", 5L)), listOf("A"))!!
+        assertEquals("Zed", theirsOnly.entry.name)
+    }
+
+    @Test
+    fun linkTrackIsNullWhenNothingIsShared() {
+        assertNull(RecapEngine.pickLinkTrack(listOf(RankedEntry("Solo", "A", 5)), theirTracks(Triple("Zed", "Z", 5L)), emptyList()))
+    }
+
+    @Test
+    fun friendTreeKeepsTheMostActiveAndFriendsWithoutLibrary() {
+        val board = listOf(YearFriendTotal("low", 10), YearFriendTotal("top", 900), YearFriendTotal("mid", 400), YearFriendTotal("nolib", 300))
+        val libs = mapOf(
+            "top" to FriendLibrary(artists = listOf(LibraryItem(name = "A", playCount = 1)), tracks = theirTracks(Triple("Solo", "A", 9L))),
+            "mid" to lib("z"),
+        )
+        val tree = RecapEngine.friendTree(board, listOf("A"), listOf(RankedEntry("Solo", "A", 4)), libs, limit = 3)
+        assertEquals(listOf("top", "mid", "nolib"), tree.map { it.name })
+        assertEquals("Solo", tree[0].track)
+        assertTrue(tree[0].both)
+        assertEquals("", tree[1].track)
+        assertEquals("", tree[2].track)
     }
 }

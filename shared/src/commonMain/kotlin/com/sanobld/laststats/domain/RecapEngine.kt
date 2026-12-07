@@ -4,6 +4,8 @@ import com.sanobld.laststats.core.DataSource
 import com.sanobld.laststats.core.L
 import com.sanobld.laststats.data.local.DataCache
 import com.sanobld.laststats.data.model.FriendLibrary
+import com.sanobld.laststats.data.model.LibraryItem
+import com.sanobld.laststats.data.model.YearFriendLink
 import com.sanobld.laststats.data.model.Period
 import com.sanobld.laststats.data.model.RankedEntry
 import com.sanobld.laststats.data.model.RecapData
@@ -547,18 +549,84 @@ object RecapEngine {
         var twin: String? = null
         var shared: List<String> = emptyList()
         var best = 0
+        var bestRanks = Int.MAX_VALUE
         for (n in names) {
             val lib = libraries[n.lowercase()] ?: continue
-            val theirs = lib.artists.take(150).map { it.name.lowercase() }.toSet()
-            val common = mine.filter { theirs.contains(it.lowercase()) }
-            if (common.size > best) {
+            val common = commonArtists(mine, lib)
+            // Same count: the friend who shares the artists I play most wins
+            val ranks = common.sumOf { c -> mine.indexOf(c) }
+            if (common.size > best || (common.size == best && best > 0 && ranks < bestRanks)) {
                 best = common.size
+                bestRanks = ranks
                 twin = n
                 shared = common
             }
         }
         return Triple(twin, shared.take(6), best)
     }
+
+    /** Name without case, accents or punctuation: "Beyoncé" and "beyonce" are the same artist. */
+    private fun nameKey(s: String): String = LibraryMerge.alnum(s).ifEmpty { s.trim().lowercase() }
+
+    /** Artists of [mine] (most played first) that are also in the 150 most played of [lib]. */
+    fun commonArtists(mine: List<String>, lib: FriendLibrary): List<String> {
+        val theirs = lib.artists.take(150).map { nameKey(it.name) }.toSet()
+        return mine.filter { theirs.contains(nameKey(it)) }
+    }
+
+    /** A song that links two people. [both] is false when it only comes from an artist they share. */
+    class LinkPick(val entry: RankedEntry, val both: Boolean)
+
+    /**
+     * The song that links me to a friend. First choice: a song both of us play, the one I played most
+     * (my plays are capped by theirs, so a song they barely know loses). Else a song of mine by an artist we share,
+     * else a song of theirs by an artist we share. Null when nothing is shared.
+     * [mine] are my tracks of the year, [theirs] the saved library of the friend.
+     */
+    fun pickLinkTrack(mine: List<RankedEntry>, theirs: List<LibraryItem>, shared: List<String>): LinkPick? {
+        fun key(title: String, artist: String) = nameKey(title) + "\u0001" + nameKey(artist)
+        val theirCount = HashMap<String, Long>()
+        for (t in theirs) theirCount.putIfAbsent(key(t.name, t.artist), t.playCount)
+        var best: RankedEntry? = null
+        var bestScore = -1L
+        for (m in mine) {
+            val c = theirCount[key(m.name, m.artist)] ?: continue
+            val score = minOf(m.count.toLong(), c)
+            if (score > bestScore) {
+                best = m
+                bestScore = score
+            }
+        }
+        if (best != null) return LinkPick(best, true)
+        val keys = shared.map { nameKey(it) }.toSet()
+        if (keys.isEmpty()) return null
+        mine.firstOrNull { nameKey(it.artist) in keys }?.let { return LinkPick(it, false) }
+        theirs.firstOrNull { nameKey(it.artist) in keys }?.let {
+            return LinkPick(RankedEntry(name = it.name, artist = it.artist, count = 1), false)
+        }
+        return null
+    }
+
+    /**
+     * The friend tree: the [limit] friends with the most scrobbles this year, each with the song that links them to me.
+     * A friend whose library is not saved yet stays in the tree without a song.
+     */
+    fun friendTree(
+        board: List<YearFriendTotal>,
+        mine: List<String>,
+        mineTracks: List<RankedEntry>,
+        libraries: Map<String, FriendLibrary>,
+        limit: Int = 5,
+    ): List<YearFriendLink> =
+        board.sortedByDescending { it.total }.take(limit).map { b ->
+            val lib = libraries[b.name.lowercase()]
+            val shared = if (lib != null) commonArtists(mine, lib) else emptyList()
+            val pick = if (lib != null) pickLinkTrack(mineTracks, lib.tracks, shared) else null
+            YearFriendLink(
+                name = b.name, total = b.total, image = b.image,
+                track = pick?.entry?.name.orEmpty(), artist = pick?.entry?.artist.orEmpty(), both = pick?.both == true,
+            )
+        }
 
     /** Unix second range of a year: from January 1st to now (current year) or to the next January 1st. */
     fun yearRangeSec(year: Int, nowMs: Long, tz: TimeZone): Pair<Long, Long> {
@@ -709,6 +777,7 @@ object YearFriendsLoader {
         libraries: Map<String, FriendLibrary>,
         nowMs: Long = kotlinx.datetime.Clock.System.now().toEpochMilliseconds(),
         tz: TimeZone = TimeZone.currentSystemDefault(),
+        mineTracks: List<RankedEntry> = emptyList(),
     ): YearFriends? {
         return try {
             val friends = service.getFriends(limit = 30, withRecentTrack = false)
@@ -748,7 +817,18 @@ object YearFriendsLoader {
                 board.addAll(res.filter { it.total > 0 })
             }
             val (twin, shared, count) = RecapEngine.findTwin(mine, names, libraries)
-            YearFriends(twin = twin, shared = shared, sharedCount = count, images = images, myImage = myImage, board = board)
+            // The song that links me to the twin, from what both of us really play
+            val twinLib = twin?.let { libraries[it.lowercase()] }
+            val pick = if (twinLib != null) {
+                RecapEngine.pickLinkTrack(mineTracks, twinLib.tracks, RecapEngine.commonArtists(mine, twinLib))
+            } else {
+                null
+            }
+            YearFriends(
+                twin = twin, shared = shared, sharedCount = count, images = images, myImage = myImage, board = board,
+                linkTrack = pick?.entry, linkBoth = pick?.both == true,
+                tree = RecapEngine.friendTree(board, mine, mineTracks, libraries),
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

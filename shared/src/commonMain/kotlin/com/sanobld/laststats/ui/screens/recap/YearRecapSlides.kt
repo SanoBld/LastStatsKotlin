@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.model.RankedEntry
+import com.sanobld.laststats.data.model.YearFriendLink
 import com.sanobld.laststats.data.model.YearFriendTotal
 import com.sanobld.laststats.data.model.YearFriends
 import com.sanobld.laststats.data.model.YearRecapData
@@ -664,7 +665,8 @@ internal fun buildYearSlides(
     // Friends: what links you to your music twin (teaser first, as in the original app)
     val twin = friends?.twin
     if (friends != null && twin != null) {
-        val twinSong = uniqT(twinTrack)
+        // The song that links you plays even when an earlier slide used it: it is the point of this slide
+        val twinSong = twinTrack?.let { used.add(kk(it)); PvReq.of("tracks", it) } ?: uniqT(null)
         cur = twinSong
         teaser(tx("yr_twinq_t"), tx("yr_twinq_s"), Icons.Rounded.PeopleAlt, yrPulseShapes[5])
         cur = twinSong
@@ -674,7 +676,27 @@ internal fun buildYearSlides(
                 Spacer(Modifier.height(4.dp))
                 YrReveal(300) { Text(twin, textAlign = TextAlign.Center, color = yrSoft(s), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                 Spacer(Modifier.height(18.dp))
-                YrLink(s, friends.myImage, tx("yr_you"), friends.images[twin] ?: "", twin, friends.shared, friends.sharedCount)
+                YrLink(
+                    s, friends.myImage, tx("yr_you"), friends.images[twin] ?: "", twin, friends.shared, friends.sharedCount,
+                    song = if (friends.linkBoth) friends.linkTrack else null,
+                )
+            }
+        }
+    }
+
+    // Friend tree: your most active friends, each linked to you by a song you share
+    val branches = friends?.tree.orEmpty()
+    if (friends != null && branches.size >= 2) {
+        branches.firstOrNull { it.both }?.let { b ->
+            cur = PvReq.of("tracks", RankedEntry(name = b.track, artist = b.artist, count = 1))
+        }
+        add {
+            YrSlide {
+                YrBlurTitle(tx("yr_tree_h"), TextStyle(color = s.primary, fontSize = 30.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center), delayMs = 100)
+                Spacer(Modifier.height(4.dp))
+                YrReveal(300) { Text(tx("yr_tree_s"), textAlign = TextAlign.Center, color = yrSoft(s), fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.height(14.dp))
+                YrTree(s, friends.myImage, branches)
             }
         }
     }
@@ -993,7 +1015,7 @@ private fun RankList(items: List<RankedEntry>, type: String, startAt: Int, baseD
 
 /** You and your twin in two shapes, a line drawing from one to the other, your shared artists around. */
 @Composable
-private fun YrLink(s: ColorScheme, meUrl: String, meLabel: String, twinUrl: String, twin: String, shared: List<String>, sharedCount: Int) {
+private fun YrLink(s: ColorScheme, meUrl: String, meLabel: String, twinUrl: String, twin: String, shared: List<String>, sharedCount: Int, song: RankedEntry? = null) {
     val pulse = LocalYrPulse.current
     val instant = LocalYrInstant.current
     val line = remember { androidx.compose.animation.core.Animatable(if (instant) 1f else 0f) }
@@ -1059,6 +1081,95 @@ private fun YrLink(s: ColorScheme, meUrl: String, meLabel: String, twinUrl: Stri
             boldMarks(sentence, s.primary), textAlign = TextAlign.Center,
             color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp,
         )
+    }
+    if (song != null) {
+        Spacer(Modifier.height(10.dp))
+        YrReveal(2500) {
+            Text(
+                boldMarks(tx("yr_link_t", mapOf("t" to song.name, "a" to song.artist)), s.primary), textAlign = TextAlign.Center,
+                color = yrSoft(s), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp,
+            )
+        }
+    }
+}
+
+/**
+ * You at the top of a trunk, one branch per active friend. On each branch, the song that links you:
+ * a song you both play (full colour) or, failing that, an artist you share (paler).
+ */
+@Composable
+private fun YrTree(s: ColorScheme, meUrl: String, nodes: List<YearFriendLink>) {
+    val instant = LocalYrInstant.current
+    val pulse = LocalYrPulse.current
+    val grow = remember { Animatable(if (instant) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (grow.value < 1f) {
+            kotlinx.coroutines.delay(500)
+            grow.animateTo(1f, tween(1500, easing = EaseOutCubic))
+        }
+    }
+    val gutter = 46.dp
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        YrReveal(200, pop = true) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(gutter), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(46.dp).graphicsLayer {
+                            val k = 1f + 0.04f * pulse.beat
+                            scaleX = k
+                            scaleY = k
+                        }.clip(CircleShape).background(s.primary),
+                        contentAlignment = Alignment.Center,
+                    ) { YrAvatarCircle(meUrl, tx("yr_you"), 40.dp) }
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(tx("yr_you"), color = s.onPrimaryContainer, fontSize = 17.sp, fontWeight = FontWeight.Black)
+            }
+        }
+        nodes.forEachIndexed { i, n ->
+            val last = i == nodes.lastIndex
+            YrReveal(700 + i * 260, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                    // Trunk going down, and a branch to the friend
+                    androidx.compose.foundation.Canvas(Modifier.width(gutter).fillMaxHeight()) {
+                        val x = size.width / 2f
+                        val mid = 20.dp.toPx()
+                        val g = ((grow.value * nodes.size) - i).coerceIn(0f, 1f)
+                        val trunkEnd = (if (last) mid else size.height) * g
+                        val branch = ((g - 0.5f) * 2f).coerceIn(0f, 1f)
+                        val glow = if (grow.value >= 1f) pulse.beat else 0f
+                        drawLine(s.primary.copy(alpha = 0.25f + 0.3f * glow), Offset(x, 0f), Offset(x, trunkEnd), strokeWidth = (9 + 6 * glow).dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawLine(s.primary, Offset(x, 0f), Offset(x, trunkEnd), strokeWidth = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        if (branch > 0f) {
+                            drawLine(s.primary, Offset(x, mid), Offset(x + (size.width - x) * branch, mid), strokeWidth = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        }
+                    }
+                    Column(Modifier.weight(1f).padding(bottom = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            YrAvatarCircle(n.image, n.name, 40.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(n.name, color = s.onPrimaryContainer, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tx("yr_plays", mapOf("n" to yrFmt(n.total))), color = yrSoft(s), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        val label = if (n.both) "${n.track} · ${n.artist}" else n.artist
+                        if (label.isNotEmpty()) {
+                            Row(
+                                Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50))
+                                    .background(if (n.both) s.primaryContainer else s.primaryContainer.copy(alpha = 0.45f))
+                                    .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (n.both) YrImg(n.track, n.artist, "tracks", 22.dp) else YrImg(n.artist, "", "artists", 22.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Text(label, color = s.onPrimaryContainer, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

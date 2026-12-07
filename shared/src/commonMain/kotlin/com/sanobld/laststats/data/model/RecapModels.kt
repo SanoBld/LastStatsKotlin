@@ -97,6 +97,24 @@ data class YearFriends(
     val myImage: String = "",
     /** Friends who scrobbled this year, in the order of the friends list. */
     val board: List<YearFriendTotal> = emptyList(),
+    /** Track that links you to the twin: one you both play when [linkBoth], else one by an artist you share. */
+    val linkTrack: RankedEntry? = null,
+    val linkBoth: Boolean = false,
+    /** The most active friends with the song that links each of them to you (the friend tree). */
+    val tree: List<YearFriendLink> = emptyList(),
+)
+
+/**
+ * One branch of the friend tree. [track] and [artist] are empty when nothing links you to this friend.
+ * [both] is true when [track] is a song that both of you play, false when it only comes from an artist you share.
+ */
+data class YearFriendLink(
+    val name: String,
+    val total: Int,
+    val image: String = "",
+    val track: String = "",
+    val artist: String = "",
+    val both: Boolean = false,
 )
 
 /** Background behind the year recap slides. */
