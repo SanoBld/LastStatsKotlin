@@ -259,6 +259,8 @@ fun ApiPage(nav: NavController) {
                         onMerge = { v ->
                             DataSource.setMerge(settings, v)
                             merge = v
+                            if (v && DataSource.mergeActive(settings)) MergeJob.start(autoAdd = true)
+                            else if (!v) MergeJob.reset()
                         },
                         onAnalyze = { nav.push("settings_merge") { MergePage(it) } },
                         onClearImages = {

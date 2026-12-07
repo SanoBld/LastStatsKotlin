@@ -155,6 +155,9 @@ fun ConnectionsPage(nav: NavController, username: String) {
                         onChanged = {
                             DataSource.setMerge(settings, it)
                             mergeOn = it
+                            // Years already saved lack the other service: fill them now, not only the next 3 days
+                            if (it && DataSource.mergeActive(settings)) MergeJob.start(autoAdd = true)
+                            else if (!it) MergeJob.reset()
                         },
                     )
                 }

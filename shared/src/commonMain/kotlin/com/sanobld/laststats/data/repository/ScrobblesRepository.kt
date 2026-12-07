@@ -318,6 +318,16 @@ object ScrobblesRepository {
         return added
     }
 
+    /**
+     * Scrobbles of the whole history on the device when both services are joined, else 0.
+     * The counter of the profile comes from one service only: it does not know the plays of the other one.
+     */
+    fun mergedLocalCount(): Long =
+        if (DataSource.mergeActive(settings)) ScrobblesStore.getTotalScrobbleCount().toLong() else 0L
+
+    /** Number of plays to show for the account itself: the larger of the service counter and the joined history. */
+    fun displayTotal(remote: Long): Long = maxOf(remote, mergedLocalCount())
+
     /** Throws the saved history away and downloads everything again. */
     suspend fun forceReload(service: LastFmService) = loadAll(service, force = true)
 

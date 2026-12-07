@@ -49,6 +49,7 @@ import com.sanobld.laststats.core.nowSeconds
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.local.Prefs
 import com.sanobld.laststats.data.local.ScrobblesStore
+import com.sanobld.laststats.data.repository.ScrobblesRepository
 import com.sanobld.laststats.data.local.collectAsState
 import com.sanobld.laststats.data.model.AchievementInput
 import com.sanobld.laststats.data.model.AchievementProgress
@@ -97,7 +98,9 @@ private class AchvData(val info: UserProfile, val list: List<AchievementProgress
 
 private suspend fun loadAchievements(service: LastFmService, username: String, me: String): AchvData? = try {
     val isSelf = username.isEmpty() || username.equals(me, ignoreCase = true)
-    val info = service.getUserInfo(if (isSelf) null else username)
+    val rawInfo = service.getUserInfo(if (isSelf) null else username)
+    // Own account with both services joined: the counter of one service misses the plays of the other
+    val info = if (rawInfo != null && isSelf) rawInfo.copy(playCount = ScrobblesRepository.displayTotal(rawInfo.playCount)) else rawInfo
     if (info == null) null else {
         val now = nowSeconds()
         val total = info.playCount.toInt()

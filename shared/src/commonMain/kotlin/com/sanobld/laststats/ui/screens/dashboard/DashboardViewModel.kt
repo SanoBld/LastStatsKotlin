@@ -6,6 +6,8 @@ import com.sanobld.laststats.data.model.Album
 import com.sanobld.laststats.data.model.Artist
 import com.sanobld.laststats.data.model.NewsItem
 import com.sanobld.laststats.data.local.Prefs
+import com.sanobld.laststats.data.local.ScrobblesStore
+import com.sanobld.laststats.data.repository.ScrobblesRepository
 import com.sanobld.laststats.AppContainer
 import com.sanobld.laststats.data.remote.NewsService
 import com.sanobld.laststats.data.model.Period
@@ -60,8 +62,10 @@ data class DashboardState(
     val year: PeriodTop = PeriodTop(),
     /** Random number that keeps the greeting stable while the screen lives. */
     val greetSeed: Int = 0,
+    /** Plays of the joined Last.fm + ListenBrainz history on the device, 0 when the merge is off. */
+    val localCount: Long = 0L,
 ) {
-    val total: Long get() = user?.playCount ?: 0L
+    val total: Long get() = maxOf(user?.playCount ?: 0L, localCount)
 
     /** Whole days since the account was created. */
     val days: Int
@@ -89,6 +93,7 @@ class DashboardViewModel(
 
     private var loadJob: Job? = null
     private var pollJob: Job? = null
+    private var countJob: Job? = null
 
     /** Reads what is already saved on this device. Nothing here touches the network. */
     private fun readSaved(): DashboardState {
@@ -115,6 +120,14 @@ class DashboardViewModel(
         if (saved.user != null) _state.value = saved.copy(loading = false)
         load(initial = true)
         startPolling()
+        // The total follows the saved history, so a sync that adds the plays of the other service shows at once
+        countJob?.cancel()
+        countJob = scope.launch {
+            ScrobblesStore.revision.collect {
+                val n = ScrobblesRepository.mergedLocalCount()
+                _state.update { s -> if (s.localCount == n) s else s.copy(localCount = n) }
+            }
+        }
     }
 
     /** Pull to refresh and the retry button. */
@@ -246,6 +259,7 @@ class DashboardViewModel(
     }
 
     fun stop() {
+        countJob?.cancel()
         pollJob?.cancel()
         loadJob?.cancel()
     }
