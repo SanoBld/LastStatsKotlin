@@ -24,6 +24,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.Instant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
+import kotlin.math.pow
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
@@ -351,6 +353,9 @@ class TasteEngine(
         private const val TTL_MS = 30L * 60L * 1000L
         private const val CACHE_MAX = 200
 
+        /** The seeds of the recommendations change every few hours, so the list is not always the same. */
+        private const val ROTATE_MS = 3L * 60L * 60L * 1000L
+
         private val profileLock = Mutex()
         private var profile: TasteProfile? = null
         private var profileUser = ""
@@ -359,6 +364,7 @@ class TasteEngine(
         private val forYouLock = Mutex()
         private var forYouUser = ""
         private var forYouAt = 0L
+        private var forYouSalt = -1L
         private var forYouList: List<TasteRec> = emptyList()
 
         private val simCache = TasteTtlCache<List<Artist>>(CACHE_MAX, TTL_MS)
@@ -450,16 +456,20 @@ class TasteEngine(
 
     /** Artists close to what you play the most (all-time and recent blend). */
     suspend fun forYou(limit: Int = 24): List<TasteRec> = guarded {
+        val salt = nowMs() / ROTATE_MS
         val cached = forYouLock.withLock {
-            if (forYouUser == s.username && nowMs() - forYouAt < TTL_MS && forYouList.size >= limit) forYouList.take(limit) else null
+            if (forYouUser == s.username && forYouSalt == salt && nowMs() - forYouAt < TTL_MS && forYouList.size >= limit) forYouList.take(limit) else null
         }
         if (cached != null) return@guarded cached
         val p = getProfile()
-        val out = recommend(p, p.seeds(10), 40)
+        // Two anchors (your biggest artists) and a weighted draw among the next ones, then a mix with at most
+        // three picks per seed: the list moves with the hours instead of repeating itself
+        val out = TasteRotation.diversify(recommend(p, TasteRotation.pickSeeds(p, 10, salt), 90), 60, salt)
         if (out.isNotEmpty()) {
             forYouLock.withLock {
                 forYouUser = s.username
                 forYouAt = nowMs()
+                forYouSalt = salt
                 forYouList = out
             }
         }
@@ -469,13 +479,14 @@ class TasteEngine(
     /** Same idea, seeded only by what you played in the last month. */
     suspend fun fresh(limit: Int = 24): List<TasteRec> = guarded {
         val p = getProfile()
-        recommend(p, p.seeds(6, p.recent), limit)
+        val salt = nowMs() / ROTATE_MS + 1
+        TasteRotation.diversify(recommend(p, TasteRotation.pickSeeds(p, 6, salt, p.recent), limit * 2), limit, salt)
     }
 
     /** Popular tracks in the genres you listen to, from artists you do not know. */
     suspend fun genre(limit: Int = 24): List<TasteRec> = guarded {
         val p = getProfile()
-        val seeds = p.seeds(8)
+        val seeds = TasteRotation.pickSeeds(p, 8, nowMs() / ROTATE_MS + 2)
         val tagLists = tastePool(seeds) { tags(p.display[it.first] ?: it.first) }
         val top = TasteScoring.topTags(p, seeds, tagLists)
         if (top.isEmpty()) return@guarded emptyList()
@@ -486,7 +497,7 @@ class TasteEngine(
     /** Tracks by your favorite artists that you have (almost) never played. */
     suspend fun deeperCuts(limit: Int = 24): List<TasteRec> = guarded {
         val p = getProfile()
-        val seeds = p.seeds(6)
+        val seeds = TasteRotation.pickSeeds(p, 6, nowMs() / ROTATE_MS + 3)
         val lists = tastePool(seeds) { e -> safeCall(emptyList<Track>()) { s.getArtistTopTracks(p.display[e.first] ?: e.first, 40) } }
         TasteScoring.deeperCuts(p, seeds, lists, limit)
     }
@@ -513,5 +524,48 @@ class TasteEngine(
         val recs = forYou(12).take(10)
         val lists = tastePool(recs) { r -> safeCall(emptyList<Album>()) { s.getArtistTopAlbums(r.name, 4) } }
         TasteScoring.mixAlbums(p, recs, lists, limit)
+    }
+}
+
+/** Keeps the recommendations from being the same every time: varied seeds and a mixed list. */
+internal object TasteRotation {
+    /**
+     * [n] seeds: the two biggest artists always, the others drawn (weighted, without repeat) among the top 3 x [n].
+     * The same [salt] gives the same draw, so a list stays steady for a few hours.
+     */
+    fun pickSeeds(p: TasteProfile, n: Int, salt: Long, from: Map<String, Double> = p.weights): List<Pair<String, Double>> {
+        val pool = p.seeds(n * 3, from)
+        if (pool.size <= n || n <= 2) return pool.take(n)
+        val rnd = Random(salt xor 0x5DEECE66DL)
+        val anchors = pool.take(2)
+        val drawn = pool.drop(2)
+            .map { it to rnd.nextDouble().coerceAtLeast(1e-9).pow(1.0 / sqrt(it.second.coerceAtLeast(1e-6))) }
+            .sortedByDescending { it.second }
+            .take(n - 2)
+            .map { it.first }
+        return anchors + drawn
+    }
+
+    /** At most [cap] picks per first reason (the extra ones go to the end), then a light shuffle of the order. */
+    fun diversify(list: List<TasteRec>, limit: Int, salt: Long, cap: Int = 3): List<TasteRec> {
+        if (list.size <= 1) return list.take(limit)
+        val rnd = Random(salt)
+        val perReason = HashMap<String, Int>()
+        val kept = ArrayList<TasteRec>()
+        val extra = ArrayList<TasteRec>()
+        for (r in list) {
+            val k = r.reasons.firstOrNull().orEmpty()
+            val c = perReason[k] ?: 0
+            if (k.isEmpty() || c < cap) {
+                kept.add(r)
+                perReason[k] = c + 1
+            } else {
+                extra.add(r)
+            }
+        }
+        return (kept + extra).withIndex()
+            .sortedBy { it.index + rnd.nextDouble() * 8.0 }
+            .map { it.value }
+            .take(limit)
     }
 }

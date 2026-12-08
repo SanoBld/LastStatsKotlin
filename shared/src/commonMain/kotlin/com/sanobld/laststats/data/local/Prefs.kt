@@ -108,6 +108,7 @@ object Prefs {
     val discoverTaps = StringPref("ls_discover_taps") // JSON
     val discoverLastFirstP = StringPref("ls_discover_lastfirst_p") // "source|epochMs"
     val discoverLastFirstG = StringPref("ls_discover_lastfirst_g")
+    val discoverShown = StringPref("ls_discover_shown") // recently shown recommendations, one per line
 
     // ── Dashboard header ─────────────────────────────────────────────────────
     val headerSource = StringPref("ls_header_source", "nowplaying")

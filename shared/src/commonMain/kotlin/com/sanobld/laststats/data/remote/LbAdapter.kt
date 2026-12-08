@@ -255,7 +255,7 @@ object LbAdapter : LbHandler {
             "user.getLovedTracks" -> loved(user, limit)
             "user.getFriends" -> friends(user, limit)
             "user.search" -> searchUsers(params["user"] ?: "")
-            "chart.getTopArtists" -> chartArtists(limit)
+            "chart.getTopArtists", "geo.getTopArtists" -> chartArtists(limit)
             "chart.getTopTracks", "geo.getTopTracks", "tag.getTopTracks" -> chartTracks(limit)
             "artist.getInfo" -> artistInfo(name, mbid)
             "artist.getTopTags" -> buildJsonObject { put("toptags", buildJsonObject { put("tag", artistTags(name, mbid)) }) }

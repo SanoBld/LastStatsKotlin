@@ -80,7 +80,7 @@ class LastFmService(
             "track.getSimilar", "track.getTopTags", "album.getTopTags",
             // Global charts: the Last.fm weekly chart and the chart of a country. ListenBrainz has no country
             // chart (the country row showed the world chart) and its weekly stats are led by a few heavy listeners.
-            "chart.getTopTracks", "chart.getTopArtists", "geo.getTopTracks",
+            "chart.getTopTracks", "chart.getTopArtists", "geo.getTopTracks", "geo.getTopArtists",
         )
 
         /** "builtin1", "builtin2"... for the shipped keys, "user" for the person's own. */
@@ -230,6 +230,9 @@ class LastFmService(
 
     suspend fun getGeoTopTracks(country: String, limit: Int = 15): List<Track> =
         Track.listFrom(call(mapOf("method" to "geo.getTopTracks", "country" to country, "limit" to "$limit")).path("tracks", "track"))
+
+    suspend fun getGeoTopArtists(country: String, limit: Int = 15): List<Artist> =
+        Artist.listFrom(call(mapOf("method" to "geo.getTopArtists", "country" to country, "limit" to "$limit")).path("topartists", "artist"))
 
     suspend fun getTagTopTracks(tag: String, limit: Int = 15): List<Track> =
         Track.listFrom(call(mapOf("method" to "tag.getTopTracks", "tag" to tag, "limit" to "$limit")).path("tracks", "track"))

@@ -75,6 +75,8 @@ import com.sanobld.laststats.data.remote.ImageService
 import com.sanobld.laststats.data.remote.LastFmService
 import com.sanobld.laststats.data.remote.ListenBrainzService
 import com.sanobld.laststats.domain.DiscoverRanking
+import com.sanobld.laststats.domain.GlobalTrends
+import com.sanobld.laststats.domain.TrendRow
 import com.sanobld.laststats.domain.TasteEngine
 import com.sanobld.laststats.ui.components.CarouselCaption
 import com.sanobld.laststats.ui.components.CarouselCover
@@ -84,6 +86,7 @@ import com.sanobld.laststats.ui.components.M3LoadingIndicator
 import com.sanobld.laststats.ui.components.M3NetImage
 import com.sanobld.laststats.ui.components.M3ShapedBox
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.Clock
@@ -206,6 +209,84 @@ private fun onePerArtist(list: List<DiscoverItem>): List<DiscoverItem> {
     return list.filter { seen.add(it.artist.lowercase().ifEmpty { it.name.lowercase() }) }
 }
 
+/**
+ * Remembers what the "for you" rows showed lately and puts it behind what they did not show yet,
+ * so each visit brings something new instead of the same first cards.
+ */
+private object DiscoverShown {
+    private const val MAX = 240
+    private const val RECORD = 12
+
+    private fun id(source: String, i: DiscoverItem) = source + "|" + i.name.lowercase().trim() + "|" + i.artist.lowercase().trim()
+
+    fun rotate(source: String, items: List<DiscoverItem>): List<DiscoverItem> {
+        if (items.size < 6) return items
+        val settings = AppContainer.instance.settings
+        val shown = settings.get(Prefs.discoverShown).split('\n').filter { it.isNotEmpty() }
+        val seen = shown.toHashSet()
+        val fresh = items.filter { id(source, it) !in seen }
+        val old = items.filter { id(source, it) in seen }
+        // Not enough new picks: keep the old ones that were shown the longest ago first
+        val order = shown.withIndex().associate { it.value to it.index }
+        val out = (fresh + old.sortedBy { order[id(source, it)] ?: 0 }).take(FETCH_LIMIT)
+        val added = out.take(RECORD).map { id(source, it) }
+        val next = (shown.filter { it !in added } + added).takeLast(MAX)
+        settings.put(Prefs.discoverShown, next.joinToString("\n"))
+        return out
+    }
+}
+
+/**
+ * World charts: the Last.fm charts first (world and country), then ListenBrainz, fused so that no single
+ * source (and no fan group) fills the list. Last.fm has no month or year chart: those ranges lean on ListenBrainz
+ * but only keep what Last.fm also ranks or what is far enough up.
+ */
+private suspend fun globalTrends(service: LastFmService, entity: String, type: String, range: String, country: String): List<DiscoverItem> {
+    val hasCountry = country.isNotEmpty() && country != "None"
+    val week = range == "week"
+    suspend fun <T> safe(block: suspend () -> List<T>): List<T> = try {
+        withTimeout(12_000) { block() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        emptyList()
+    }
+    val (chart, geo, lb) = kotlinx.coroutines.coroutineScope {
+        val c = async {
+            safe {
+                when (type) {
+                    "tracks" -> service.getChartTopTracks(60).map { TrendRow(it.name, it.artist, it.image.real, it.playCount.toLong()) }
+                    "artists" -> service.getChartTopArtists(60).map { TrendRow(it.name, "", it.image.real, it.playCount.toLong()) }
+                    else -> emptyList()
+                }
+            }
+        }
+        val g = async {
+            safe {
+                if (!hasCountry) emptyList() else when (type) {
+                    "tracks" -> service.getGeoTopTracks(country, 60).map { TrendRow(it.name, it.artist, it.image.real, it.playCount.toLong()) }
+                    "artists" -> service.getGeoTopArtists(country, 60).map { TrendRow(it.name, "", it.image.real, it.playCount.toLong()) }
+                    else -> emptyList()
+                }
+            }
+        }
+        val l = async {
+            safe { ListenBrainzService.sitewide(entity, range, 100).map { TrendRow(it.name, it.artist, it.imageUrl, it.listens) } }
+        }
+        Triple(c.await(), g.await(), l.await())
+    }
+    val fused = GlobalTrends.fuse(
+        listOf(
+            GlobalTrends.Source(chart, if (week) 1.0 else 0.8, lastfm = true),
+            GlobalTrends.Source(geo, if (week) 0.8 else 0.7, lastfm = true),
+            GlobalTrends.Source(lb, if (week) 0.6 else 1.0, lastfm = false),
+        ),
+        FETCH_LIMIT,
+        perArtist = 1,
+    )
+    return fused.map { DiscoverItem(it.name, if (type == "artists") "" else it.artist, it.image, type, it.artist.ifEmpty { it.name }, it.count) }
+}
+
 private suspend fun fetchSource(service: LastFmService, source: String, country: String): List<DiscoverItem> {
     if (source.startsWith("g") && source.contains('_')) {
         val (entity, type) = when (source.substring(0, 2)) {
@@ -213,34 +294,14 @@ private suspend fun fetchSource(service: LastFmService, source: String, country:
             "ga" -> "artists" to "artists"
             else -> "albums" to "albums"
         }
-        val range = source.substring(3)
-        // This week's tracks and artists: the Last.fm global chart (it moves every week).
-        // ListenBrainz sitewide stats are led by a few very active listeners, so the same band
-        // filled every list: at most one entry per artist now.
-        if (range == "week" && type != "albums") {
-            val lfm = try {
-                if (type == "tracks") {
-                    service.getChartTopTracks(FETCH_LIMIT).map { DiscoverItem(it.name, it.artist, it.image.real, "tracks", it.artist, it.playCount.toLong()) }
-                } else {
-                    service.getChartTopArtists(FETCH_LIMIT).map { DiscoverItem(it.name, "", it.image.real, "artists", it.name, it.playCount.toLong()) }
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                emptyList()
-            }
-            if (lfm.isNotEmpty()) return onePerArtist(lfm)
-        }
-        val raw = ListenBrainzService.sitewide(entity, range, FETCH_LIMIT * 3)
-            .map { DiscoverItem(it.name, it.artist, it.imageUrl, type, it.artist, it.listens) }
-        return if (type == "artists") raw.take(FETCH_LIMIT) else onePerArtist(raw).take(FETCH_LIMIT)
+        return globalTrends(service, entity, type, source.substring(3), country)
     }
     val engine = TasteEngine(service)
     return when (source) {
-        "foryou" -> engine.forYou(FETCH_LIMIT).map(::fromRec)
-        "fresh" -> engine.fresh(FETCH_LIMIT).map(::fromRec)
-        "genre" -> engine.genre(FETCH_LIMIT).map(::fromRec)
-        "deeper" -> engine.deeperCuts(FETCH_LIMIT).map(::fromRec)
+        "foryou" -> DiscoverShown.rotate(source, engine.forYou(FETCH_LIMIT * 2).map(::fromRec))
+        "fresh" -> DiscoverShown.rotate(source, engine.fresh(FETCH_LIMIT * 2).map(::fromRec))
+        "genre" -> DiscoverShown.rotate(source, engine.genre(FETCH_LIMIT * 2).map(::fromRec))
+        "deeper" -> DiscoverShown.rotate(source, engine.deeperCuts(FETCH_LIMIT * 2).map(::fromRec))
         "forgotten" -> engine.forgotten(FETCH_LIMIT).map(::fromRec)
         "onthisday" -> engine.onThisDay(FETCH_LIMIT).map(::fromRec)
         "albums" -> engine.albums(FETCH_LIMIT).map(::fromRec)
