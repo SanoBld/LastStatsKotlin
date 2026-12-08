@@ -8,6 +8,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -176,7 +178,7 @@ private fun ResultBody(r: TasteCompareResult, target: String, me: String) {
         val top = a.topMatch
         if (top != null && !r.isSelf) {
             SectionHeader(tx("ui_shared_top_artist"), Modifier.fillMaxWidth())
-            Column(Modifier.padding(horizontal = 16.dp)) { MatchRow(0, top, showBoth = true, them = target) }
+            TopMatchCard(top, me = me, them = target)
         }
         val tabs = ArrayList<Pair<String, List<SharedMatch>>>()
         if (a.sharedArtists.isNotEmpty()) tabs.add(tx("ui_shared_artists") to a.sharedArtists)
@@ -259,7 +261,7 @@ private fun MatchRow(index: Int, m: SharedMatch, showBoth: Boolean, them: String
         else -> "artists"
     }
     var open by remember { mutableStateOf(false) }
-    ItemTile(index, m.name, m.artist, trailing, m.imageUrl, null) {
+    ItemTile(index, m.name, m.artist, trailing, m.imageUrl, null, type = typeKey, artist = m.artist) {
         // With both play counts the item first shows the side by side comparison (as in the original app).
         if (showBoth) open = true else DetailLauncher.open(typeKey, m.name, m.artist)
     }
@@ -287,7 +289,8 @@ private fun SharedItemSheet(m: SharedMatch, typeKey: String, them: String, onDis
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            M3ShapedBox(Modifier.size(112.dp), seed = m.name) { M3NetImage(m.imageUrl, 112.dp, seed = m.name) }
+            val pic by com.sanobld.laststats.ui.components.rememberResolvedImage(typeKey, m.name, m.artist, m.imageUrl)
+            M3ShapedBox(Modifier.size(112.dp), seed = m.name) { M3NetImage(pic, 112.dp, seed = m.name) }
             Spacer(Modifier.height(14.dp))
             if (m.myPlays > 0 && m.theirPlays > 0) {
                 Text(tx("ui_you_both_love"), style = MaterialTheme.typography.labelMedium, color = s.primary, fontWeight = FontWeight.Black)
@@ -338,4 +341,47 @@ private fun CompareBar(label: String, plays: Int, maxPlays: Int, color: androidx
 private fun oneDecimal(v: Double): String {
     val r = kotlin.math.round(v * 10) / 10.0
     return if (r == kotlin.math.floor(r)) "${r.toLong()}.0" else r.toString()
+}
+
+/** The favourite shared artist, big: a large picture, who listens to it how much, one tap for the comparison. */
+@Composable
+private fun TopMatchCard(m: SharedMatch, me: String, them: String) {
+    val s = MaterialTheme.colorScheme
+    val typeKey = when (m.type) { "track" -> "tracks"; "album" -> "albums"; else -> "artists" }
+    val pic by com.sanobld.laststats.ui.components.rememberResolvedImage(typeKey, m.name, m.artist, m.imageUrl)
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(28.dp)
+    Row(
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(shape).background(s.primaryContainer)
+            .clickable { open = true }.padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        M3ShapedBox(Modifier.size(96.dp), seed = m.name) { M3NetImage(pic, 96.dp, seed = m.name) }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(m.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = s.onPrimaryContainer, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (m.artist.isNotEmpty() && typeKey != "artists") {
+                Text(m.artist, style = MaterialTheme.typography.bodyMedium, color = s.onPrimaryContainer.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlaysPill(me, m.myPlays)
+                PlaysPill(them, m.theirPlays)
+            }
+        }
+    }
+    if (open) SharedItemSheet(m, typeKey, them) { open = false }
+}
+
+@Composable
+private fun PlaysPill(label: String, plays: Int) {
+    val s = MaterialTheme.colorScheme
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(s.onPrimaryContainer.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = s.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 70.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(fmtCompact(plays), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = s.onPrimaryContainer)
+    }
 }

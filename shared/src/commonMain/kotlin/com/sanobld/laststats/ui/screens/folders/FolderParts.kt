@@ -117,7 +117,8 @@ fun TrackRow(
             .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        M3NetImage(image, 48.dp, seed = name)
+        val pic by com.sanobld.laststats.ui.components.rememberResolvedImage("tracks", name, artist, image)
+        M3NetImage(pic, 48.dp, seed = name)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)

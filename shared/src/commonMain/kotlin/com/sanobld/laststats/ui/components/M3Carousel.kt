@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -108,7 +109,20 @@ fun CarouselItemScope.CarouselCover(
                     }
                 }
             }
-            overlay()
+            // Badges belong to the main (fully open) item only: they fade in as the item reaches its full size,
+            // and fade out + shrink slightly as it slides away, so a small peeking item shows none.
+            val info = carouselItemDrawInfo
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val open = if (px > 0) info.maskRect.width / px else 0f
+                    val t = ((open - 0.9f) / 0.1f).coerceIn(0f, 1f)
+                    alpha = t
+                    val sc = 0.85f + 0.15f * t
+                    scaleX = sc; scaleY = sc
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)
+                },
+                content = overlay,
+            )
         }
     }
 }
