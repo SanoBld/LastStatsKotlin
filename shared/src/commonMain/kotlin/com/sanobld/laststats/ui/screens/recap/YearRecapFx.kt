@@ -398,8 +398,9 @@ internal fun YrShapeField(layout: Int, colors: List<Color>, calm: Boolean) {
             val sz = (70 + rnd.nextInt(90)).dp
             val y = h * ((i + 0.5f) / 7f) + (rnd.nextInt(40) - 20).dp
             val x = if (left) (-sz * 0.55f) else (w - sz * 0.45f)
-            val anim = remember(layout, i) { Animatable(0f) }
-            LaunchedEffect(layout, i) { anim.animateTo(1f, tween(700, delayMillis = i * 60)) }
+            val capture = LocalYrInstant.current || com.sanobld.laststats.ui.theme.LocalCapture.current
+            val anim = remember(layout, i) { Animatable(if (capture) 1f else 0f) }
+            LaunchedEffect(layout, i) { if (!capture) anim.animateTo(1f, tween(700, delayMillis = i * 60)) }
             val phase = rnd.nextFloat() * 6f
             Box(
                 Modifier.offset(x, y - sz / 2).size(sz)

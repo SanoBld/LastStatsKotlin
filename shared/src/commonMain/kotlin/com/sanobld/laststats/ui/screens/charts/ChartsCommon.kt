@@ -138,9 +138,10 @@ fun DrawScope.paintText(
 /** Fade and slide up, delayed by [index]. Plays once per app run. */
 @Composable
 fun ChartReveal(index: Int, content: @Composable () -> Unit) {
-    val progress = remember { Animatable(if (ChartsEntrance.played) 1f else 0f) }
+    val capture = com.sanobld.laststats.ui.theme.LocalCapture.current
+    val progress = remember { Animatable(if (ChartsEntrance.played || capture) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (ChartsEntrance.played) return@LaunchedEffect
+        if (ChartsEntrance.played || capture) return@LaunchedEffect
         delay(55L * index.coerceIn(0, 12))
         if (index >= 7) {
             progress.animateTo(1f, tween(650))

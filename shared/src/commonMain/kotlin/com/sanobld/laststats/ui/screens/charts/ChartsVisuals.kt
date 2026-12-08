@@ -78,8 +78,9 @@ private fun hh(h: Int): String = h.toString().padStart(2, '0')
 
 @Composable
 private fun rememberReveal(ms: Int, key: Any? = Unit): Float {
-    val a = remember(key) { Animatable(0f) }
-    LaunchedEffect(key) { a.animateTo(1f, tween(ms, easing = FastOutSlowInEasing)) }
+    val capture = com.sanobld.laststats.ui.theme.LocalCapture.current
+    val a = remember(key) { Animatable(if (capture) 1f else 0f) }
+    LaunchedEffect(key) { if (!capture) a.animateTo(1f, tween(ms, easing = FastOutSlowInEasing)) }
     return a.value
 }
 

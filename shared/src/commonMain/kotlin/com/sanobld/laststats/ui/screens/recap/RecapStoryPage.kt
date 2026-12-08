@@ -238,8 +238,9 @@ private fun NavButton(icon: androidx.compose.ui.graphics.vector.ImageVector, ena
 /** Slides up and fades in. [delayMs] staggers a group of items. */
 @Composable
 private fun FadeInUp(delayMs: Int = 0, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val p = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { p.animateTo(1f, tween(380, delayMillis = delayMs)) }
+    val capture = com.sanobld.laststats.ui.theme.LocalCapture.current
+    val p = remember { Animatable(if (capture) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!capture) p.animateTo(1f, tween(380, delayMillis = delayMs)) }
     Box(modifier.graphicsLayer { alpha = p.value; translationY = (1f - p.value) * 18f }) { content() }
 }
 

@@ -75,5 +75,5 @@ fun ShareMissing(missing: Boolean) {
 /** Content of a share card: no animations (the picture shows the final state) and pictures tracked. */
 @Composable
 fun ShareContent(wait: ShareWait, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalShareWait provides wait, LocalReducedMotion provides true) { content() }
+    CompositionLocalProvider(LocalShareWait provides wait, LocalReducedMotion provides true, com.sanobld.laststats.ui.theme.LocalCapture provides true) { content() }
 }

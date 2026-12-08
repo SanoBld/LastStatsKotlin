@@ -381,8 +381,9 @@ internal fun YrAvatarCircle(url: String, label: String, size: androidx.compose.u
 
 @Composable
 private fun CoverImage(url: String, modifier: Modifier, fallback: @Composable () -> Unit) {
-    val a = remember(url) { Animatable(0f) }
-    LaunchedEffect(url) { a.animateTo(1f, tween(500)) }
+    val still = LocalYrInstant.current || com.sanobld.laststats.ui.theme.LocalCapture.current
+    val a = remember(url) { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(url) { if (!still) a.animateTo(1f, tween(500)) }
     Box(modifier.graphicsLayer { alpha = a.value }) {
         FillImage(url, 1600, Modifier.fillMaxSize(), fallback)
     }

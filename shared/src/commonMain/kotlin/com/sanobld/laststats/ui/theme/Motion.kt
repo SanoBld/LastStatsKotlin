@@ -63,6 +63,12 @@ import com.sanobld.laststats.core.PlatformCaps
 val LocalReducedMotion = staticCompositionLocalOf { false }
 
 /**
+ * True while a share picture is drawn: every entrance, count-up, fade and loop must show its final state at once
+ * (the picture is taken as soon as the content is ready, so a running animation would be frozen half way).
+ */
+val LocalCapture = staticCompositionLocalOf { false }
+
+/**
  * False when the content is not on screen: a hidden tab, or a page covered by another page.
  * Loops, videos and timers stop then, so hidden screens cost no CPU, GPU or battery.
  */

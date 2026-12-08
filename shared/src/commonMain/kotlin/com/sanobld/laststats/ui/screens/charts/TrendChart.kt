@@ -83,8 +83,10 @@ fun TrendChart(monthly: Map<String, Int>) {
     var sel by remember { mutableStateOf<Int?>(null) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var lo by remember { mutableFloatStateOf(0f) }
-    val anim = remember { Animatable(0f) }
+    val capture = com.sanobld.laststats.ui.theme.LocalCapture.current
+    val anim = remember { Animatable(if (capture) 1f else 0f) }
     LaunchedEffect(monthly, cumul) {
+        if (capture) return@LaunchedEffect
         anim.snapTo(0f)
         anim.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
     }
