@@ -153,8 +153,10 @@ internal object YrUrls {
 }
 
 /** Finds the picture of an item and puts it on disk and in memory, so the slide shows it at once. */
-internal suspend fun yrPrefetchImage(q: PvReq) {
-    val url = yrResolveUrl(q.type, q.name, q.artist)
+internal suspend fun yrPrefetchImage(q: PvReq) = yrPrefetchUrl(yrResolveUrl(q.type, q.name, q.artist))
+
+/** Same for a picture whose address is already known (profile pictures). */
+internal suspend fun yrPrefetchUrl(url: String) {
     if (url.isEmpty() || com.sanobld.laststats.ui.components.ImageMemory.closest(url, 0) != null) return
     try {
         val bytes = com.sanobld.laststats.data.local.OfflineImageCache.bytesFor(url) ?: return

@@ -192,13 +192,17 @@ class FriendsLibraryStore(private val settings: SettingsStore) {
     }
 
     /** Syncs the friends of [usernames] that have no library yet (or whose last sync failed), [parallel] at a time. */
-    suspend fun syncMissing(usernames: List<String>, service: LastFmService, parallel: Int = 2) {
+    suspend fun syncMissing(usernames: List<String>, service: LastFmService, parallel: Int = 2, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
         init()
         val todo = usernames.filter { !hasData(it) || it.lowercase() in _failed.value }.distinctBy { it.lowercase() }
         if (todo.isEmpty()) return
         val gate = kotlinx.coroutines.sync.Semaphore(parallel.coerceAtLeast(1))
+        var done = 0
         kotlinx.coroutines.coroutineScope {
-            for (u in todo) launch { gate.withPermit { syncFriend(u, service) } }
+            for (u in todo) launch {
+                gate.withPermit { syncFriend(u, service) }
+                onProgress(++done, todo.size)
+            }
         }
     }
 

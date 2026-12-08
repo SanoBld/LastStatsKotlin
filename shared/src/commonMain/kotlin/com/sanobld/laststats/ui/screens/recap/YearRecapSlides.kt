@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.recap
 
 import com.sanobld.laststats.ui.components.M3NetImage
+import com.sanobld.laststats.data.remote.LastFmService
 import com.sanobld.laststats.core.L
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.ui.unit.Dp
@@ -1273,13 +1274,38 @@ private fun YrTreeRow(s: ColorScheme, node: YearFriendLink, i: Int) {
     }
 }
 
+/** Public Last.fm numbers used by the slides, kept so they are downloaded only once. */
+private object YrStats {
+    val artists = HashMap<String, com.sanobld.laststats.data.model.Artist>()
+    val tracks = HashMap<Pair<String, String>, com.sanobld.laststats.data.model.Track>()
+}
+
+private suspend fun yrArtistInfo(service: LastFmService?, name: String) =
+    YrStats.artists[name] ?: service?.getArtistInfo(name)?.also { YrStats.artists[name] = it }
+
+private suspend fun yrTrackInfo(service: LastFmService?, name: String, artist: String) =
+    YrStats.tracks[name to artist] ?: service?.getTrackInfo(name, artist)?.also { YrStats.tracks[name to artist] = it }
+
+/** Downloads the public numbers of the "world" and "hidden gem" slides during the loading screen. */
+internal suspend fun yrPrefetchStats(service: LastFmService, d: YearRecapData) {
+    kotlinx.coroutines.withTimeoutOrNull(30_000) {
+        d.artists.firstOrNull()?.let { yrArtistInfo(service, it.name) }
+        // 5 at a time, to stay gentle with the API
+        d.tracks.take(15).chunked(5).forEach { group ->
+            kotlinx.coroutines.coroutineScope {
+                group.map { async { yrTrackInfo(service, it.name, it.artist) } }.forEach { it.await() }
+            }
+        }
+    }
+}
+
 /** Public Last.fm numbers of the #1 artist (listeners, plays) and the share of them that is yours. */
 @Composable
 private fun YrWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
     val service = LocalYrService.current
-    val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Artist?>(null, top.name) {
+    val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Artist?>(YrStats.artists[top.name], top.name) {
         value = try {
-            service?.getArtistInfo(top.name)
+            yrArtistInfo(service, top.name)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1314,9 +1340,9 @@ private fun YrWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
 @Composable
 private fun YrSongWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
     val service = LocalYrService.current
-    val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Track?>(null, top.name, top.artist) {
+    val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Track?>(YrStats.tracks[top.name to top.artist], top.name, top.artist) {
         value = try {
-            service?.getTrackInfo(top.name, top.artist)
+            yrTrackInfo(service, top.name, top.artist)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1351,12 +1377,15 @@ private fun YrSongWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
 @Composable
 private fun YrGemSlide(s: ColorScheme, tracks: List<RankedEntry>) {
     val service = LocalYrService.current
-    val gem by androidx.compose.runtime.produceState<Pair<RankedEntry, Long>?>(null, tracks) {
+    val gem by androidx.compose.runtime.produceState<Pair<RankedEntry, Long>?>(
+        tracks.map { it to (YrStats.tracks[it.name to it.artist]?.listeners ?: 0L) }.filter { it.second > 0 }.minByOrNull { it.second },
+        tracks,
+    ) {
         value = try {
             kotlinx.coroutines.coroutineScope {
                 tracks.map { t ->
                     async {
-                        val l = service?.getTrackInfo(t.name, t.artist)?.listeners ?: 0L
+                        val l = yrTrackInfo(service, t.name, t.artist)?.listeners ?: 0L
                         t to l
                     }
                 }.map { it.await() }

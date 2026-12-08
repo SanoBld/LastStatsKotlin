@@ -246,6 +246,8 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
     var friends by remember { mutableStateOf<YearFriends?>(null) }
     var twinTrack by remember { mutableStateOf<RankedEntry?>(null) }
     var reload by remember { mutableStateOf(0) }
+    // Years fully prepared during this visit: going back to one of them is instant
+    val loadedYears = remember(service) { HashMap<Int, Pair<YearRecapData, YearFriends?>>() }
     var yearsOpen by remember { mutableStateOf(false) }
     var styleOpen by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<ShareJob?>(null) }
@@ -294,6 +296,14 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
         // Not awaited: while loading the pager is not on screen, and scrolling a pager that was never
         // laid out waits forever (the recap stayed on "Your recap is coming").
         if (pagerState.currentPage != 0) launch { pagerState.scrollToPage(0) }
+        loadedYears[year]?.let { (savedData, savedFriends) ->
+            friends = savedFriends
+            twinTrack = savedFriends?.linkTrack
+            data = savedData
+            fetched = true
+            loading = false
+            return@LaunchedEffect
+        }
         try {
             // The saved history is used at once, even when a few scrobbles lack their details:
             // downloading the whole year again could take minutes (ListenBrainz) and looked frozen.
@@ -318,35 +328,31 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
             val result = withContext(Dispatchers.Default) {
                 RecapEngine.computeYear(records, year, reg, known, prior, nowMs, tz)
             }
-            data = result
-            loading = false
+            // Everything is gathered first, then published in one go: no slide fills up while it is watched
+            var fr: YearFriends? = null
             if (result.total > 0) {
-                val fr = YearFriendsLoader.load(
-                    service, year, result.topArtistNames, container.friendsLibrary.libraries.value, nowMs, tz,
+                val store = container.friendsLibrary
+                // Saved libraries are read from disk first, or the links would be computed on an empty map
+                store.init()
+                progress = null
+                fr = YearFriendsLoader.load(
+                    service, year, result.topArtistNames, store.libraries.value, nowMs, tz,
                     mineTracks = result.tracksAll,
                 )
-                friends = fr
-                // The music of the "what links you" slide is a song that really links both of you
-                // (not the twin's own number one, which says nothing about you)
-                twinTrack = fr?.linkTrack
-                // Friends whose library was never downloaded had no link at all ("nothing in common"):
-                // download them now (tree friends first), then link everyone again with the real data.
-                if (fr != null) {
-                    val store = container.friendsLibrary
-                    val wanted = YearFriendsLoader.wanted(fr)
-                    val treeNames = fr.tree.map { it.name }
-                    if (wanted.any { !store.hasData(it) }) {
-                        store.syncMissing(treeNames, service)
-                        val first = YearFriendsLoader.relink(fr, result.topArtistNames, result.tracksAll, store.libraries.value)
-                        friends = first
-                        twinTrack = first.linkTrack
-                        store.syncMissing(wanted, service)
-                        val all = YearFriendsLoader.relink(fr, result.topArtistNames, result.tracksAll, store.libraries.value)
-                        friends = all
-                        twinTrack = all.linkTrack
-                    }
+                // Friends whose library was never downloaded have no link: download them all, then link again
+                fr?.let { base ->
+                    store.syncMissing(YearFriendsLoader.wanted(base), service, onProgress = { n, t -> progress = n.toFloat() / t })
+                    fr = YearFriendsLoader.relink(base, result.topArtistNames, result.tracksAll, store.libraries.value)
                 }
+                progress = null
+                yrPrefetchStats(service, result)
             }
+            friends = fr
+            // The music of the "what links you" slide is a song that really links both of you
+            // (not the twin's own number one, which says nothing about you)
+            twinTrack = fr?.linkTrack
+            data = result
+            loading = false
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -425,8 +431,18 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                 sl.mapNotNull { it.bg } +
                     dd.artists.take(15).map { PvReq.of("artists", it) } +
                     dd.tracks.take(15).map { PvReq.of("tracks", it) } +
-                    dd.albums.take(15).map { PvReq.of("albums", it) }
+                    dd.albums.take(15).map { PvReq.of("albums", it) } +
+                    // Covers of the "what links you" and friend tree slides
+                    friends?.shared.orEmpty().take(2).map { PvReq("artists", it, "") } +
+                    friends?.tree.orEmpty().mapNotNull {
+                        when {
+                            it.track.isNotEmpty() -> PvReq("tracks", it.track, it.artist)
+                            it.artist.isNotEmpty() -> PvReq("artists", it.artist, "")
+                            else -> null
+                        }
+                    }
                 ).distinct()
+            val avatars = friends?.let { f -> (f.images.values + f.board.map { it.image } + f.myImage).filter { it.isNotEmpty() }.distinct() }.orEmpty()
             val total = (songs.size + pics.size).coerceAtLeast(1)
             var done = 0
             kotlinx.coroutines.withTimeoutOrNull(90_000) {
@@ -438,6 +454,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                             fetchProg = done.toFloat() / total
                         }
                     }
+                    launch { avatars.chunked(6).forEach { group -> group.map { async { yrPrefetchUrl(it) } }.forEach { it.await() } } }
                     preview.prefetch(songs) {
                         done++
                         fetchProg = done.toFloat() / total
@@ -447,6 +464,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
             }
             fetchProg = 1f
             fetched = true
+            loadedYears[year] = dd to friends
         }
         LaunchedEffect(page) { if (page > visited) visited = page }
         val coverColours by settings.collectAsState(Prefs.yearCoverColours)
