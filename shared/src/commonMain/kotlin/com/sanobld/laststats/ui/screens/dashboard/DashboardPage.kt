@@ -87,6 +87,9 @@ import com.sanobld.laststats.domain.AchievementsEngine
 import com.sanobld.laststats.domain.GreetingEngine
 import com.sanobld.laststats.ui.components.M3EmptyState
 import com.sanobld.laststats.ui.components.M3LabelButton
+import com.sanobld.laststats.ui.components.CarouselCaption
+import com.sanobld.laststats.ui.components.CarouselCover
+import com.sanobld.laststats.ui.components.M3BrowseCarousel
 import com.sanobld.laststats.ui.components.M3NetImage
 import com.sanobld.laststats.ui.components.M3PressCard
 import com.sanobld.laststats.ui.components.M3Refresh
@@ -532,66 +535,46 @@ private fun RecentRow(name: String, artist: String, image: String, playing: Bool
 @Composable
 private fun FriendsRow(friends: List<FriendEntry>) {
     val scheme = MaterialTheme.colorScheme
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(friends, key = { it.username }) { f ->
-            // Listening now: the whole card takes the accent colour (as in the original app).
-            val listening = f.isOnline
-            val fg = if (listening) scheme.onPrimary else scheme.onSurface
-            val soft = if (listening) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant
-            val track = if (listening) f.nowPlayingTrack.ifEmpty { tx("friend_listening") } else f.lastTrack.ifEmpty { tx("friend_offline") }
-            val artist = if (listening) f.nowPlayingArtist else f.lastArtist
-            M3PressCard(
-                Modifier.width(150.dp),
-                color = if (listening) scheme.primary else scheme.surfaceContainerHigh,
-                radius = 28.dp, padding = 14.dp,
-                onClick = { com.sanobld.laststats.ui.navigation.ProfileLauncher.open(f.username) },
-            ) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(60.dp)) {
-                        // Just the picture in its Material You shape (no circle behind it)
-                        M3NetImage(
-                            url = f.avatarUrl, size = 60.dp, seed = f.username,
-                            fallback = {
-                                Box(
-                                    Modifier.fillMaxSize().background(if (listening) scheme.onPrimary.copy(alpha = 0.2f) else scheme.primary.copy(alpha = 0.2f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        f.username.take(1).uppercase().ifEmpty { "?" },
-                                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
-                                        color = if (listening) scheme.onPrimary else scheme.primary,
-                                    )
-                                }
-                            },
-                        )
-                        Box(
-                            Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape)
-                                .background(if (listening) scheme.primary else scheme.surfaceContainerHigh)
-                                .padding(2.dp).clip(CircleShape)
-                                .background(if (listening) scheme.onPrimary else scheme.outline),
+    // Same Material 3 multi-browse carousel as the Discover rows: big avatar, smaller ones peeking.
+    M3BrowseCarousel(friends, 150.dp, Modifier.padding(top = 4.dp)) { f, _ ->
+        val listening = f.isOnline
+        val track = if (listening) f.nowPlayingTrack.ifEmpty { tx("friend_listening") } else f.lastTrack.ifEmpty { tx("friend_offline") }
+        val artist = if (listening) f.nowPlayingArtist else f.lastArtist
+        Column(Modifier.clickable { com.sanobld.laststats.ui.navigation.ProfileLauncher.open(f.username) }) {
+            CarouselCover(
+                url = f.avatarUrl,
+                fallback = {
+                    Box(Modifier.fillMaxSize().background(scheme.primary.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                        Text(
+                            f.username.take(1).uppercase().ifEmpty { "?" },
+                            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = scheme.primary,
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
+                },
+                overlay = {
+                    if (listening) {
+                        Box(
+                            Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape).background(scheme.primary).padding(6.dp),
+                        ) {
+                            Icon(Icons.Rounded.Equalizer, null, tint = scheme.onPrimary, modifier = Modifier.size(14.dp))
+                        }
+                    }
+                },
+            )
+            CarouselCaption {
+                Column {
+                    Text(f.username, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        f.username, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = fg,
+                        track, style = MaterialTheme.typography.bodySmall,
+                        color = if (listening) scheme.primary else scheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        track, style = MaterialTheme.typography.bodySmall, color = fg,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
                     if (artist.isNotEmpty()) {
-                        Text(
-                            artist, style = MaterialTheme.typography.labelSmall, color = soft,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
+                        Text(artist, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     // ListenBrainz gives no play count for friends: nothing rather than "0 plays".
                     if (f.playCount > 0) {
-                        Text(
-                            fmtCompact(f.playCount) + " " + L.commonPlays, Modifier.padding(top = 4.dp),
-                            style = MaterialTheme.typography.labelSmall, color = if (listening) scheme.onPrimary else scheme.primary,
-                        )
+                        Text(fmtCompact(f.playCount) + " " + L.commonPlays, style = MaterialTheme.typography.labelSmall, color = scheme.primary)
                     }
                 }
             }

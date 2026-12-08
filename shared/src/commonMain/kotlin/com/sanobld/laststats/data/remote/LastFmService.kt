@@ -78,6 +78,9 @@ class LastFmService(
             "artist.getInfo", "album.getInfo", "track.getInfo",
             "artist.getTopTags", "artist.getSimilar", "artist.getTopTracks", "artist.getTopAlbums",
             "track.getSimilar", "track.getTopTags", "album.getTopTags",
+            // Global charts: the Last.fm weekly chart and the chart of a country. ListenBrainz has no country
+            // chart (the country row showed the world chart) and its weekly stats are led by a few heavy listeners.
+            "chart.getTopTracks", "chart.getTopArtists", "geo.getTopTracks",
         )
 
         /** "builtin1", "builtin2"... for the shipped keys, "user" for the person's own. */

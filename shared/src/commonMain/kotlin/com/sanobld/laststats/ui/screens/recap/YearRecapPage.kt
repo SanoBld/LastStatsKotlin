@@ -329,6 +329,23 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                 // The music of the "what links you" slide is a song that really links both of you
                 // (not the twin's own number one, which says nothing about you)
                 twinTrack = fr?.linkTrack
+                // Friends whose library was never downloaded had no link at all ("nothing in common"):
+                // download them now (tree friends first), then link everyone again with the real data.
+                if (fr != null) {
+                    val store = container.friendsLibrary
+                    val wanted = YearFriendsLoader.wanted(fr)
+                    val treeNames = fr.tree.map { it.name }
+                    if (wanted.any { !store.hasData(it) }) {
+                        store.syncMissing(treeNames, service)
+                        val first = YearFriendsLoader.relink(fr, result.topArtistNames, result.tracksAll, store.libraries.value)
+                        friends = first
+                        twinTrack = first.linkTrack
+                        store.syncMissing(wanted, service)
+                        val all = YearFriendsLoader.relink(fr, result.topArtistNames, result.tracksAll, store.libraries.value)
+                        friends = all
+                        twinTrack = all.linkTrack
+                    }
+                }
             }
         } catch (e: CancellationException) {
             throw e

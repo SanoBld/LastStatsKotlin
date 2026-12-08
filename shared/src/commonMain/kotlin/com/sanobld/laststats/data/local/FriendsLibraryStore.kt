@@ -14,7 +14,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -38,12 +41,16 @@ class FriendsLibraryStore(private val settings: SettingsStore) {
 
     private val _libraries = MutableStateFlow<Map<String, FriendLibrary>>(emptyMap())
     private val _syncing = MutableStateFlow<Set<String>>(emptySet())
+    private val _failed = MutableStateFlow<Map<String, Long>>(emptyMap())
 
     /** Libraries by lower-case username. */
     val libraries: StateFlow<Map<String, FriendLibrary>> = _libraries
 
     /** Usernames being synced now. The screen can show a small loading state. */
     val syncing: StateFlow<Set<String>> = _syncing
+
+    /** Lower-case usernames whose last sync failed, with the time (Unix seconds). Cleared by a sync that works. */
+    val failed: StateFlow<Map<String, Long>> = _failed
 
     private fun nowSec(): Long = Clock.System.now().epochSeconds
 
@@ -100,12 +107,27 @@ class FriendsLibraryStore(private val settings: SettingsStore) {
         withContext(IoDispatcher) { StorageIo.writeText(fileOf(username), text) }
     }
 
+    /** One page, tried again twice after a short wait: one network hiccup must not throw away a whole library. */
+    private suspend fun <T> page(call: suspend (Int) -> List<T>, p: Int): List<T> {
+        var attempt = 0
+        while (true) {
+            try {
+                return call(p)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (++attempt > PAGE_RETRIES) throw e
+                delay(RETRY_DELAY_MS * attempt)
+            }
+        }
+    }
+
     /** Asks for pages until Last.fm gives a partial page, which means the list is complete. */
     private suspend fun <T> fetchAll(call: suspend (Int) -> List<T>): List<T> {
         val out = ArrayList<T>()
         var page = 1
         while (true) {
-            val items = call(page)
+            val items = page(call, page)
             out.addAll(items)
             if (items.size < PAGE_LIMIT || page > MAX_PAGES) break
             page++
@@ -114,11 +136,15 @@ class FriendsLibraryStore(private val settings: SettingsStore) {
         return out
     }
 
-    /** Full sync of one friend. It always replaces the saved library. */
-    suspend fun syncFriend(username: String, service: LastFmService) {
+    /** Full sync of one friend. It always replaces the saved library. Returns false when it failed. */
+    suspend fun syncFriend(username: String, service: LastFmService): Boolean {
         init()
         val key = username.lowercase()
-        if (key in _syncing.value) return
+        if (key in _syncing.value) {
+            // Already running (launch sync, profile, recap...): wait for that one instead of starting a second
+            _syncing.first { key !in it }
+            return hasData(username) && key !in _failed.value
+        }
         _syncing.update { it + key }
         try {
             val artists = fetchAll { p -> service.getTopArtists(Period.Overall, PAGE_LIMIT, p, username) }
@@ -133,12 +159,46 @@ class FriendsLibraryStore(private val settings: SettingsStore) {
                     lastSync = nowSec(),
                 ),
             )
+            _failed.update { it - key }
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Network problem. The next scheduled sync tries again.
+            // Network problem. Shown in the settings; the next sync tries again.
+            _failed.update { it + (key to nowSec()) }
+            return false
         } finally {
             _syncing.update { it - key }
+        }
+    }
+
+    /**
+     * Every friend the app knows: the Last.fm (or ListenBrainz) friends list, then the favourite friends and profiles.
+     * Without network, only the favourites. Sorted by name, without duplicates.
+     */
+    suspend fun knownFriends(service: LastFmService): List<String> {
+        val online = try {
+            service.getFriends(limit = 200, withRecentTrack = false).map { it.name }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val merged = LinkedHashMap<String, String>()
+        for (n in settings.get(Prefs.favFriends) + settings.get(Prefs.favProfiles) + online) {
+            if (n.isNotEmpty() && !merged.containsKey(n.lowercase())) merged[n.lowercase()] = n
+        }
+        return merged.values.sortedBy { it.lowercase() }
+    }
+
+    /** Syncs the friends of [usernames] that have no library yet (or whose last sync failed), [parallel] at a time. */
+    suspend fun syncMissing(usernames: List<String>, service: LastFmService, parallel: Int = 2) {
+        init()
+        val todo = usernames.filter { !hasData(it) || it.lowercase() in _failed.value }.distinctBy { it.lowercase() }
+        if (todo.isEmpty()) return
+        val gate = kotlinx.coroutines.sync.Semaphore(parallel.coerceAtLeast(1))
+        kotlinx.coroutines.coroutineScope {
+            for (u in todo) launch { gate.withPermit { syncFriend(u, service) } }
         }
     }
 
@@ -154,7 +214,7 @@ class FriendsLibraryStore(private val settings: SettingsStore) {
         if (needsSync(username)) syncFriend(username, service)
     }
 
-    /** Syncs every old friend, one at a time. Called at launch. It does nothing when all are fresh. */
+    /** Syncs every old friend, one at a time. Called at launch (HomeEffects). It does nothing when all are fresh. */
     suspend fun syncAllStale(usernames: List<String>, service: LastFmService) {
         init()
         for (u in usernames) {
@@ -184,5 +244,7 @@ class FriendsLibraryStore(private val settings: SettingsStore) {
         const val MAX_PAGES = 50
         const val PAGE_DELAY_MS = 250L
         const val FRIEND_DELAY_MS = 600L
+        const val PAGE_RETRIES = 2
+        const val RETRY_DELAY_MS = 1_500L
     }
 }

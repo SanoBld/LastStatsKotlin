@@ -568,9 +568,9 @@ object RecapEngine {
     /** Name without case, accents or punctuation: "Beyoncé" and "beyonce" are the same artist. */
     private fun nameKey(s: String): String = LibraryMerge.alnum(s).ifEmpty { s.trim().lowercase() }
 
-    /** Artists of [mine] (most played first) that are also in the 150 most played of [lib]. */
-    fun commonArtists(mine: List<String>, lib: FriendLibrary): List<String> {
-        val theirs = lib.artists.take(150).map { nameKey(it.name) }.toSet()
+    /** Artists of [mine] (most played first) that are also in the [depth] most played of [lib]. */
+    fun commonArtists(mine: List<String>, lib: FriendLibrary, depth: Int = 150): List<String> {
+        val theirs = lib.artists.take(depth).map { nameKey(it.name) }.toSet()
         return mine.filter { theirs.contains(nameKey(it)) }
     }
 
@@ -620,7 +620,8 @@ object RecapEngine {
     ): List<YearFriendLink> =
         board.sortedByDescending { it.total }.take(limit).map { b ->
             val lib = libraries[b.name.lowercase()]
-            val shared = if (lib != null) commonArtists(mine, lib) else emptyList()
+            // Any artist of their whole library counts here: one link is enough for a branch
+            val shared = if (lib != null) commonArtists(mine, lib, Int.MAX_VALUE) else emptyList()
             val pick = if (lib != null) pickLinkTrack(mineTracks, lib.tracks, shared) else null
             YearFriendLink(
                 name = b.name, total = b.total, image = b.image,
@@ -770,6 +771,31 @@ object RecapLoader {
 /** Friends part of the year recap: yearly totals and the taste twin. A bonus, so failures return null. */
 object YearFriendsLoader {
 
+    /**
+     * Twin, the song that links you to them, and the friend tree, from [libraries].
+     * Called again once the libraries that were missing are downloaded: the totals of [fr] stay as they are.
+     * [fr].images holds every friend, in the order of the friends list.
+     */
+    fun relink(fr: YearFriends, mine: List<String>, mineTracks: List<RankedEntry>, libraries: Map<String, FriendLibrary>): YearFriends {
+        val (twin, shared, count) = RecapEngine.findTwin(mine, fr.images.keys.toList(), libraries)
+        // The song that links me to the twin, from what both of us really play
+        val twinLib = twin?.let { libraries[it.lowercase()] }
+        val pick = if (twinLib != null) {
+            RecapEngine.pickLinkTrack(mineTracks, twinLib.tracks, RecapEngine.commonArtists(mine, twinLib))
+        } else {
+            null
+        }
+        return fr.copy(
+            twin = twin, shared = shared, sharedCount = count,
+            linkTrack = pick?.entry, linkBoth = pick?.both == true,
+            tree = RecapEngine.friendTree(fr.board, mine, mineTracks, libraries),
+        )
+    }
+
+    /** Friends the recap needs a library for: the tree (most active this year) first, then the others. */
+    fun wanted(fr: YearFriends): List<String> =
+        (fr.board.sortedByDescending { it.total }.map { it.name } + fr.images.keys).distinctBy { it.lowercase() }
+
     suspend fun load(
         service: LastFmService,
         year: Int,
@@ -816,19 +842,7 @@ object YearFriendsLoader {
                 }
                 board.addAll(res.filter { it.total > 0 })
             }
-            val (twin, shared, count) = RecapEngine.findTwin(mine, names, libraries)
-            // The song that links me to the twin, from what both of us really play
-            val twinLib = twin?.let { libraries[it.lowercase()] }
-            val pick = if (twinLib != null) {
-                RecapEngine.pickLinkTrack(mineTracks, twinLib.tracks, RecapEngine.commonArtists(mine, twinLib))
-            } else {
-                null
-            }
-            YearFriends(
-                twin = twin, shared = shared, sharedCount = count, images = images, myImage = myImage, board = board,
-                linkTrack = pick?.entry, linkBoth = pick?.both == true,
-                tree = RecapEngine.friendTree(board, mine, mineTracks, libraries),
-            )
+            relink(YearFriends(images = images, myImage = myImage, board = board), mine, mineTracks, libraries)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

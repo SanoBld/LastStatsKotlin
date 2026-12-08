@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SyncDisabled
@@ -35,6 +38,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.sanobld.laststats.core.fmtCompact
+import com.sanobld.laststats.core.timeAgo
+import com.sanobld.laststats.ui.components.M3NetImage
 import com.sanobld.laststats.AppContainer
 import com.sanobld.laststats.core.L
 import com.sanobld.laststats.core.tx
@@ -81,8 +93,10 @@ fun SyncPage(nav: NavController) {
     val progress by ScrobblesRepository.progress.collectFlowAsState()
     val libraries by friendsStore.libraries.collectFlowAsState()
     val syncingSet by friendsStore.syncing.collectFlowAsState()
+    val failedSet by friendsStore.failed.collectFlowAsState()
 
     var lastFmFriends by remember { mutableStateOf<List<String>>(emptyList()) }
+    var avatars by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var resyncingAll by remember { mutableStateOf(false) }
     var resyncDone by remember { mutableStateOf(0) }
     var resyncTotal by remember { mutableStateOf(0) }
@@ -97,7 +111,9 @@ fun SyncPage(nav: NavController) {
     LaunchedEffect(Unit) {
         val svc = service() ?: return@LaunchedEffect
         try {
-            lastFmFriends = svc.getFriends(limit = 200, withRecentTrack = false).map { it.name }.filter { it.isNotEmpty() }
+            val list = svc.getFriends(limit = 200, withRecentTrack = false).filter { it.name.isNotEmpty() }
+            lastFmFriends = list.map { it.name }
+            avatars = list.associate { it.name.lowercase() to it.image.best }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {
@@ -219,6 +235,62 @@ fun SyncPage(nav: NavController) {
         }
 
         SettingsSection(tx("ui_friends_sync")) {
+            val total = friendNames.size
+            val synced = friendNames.count { libraries.containsKey(it.lowercase()) && it.lowercase() !in failedSet }
+            val failedCount = friendNames.count { it.lowercase() in failedSet }
+            val missing = friendNames.filter { !libraries.containsKey(it.lowercase()) || it.lowercase() in failedSet }
+            val busyCount = friendNames.count { it.lowercase() in syncingSet }
+            // Where things stand: how many friends have their library, how many failed, what runs now
+            row {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val allOk = total > 0 && synced == total
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape)
+                                .background(if (failedCount > 0) scheme.errorContainer else if (allOk) scheme.primary else scheme.surfaceContainerHighest),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                when {
+                                    busyCount > 0 -> Icons.Rounded.Sync
+                                    failedCount > 0 -> Icons.Rounded.ErrorOutline
+                                    allOk -> Icons.Rounded.CheckCircle
+                                    else -> Icons.Rounded.CloudDownload
+                                },
+                                null,
+                                tint = if (failedCount > 0) scheme.onErrorContainer else if (allOk) scheme.onPrimary else scheme.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                tx("fs_summary", mapOf("n" to "$synced", "total" to "$total")),
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                when {
+                                    busyCount > 0 -> tx("fs_running", mapOf("n" to "$busyCount"))
+                                    failedCount > 0 -> tx("fs_failed_count", mapOf("n" to "$failedCount"))
+                                    total > 0 && synced == total -> tx("fs_all_ok")
+                                    else -> tx("fs_missing", mapOf("n" to "${missing.size}"))
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (failedCount > 0 && busyCount == 0) scheme.error else scheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (total > 0) {
+                        Spacer(Modifier.height(12.dp))
+                        M3LinearProgress(modifier = Modifier.fillMaxWidth(), value = synced.toFloat() / total)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        tx("fs_auto", mapOf("h" to if (intervalH == 24) tx("ui_daily") else "${intervalH}h")),
+                        style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
             row {
                 SettingChoiceRow(
                     icon = Icons.Rounded.Update,
@@ -242,63 +314,73 @@ fun SyncPage(nav: NavController) {
                             color = scheme.onSurfaceVariant,
                         )
                     } else {
+                        fun runAll(list: List<String>) {
+                            val svc = service() ?: return
+                            if (list.isEmpty()) return
+                            scope.launch {
+                                resyncingAll = true
+                                resyncDone = 0
+                                resyncTotal = list.size
+                                try {
+                                    for (u in list) {
+                                        friendsStore.syncFriend(u, svc)
+                                        resyncDone++
+                                    }
+                                } finally {
+                                    resyncingAll = false
+                                }
+                            }
+                        }
                         SettingActionGroup(
-                            listOf(
-                                ActionGroupItem(
-                                    label = tx("ui_resync_everyone"),
-                                    icon = Icons.Rounded.Sync,
-                                    primary = true,
-                                    onClick = {
-                                        val svc = service()
-                                        if (svc != null && friendNames.isNotEmpty()) {
-                                            val all = friendNames.toList()
-                                            scope.launch {
-                                                resyncingAll = true
-                                                resyncDone = 0
-                                                resyncTotal = all.size
-                                                try {
-                                                    for (u in all) {
-                                                        friendsStore.syncFriend(u, svc)
-                                                        resyncDone++
-                                                    }
-                                                } finally {
-                                                    resyncingAll = false
-                                                }
-                                            }
-                                        }
-                                    },
-                                ),
-                            ),
+                            buildList {
+                                if (missing.isNotEmpty()) {
+                                    add(
+                                        ActionGroupItem(
+                                            label = tx("fs_missing_btn", mapOf("n" to "${missing.size}")),
+                                            icon = Icons.Rounded.Download,
+                                            primary = true,
+                                            onClick = { runAll(missing.toList()) },
+                                        ),
+                                    )
+                                }
+                                add(
+                                    ActionGroupItem(
+                                        label = tx("ui_resync_everyone"),
+                                        icon = Icons.Rounded.Sync,
+                                        primary = missing.isEmpty(),
+                                        onClick = { runAll(friendNames.toList()) },
+                                    ),
+                                )
+                            },
                         )
                     }
                     if (friendNames.isNotEmpty()) {
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(12.dp))
                         HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
-                        Spacer(Modifier.height(8.dp))
-                        friendNames.forEach { u ->
-                            val key = u.lowercase()
-                            val busy = key in syncingSet
-                            val has = libraries.containsKey(key)
-                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(u, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                if (busy) {
-                                    Box(Modifier.size(16.dp)) { M3Spinner() }
-                                    Spacer(Modifier.width(12.dp))
-                                } else {
-                                    IconButton(
-                                        onClick = {
-                                            val svc = service()
-                                            if (svc != null) scope.launch { friendsStore.syncFriend(u, svc) }
-                                        },
-                                    ) {
-                                        Icon(
-                                            if (has) Icons.Rounded.Refresh else Icons.Rounded.Download,
-                                            null,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                }
+                        Spacer(Modifier.height(4.dp))
+                        // Not synced and failed friends first: they are the ones that need something
+                        val sorted = friendNames.sortedBy { u ->
+                            val k = u.lowercase()
+                            when {
+                                k in failedSet -> 0
+                                !libraries.containsKey(k) -> 1
+                                else -> 2
                             }
+                        }
+                        sorted.forEach { u ->
+                            val key = u.lowercase()
+                            FriendSyncRow(
+                                name = u,
+                                avatar = avatars[key].orEmpty(),
+                                lib = libraries[key],
+                                busy = key in syncingSet,
+                                failed = key in failedSet,
+                                stale = libraries.containsKey(key) && friendsStore.needsSync(u),
+                                onSync = {
+                                    val svc = service()
+                                    if (svc != null) scope.launch { friendsStore.syncFriend(u, svc) }
+                                },
+                            )
                         }
                     }
                 }
@@ -317,5 +399,63 @@ private fun progressLabel(mode: String, year: Int, yearIndex: Int, totalYears: I
         if (count.isEmpty()) head else "$head · $count"
     } else {
         count
+    }
+}
+
+/** One friend of the sync list: picture, name, what is saved (or why not), and a button to sync again. */
+@Composable
+private fun FriendSyncRow(
+    name: String,
+    avatar: String,
+    lib: com.sanobld.laststats.data.model.FriendLibrary?,
+    busy: Boolean,
+    failed: Boolean,
+    stale: Boolean,
+    onSync: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        M3NetImage(
+            url = avatar, size = 40.dp, seed = name,
+            fallback = {
+                Box(Modifier.fillMaxSize().background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
+                    Text(name.take(1).uppercase(), color = scheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                }
+            },
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val (line, color) = when {
+                busy -> tx("fs_syncing") to scheme.primary
+                failed -> tx("fs_failed") to scheme.error
+                lib == null -> tx("fs_never") to scheme.onSurfaceVariant
+                else -> {
+                    val ago = timeAgo(lib.lastSync).ifEmpty { "0min" }
+                    val base = tx(
+                        "fs_ok",
+                        mapOf("ago" to ago, "a" to fmtCompact(lib.artists.size.toLong()), "t" to fmtCompact(lib.tracks.size.toLong())),
+                    )
+                    (if (stale) base + " · " + tx("fs_stale") else base) to scheme.onSurfaceVariant
+                }
+            }
+            Text(line, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (busy) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(20.dp)) { M3Spinner() } }
+        } else {
+            IconButton(onClick = onSync) {
+                Icon(
+                    when {
+                        failed -> Icons.Rounded.Refresh
+                        lib == null -> Icons.Rounded.Download
+                        else -> Icons.Rounded.Refresh
+                    },
+                    null,
+                    tint = if (failed) scheme.error else if (lib == null) scheme.primary else scheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
     }
 }

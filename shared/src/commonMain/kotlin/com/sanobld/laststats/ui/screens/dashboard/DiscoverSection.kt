@@ -76,6 +76,9 @@ import com.sanobld.laststats.data.remote.LastFmService
 import com.sanobld.laststats.data.remote.ListenBrainzService
 import com.sanobld.laststats.domain.DiscoverRanking
 import com.sanobld.laststats.domain.TasteEngine
+import com.sanobld.laststats.ui.components.CarouselCaption
+import com.sanobld.laststats.ui.components.CarouselCover
+import com.sanobld.laststats.ui.components.M3BrowseCarousel
 import com.sanobld.laststats.ui.components.M3Chip
 import com.sanobld.laststats.ui.components.M3LoadingIndicator
 import com.sanobld.laststats.ui.components.M3NetImage
@@ -413,9 +416,9 @@ private fun DiscoverGroup(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val desktop = maxWidth >= 840.dp
             val limited = if (desktop) maxWidth else minOf(maxWidth, 640.dp)
-            val page = limited * 0.6f
-            val imgSize: Dp = if (desktop) 172.dp else page - 20.dp
-            val h = imgSize + 76.dp
+            // Phones: the large item of the carousel is about half the width, the others shrink beside it
+            val imgSize: Dp = if (desktop) 172.dp else (limited * 0.52f).coerceAtMost(240.dp)
+            val h = imgSize + if (desktop) 76.dp else 62.dp
             Crossfade(
                 targetState = if (loading) 0 else if (items.isEmpty()) 1 else 2,
                 modifier = Modifier.fillMaxWidth().height(h),
@@ -439,7 +442,7 @@ private fun DiscoverGroup(
                             record(source, 2.0); buzz(M3Haptic.Light); onOpen(it.type, it.name, it.artist)
                         }
                     } else {
-                        PagerRow(items, imgSize, page, infiniteScroll, source) { it ->
+                        CarouselRow(items, imgSize, infiniteScroll, source) { it ->
                             record(source, 2.0); buzz(M3Haptic.Light); onOpen(it.type, it.name, it.artist)
                         }
                     }
@@ -449,24 +452,59 @@ private fun DiscoverGroup(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/** Phones: the Material 3 multi-browse carousel (large cover, smaller ones beside it, swipe to browse). */
 @Composable
-private fun PagerRow(items: List<DiscoverItem>, imgSize: Dp, page: Dp, infinite: Boolean, source: String, onTap: (DiscoverItem) -> Unit) {
-    val count = if (infinite) Int.MAX_VALUE else items.size
-    val start = if (infinite) (Int.MAX_VALUE / 2) - ((Int.MAX_VALUE / 2) % items.size) else 0
-    val state = rememberPagerState(initialPage = start) { count }
-    val size = remember(page) {
-        object : PageSize {
-            override fun Density.calculateMainAxisPageSize(availableSpace: Int, pageSpacing: Int): Int = page.roundToPx()
+private fun CarouselRow(items: List<DiscoverItem>, itemWidth: Dp, infinite: Boolean, source: String, onTap: (DiscoverItem) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    // A new source starts a new carousel at its first item
+    androidx.compose.runtime.key(source) {
+        M3BrowseCarousel(items, itemWidth, Modifier.padding(top = 12.dp), infinite = infinite) { it, _ ->
+            val url = rememberDiscoverUrl(it)
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().clickable { onTap(it) }) {
+                CarouselCover(url) {
+                    if (it.playCount > 0) {
+                        Row(
+                            Modifier.align(Alignment.TopEnd).padding(8.dp)
+                                .clip(RoundedCornerShape(16.dp)).background(scheme.primaryContainer).padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(12.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text(fmtCompact(it.playCount), color = scheme.onPrimaryContainer, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+                CarouselCaption {
+                    androidx.compose.foundation.layout.Column {
+                        Text(it.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (it.sub.isNotEmpty()) {
+                            Text(it.sub, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
         }
     }
-    HorizontalPager(state = state, pageSize = size, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp), beyondViewportPageCount = 1, key = { "${source}_$it" }) { p ->
-        val i = p % items.size
-        val d = (kotlin.math.abs((state.currentPage - p) + state.currentPageOffsetFraction)).coerceIn(0f, 1f)
-        Box(Modifier.graphicsLayer { scaleX = 1f - 0.12f * d; scaleY = 1f - 0.12f * d; transformOrigin = TransformOrigin(0f, 0f); alpha = 1f - 0.35f * d }) {
-            DiscoverCard(items[i], imgSize, onTap)
+}
+
+/** Best picture of a discover item: Deezer / Spotify / MusicBrainz first, the Last.fm one as a fallback. */
+@Composable
+private fun rememberDiscoverUrl(it: DiscoverItem): String {
+    val url by produceState(it.imageUrl, it.name, it.sub, it.type) {
+        value = try {
+            val hint = it.imageUrl.ifEmpty { null }
+            when (it.type) {
+                "tracks" -> ImageService.resolveTrack(it.name, it.artist, lastfmUrl = hint)
+                "albums" -> ImageService.resolveAlbum(it.name, it.artist, lastfmUrl = hint)
+                else -> ImageService.resolveArtist(it.name, lastfmUrl = hint)
+            }.ifEmpty { it.imageUrl }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            it.imageUrl
         }
     }
+    return url
 }
 
 @Composable
@@ -504,20 +542,7 @@ private fun ArrowButton(icon: ImageVector, modifier: Modifier, onClick: () -> Un
 @Composable
 private fun DiscoverCard(it: DiscoverItem, imgSize: Dp, onTap: (DiscoverItem) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val url by produceState(it.imageUrl, it.name, it.sub, it.type) {
-        value = try {
-            val hint = it.imageUrl.ifEmpty { null }
-            when (it.type) {
-                "tracks" -> ImageService.resolveTrack(it.name, it.artist, lastfmUrl = hint)
-                "albums" -> ImageService.resolveAlbum(it.name, it.artist, lastfmUrl = hint)
-                else -> ImageService.resolveArtist(it.name, lastfmUrl = hint)
-            }.ifEmpty { it.imageUrl }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Throwable) {
-            it.imageUrl
-        }
-    }
+    val url = rememberDiscoverUrl(it)
     Column(Modifier.padding(end = 12.dp, top = 12.dp).width(imgSize).clickable { onTap(it) }) {
         Box {
             M3NetImage(url = url, size = imgSize, seed = it.name + it.sub)

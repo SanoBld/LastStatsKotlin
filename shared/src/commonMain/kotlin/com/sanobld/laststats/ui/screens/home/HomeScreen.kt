@@ -60,6 +60,22 @@ fun HomeEffects(nav: NavController) {
         }
     }
 
+    // Friends' libraries (taste match, year recap...): the missing and old ones, after the rest of the start-up work
+    LaunchedEffect(username, apiKey) {
+        if (username.isEmpty() || apiKey.isEmpty()) return@LaunchedEffect
+        try {
+            container.storageReady.first { it }
+            kotlinx.coroutines.delay(15_000)
+            val service = LastFmService(apiKey, username, secret, sessionKey)
+            val store = container.friendsLibrary
+            store.syncAllStale(store.knownFriends(service), service)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // Low priority: the next start or the settings page tries again.
+        }
+    }
+
     // Update check once per start
     LaunchedEffect(Unit) {
         try {
