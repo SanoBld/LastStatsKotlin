@@ -1135,10 +1135,15 @@ private fun YrTree(s: ColorScheme, meUrl: String, nodes: List<YearFriendLink>) {
         return ((grow.value - i * step) / 0.5f).coerceIn(0f, 1f)
     }
 
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // The tree fits the width and, when the height is known, what is left under the title once the legend has its room:
+    // it grows a little on wide screens (and in the shared picture) and shrinks on small ones
+    val legendH = n * 46f + 14f
+    val byWidth = maxWidth.value / box
+    val byHeight = if (constraints.hasBoundedHeight) (maxHeight.value - legendH) / box else Float.MAX_VALUE
+    val k = minOf(byWidth, byHeight).coerceIn(0.55f, 1.2f)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Shrinks on narrow screens so the whole tree always fits
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val k = (maxWidth.value / box).coerceAtMost(1f)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(Modifier.size((box * k).dp)) {
                 Box(Modifier.requiredSize(box.dp).align(Alignment.Center).graphicsLayer { scaleX = k; scaleY = k }) {
                     // Branches: solid for a song you both play, dashed for an artist you share, dotted when nothing links you yet
@@ -1230,6 +1235,7 @@ private fun YrTree(s: ColorScheme, meUrl: String, nodes: List<YearFriendLink>) {
                 YrTreeRow(s, node, i)
             }
         }
+    }
     }
 }
 
