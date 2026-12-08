@@ -2,6 +2,23 @@ package com.sanobld.laststats.ui.screens.detail
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
+import androidx.compose.ui.text.input.ImeAction
+import com.sanobld.laststats.core.M3Haptic
+import com.sanobld.laststats.core.rememberHaptics
+import com.sanobld.laststats.ui.components.M3MenuAnchor
+import com.sanobld.laststats.ui.components.M3MenuItem
+import com.sanobld.laststats.ui.components.m3MenuAnchor
+import com.sanobld.laststats.ui.components.showM3Menu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -240,23 +257,119 @@ fun LinksRow(model: DetailModel, leading: (@Composable () -> Unit)? = null) {
     }
 }
 
+/**
+ * The tags of a track, album or artist. A tap opens the Last.fm page of the tag; a long press opens
+ * a menu to edit it, remove it or add another one (there is no "+" button on purpose).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TagsRow(tags: List<String>) {
+fun TagsRow(model: DetailModel) {
+    // Which dialog is open: null = none, otherwise the action and the tag it started from (null for "add")
+    var dialog by remember { mutableStateOf<TagDialog?>(null) }
     FlowRow(
         Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // A tag opens its Last.fm page (top artists and tracks of that genre).
-        for (t in tags) {
+        // No tag yet: a single "+" chip is the only way to add the first one (afterwards, long press a tag)
+        if (model.tags.isEmpty()) {
             M3Chip(
-                label = t, selected = true, compact = true,
-                onSelected = { M3Overlay.openUrl("https://www.last.fm/tag/" + encodeUrl(t.lowercase())) },
+                label = tx("tag_menu_add"), selected = false, compact = true, icon = Icons.Rounded.Add,
+                onSelected = { dialog = TagDialog.Add },
             )
         }
+        for (t in model.tags) {
+            key(t) {
+                TagChip(
+                    tag = t,
+                    onOpen = { M3Overlay.openUrl("https://www.last.fm/tag/" + encodeUrl(t.lowercase())) },
+                    onMenu = { rect ->
+                        showM3Menu(
+                            listOf(
+                                listOf(
+                                    M3MenuItem(tx("tag_menu_edit"), Icons.Rounded.Edit, onTap = { dialog = TagDialog.Edit(t) }),
+                                    M3MenuItem(tx("tag_menu_remove"), Icons.Rounded.Delete, destructive = true, onTap = { model.removeTag(t) }),
+                                    M3MenuItem(tx("tag_menu_add"), Icons.Rounded.Add, onTap = { dialog = TagDialog.Add }),
+                                ),
+                            ),
+                            anchor = rect,
+                        )
+                    },
+                )
+            }
+        }
+    }
+    when (val d = dialog) {
+        null -> Unit
+        is TagDialog.Add -> TagNameDialog(
+            title = tx("tag_dialog_add_title"),
+            confirm = tx("tag_dialog_add_confirm"),
+            initial = "",
+            onDismiss = { dialog = null },
+            onConfirm = { model.addTag(it); dialog = null },
+        )
+        is TagDialog.Edit -> TagNameDialog(
+            title = tx("tag_dialog_edit_title"),
+            confirm = tx("tag_dialog_edit_confirm"),
+            initial = d.tag,
+            onDismiss = { dialog = null },
+            onConfirm = { model.editTag(d.tag, it); dialog = null },
+        )
     }
 }
+
+private sealed interface TagDialog {
+    data object Add : TagDialog
+    class Edit(val tag: String) : TagDialog
+}
+
+/**
+ * One tag bubble. The chip itself is only drawn; a transparent layer on top reads the tap
+ * (open the tag page) and the long press (open the actions menu next to the bubble).
+ */
+@Composable
+private fun TagChip(tag: String, onOpen: () -> Unit, onMenu: (androidx.compose.ui.geometry.Rect?) -> Unit) {
+    val haptic = rememberHaptics()
+    val anchor = remember { M3MenuAnchor() }
+    Box(Modifier.m3MenuAnchor(anchor)) {
+        M3Chip(label = tag, selected = true, compact = true, onSelected = {})
+        Box(
+            Modifier.matchParentSize().clip(RoundedCornerShape(50)).combinedClickable(
+                onClick = onOpen,
+                onLongClick = {
+                    haptic(M3Haptic.Medium)
+                    onMenu(anchor.rect)
+                },
+            ),
+        )
+    }
+}
+
+/** Text field dialog used to add a tag or to rename one. One tag at a time. */
+@Composable
+private fun TagNameDialog(title: String, confirm: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    val valid = text.isNotBlank()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                // Commas are the separator of the Last.fm API, so they cannot be typed
+                onValueChange = { text = it.replace(",", "").take(MAX_TAG_LENGTH) },
+                singleLine = true,
+                label = { Text(tx("tag_dialog_label")) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(text) }),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(text) }, enabled = valid) { Text(confirm) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tx("tag_dialog_cancel")) } },
+    )
+}
+
+private const val MAX_TAG_LENGTH = 100
 
 /**
  * Card colour: the soft see-through look, but never so faint that the text colour (onPrimaryContainer)

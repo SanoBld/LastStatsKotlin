@@ -254,7 +254,8 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
                     },
                 )
             }
-            if (model.tags.isNotEmpty()) TagsRow(model.tags)
+            // Also shown when there is no tag (once loaded) so the first tag can be added
+            if (model.tags.isNotEmpty() || !model.loadingInfo) TagsRow(model)
             if (model.bio.isNotEmpty()) com.sanobld.laststats.ui.theme.M3FadeIn { BioCard(model) }
             when (type) {
                 "artists" -> ArtistSections(model)

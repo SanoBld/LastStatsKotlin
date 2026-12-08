@@ -44,6 +44,12 @@ data class RecentTracksPage(
 /** Rank (1 based, -1 when not found) and plays of one item in a top list. */
 data class ItemStats(val rank: Int, val plays: Int)
 
+/** Why a tag change cannot be sent to Last.fm. */
+enum class TagError { NoSession, NoSecret, Unsupported }
+
+/** Thrown before any request when the account cannot write tags (no session key, no secret...). */
+class TagException(val reason: TagError) : Exception("Tag change not possible: $reason")
+
 /** The key was refused (error 10 or 26, or HTTP 403): the fallback key can be tried. */
 private class KeyRejected(message: String) : Exception(message)
 
@@ -178,8 +184,8 @@ class LastFmService(
         return sb.toString().encodeUtf8().md5().hex()
     }
 
-    private suspend fun callSigned(params: Map<String, String>, post: Boolean = false): JsonElement {
-        if (route == "lb" || (route != "lfm" && DataSource.lb)) return LbRouting.callSigned(params, apiKey)
+    private suspend fun callSigned(params: Map<String, String>, post: Boolean = false, forceLfm: Boolean = false): JsonElement {
+        if (!forceLfm && (route == "lb" || (route != "lfm" && DataSource.lb))) return LbRouting.callSigned(params, apiKey)
         val base = params + ("api_key" to apiKey)
         val full = base + mapOf("api_sig" to sign(base), "format" to "json")
         val res = if (post) {
@@ -213,6 +219,70 @@ class LastFmService(
 
     suspend fun unloveTrack(track: String, artist: String) {
         callSigned(mapOf("method" to "track.unlove", "track" to track, "artist" to artist, "sk" to sessionKey), post = true)
+    }
+
+    // ── Tags (write access: needs a session key and the shared secret) ───────
+
+    /** True when this client can sign tag requests. */
+    fun canEditTags(): Boolean = tagBlocker() == null
+
+    /** Null when tags can be written, otherwise the reason they cannot. */
+    fun tagBlocker(): TagError? = when {
+        route == "lb" || DataSource.lb -> TagError.Unsupported
+        sessionKey.isEmpty() -> TagError.NoSession
+        secret.ifEmpty { InternalKeys.secretFor(apiKey) }.isEmpty() -> TagError.NoSecret
+        else -> null
+    }
+
+    /**
+     * Last.fm tags are sent as a comma separated list, so a comma inside a tag would split it in two.
+     * Whitespace is collapsed and the tag is trimmed. Empty result = nothing to send.
+     */
+    fun cleanTag(raw: String): String = raw.replace(',', ' ').replace(Regex("\\s+"), " ").trim()
+
+    /**
+     * Builds the signed POST of a tag method. [type] is "tracks", "albums" or "artists".
+     * Last.fm methods: track|album|artist.addTags (tags=a,b,c, 10 max) and .removeTag (tag=a, one at a time).
+     * Parameters: artist, plus track or album when relevant, then api_key, api_sig and sk.
+     */
+    private suspend fun tagCall(type: String, action: String, name: String, artist: String, tagParam: Pair<String, String>) {
+        tagBlocker()?.let { throw TagException(it) }
+        val (prefix, target) = when (type) {
+            "artists" -> "artist" to mapOf("artist" to name)
+            "albums" -> "album" to mapOf("artist" to artist, "album" to name)
+            else -> "track" to mapOf("artist" to artist, "track" to name)
+        }
+        val params = target + mapOf("method" to "$prefix.$action", tagParam.first to tagParam.second, "sk" to sessionKey)
+        callSigned(params, post = true, forceLfm = true)
+        // The cached info of this item still holds the old tags: drop it so the next visit downloads it again.
+        // The params must match the ones of getArtistInfo / getAlbumInfo / getTrackInfo to give the same cache key.
+        val lang = LocaleManager.code.value
+        val infoParams = when (type) {
+            "artists" -> mapOf("method" to "artist.getInfo", "artist" to name, "username" to username, "lang" to lang, "autocorrect" to "1")
+            "albums" -> mapOf("method" to "album.getInfo", "album" to name, "artist" to artist, "username" to username, "lang" to lang, "autocorrect" to "1")
+            else -> mapOf("method" to "track.getInfo", "track" to name, "artist" to artist, "username" to username, "autocorrect" to "1")
+        }
+        try {
+            DataCache.invalidate(LfmCache.key("lfm_slow", infoParams))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A cache that cannot be cleared is not a failure of the tag change itself.
+        }
+    }
+
+    /** Adds one or several tags (max 10 per Last.fm call) to a track, album or artist of the signed-in account. */
+    suspend fun addTags(type: String, name: String, artist: String, tags: List<String>) {
+        val clean = tags.map { cleanTag(it) }.filter { it.isNotEmpty() }.distinct().take(10)
+        if (clean.isEmpty()) return
+        tagCall(type, "addTags", name, artist, "tags" to clean.joinToString(","))
+    }
+
+    /** Removes one tag the account had put on a track, album or artist. */
+    suspend fun removeTag(type: String, name: String, artist: String, tag: String) {
+        val clean = cleanTag(tag)
+        if (clean.isEmpty()) return
+        tagCall(type, "removeTag", name, artist, "tag" to clean)
     }
 
     // ── Charts and discovery ─────────────────────────────────────────────────

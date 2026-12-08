@@ -12,6 +12,10 @@ import com.sanobld.laststats.core.createPreviewPlayer
 import com.sanobld.laststats.core.parseJson
 import com.sanobld.laststats.core.path
 import com.sanobld.laststats.core.text
+import com.sanobld.laststats.core.tx
+import com.sanobld.laststats.data.remote.TagError
+import com.sanobld.laststats.data.remote.TagException
+import com.sanobld.laststats.ui.components.M3Overlay
 import com.sanobld.laststats.data.remote.ApiHttp
 import com.sanobld.laststats.core.sanitizeName
 import com.sanobld.laststats.data.model.Album
@@ -89,6 +93,9 @@ class DetailModel(
     var showMotion by mutableStateOf(true)
 
     var loveBusy by mutableStateOf(false)
+
+    /** True while a tag change is being sent to Last.fm (changes are done one at a time). */
+    var tagBusy by mutableStateOf(false)
 
     /** The person's plays of this item week by week, from the history saved on the device. */
     var trend by mutableStateOf<ItemTrend?>(null)
@@ -317,6 +324,85 @@ class DetailModel(
             val ok = FavoritesRepository.setLoved(service, startArtist, name, !currentlyLoved)
             loveBusy = false
             done(ok)
+        }
+    }
+
+    // ── Tags: add, edit and remove through the Last.fm API ───────────────────
+
+    /** Adds one tag to this track, album or artist. */
+    fun addTag(raw: String) = changeTag(oldTag = null, rawNew = raw)
+
+    /** Removes [tag] from this track, album or artist. */
+    fun removeTag(tag: String) = changeTag(oldTag = tag, rawNew = null)
+
+    /** Renames [oldTag]: the old tag is removed, then the new one is added. */
+    fun editTag(oldTag: String, rawNew: String) = changeTag(oldTag = oldTag, rawNew = rawNew)
+
+    private fun tagErrorText(e: Exception): String = when ((e as? TagException)?.reason) {
+        TagError.NoSession -> tx("tag_err_session")
+        TagError.NoSecret -> tx("tag_err_secret")
+        TagError.Unsupported -> tx("tag_err_unsupported")
+        null -> tx("tag_err_generic", mapOf("msg" to (e.message ?: "")))
+    }
+
+    /**
+     * Shared by add, edit and remove. The list on screen changes at once; if Last.fm refuses
+     * (no session, missing secret, network...) it goes back to what it was and an error toast is shown.
+     */
+    private fun changeTag(oldTag: String?, rawNew: String?) {
+        if (tagBusy) return
+        val oldClean = oldTag?.let { service.cleanTag(it) }
+        val newClean = rawNew?.let { service.cleanTag(it) }
+        if (rawNew != null && newClean.isNullOrEmpty()) return
+        // Edit without any change: nothing to send
+        if (oldClean != null && newClean != null && oldClean == newClean) return
+        if (newClean != null && tags.any { it.equals(newClean, ignoreCase = true) && !it.equals(oldClean, ignoreCase = true) }) {
+            M3Overlay.toast(tx("tag_exists"))
+            return
+        }
+        // Checked before touching the screen: the person gets the reason, not a flicker.
+        service.tagBlocker()?.let {
+            M3Overlay.toast(tagErrorText(TagException(it)))
+            return
+        }
+        val before = tags
+        tags = when {
+            oldClean != null && newClean != null -> before.map { if (it.equals(oldClean, ignoreCase = true)) newClean else it }
+            oldClean != null -> before.filterNot { it.equals(oldClean, ignoreCase = true) }
+            else -> before + newClean!!
+        }
+        tagBusy = true
+        scope.launch {
+            try {
+                if (oldClean != null) service.removeTag(type, name, startArtist, oldClean)
+                if (newClean != null) {
+                    try {
+                        service.addTags(type, name, startArtist, listOf(newClean))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Edit: the old tag is already gone on Last.fm, so put it back (best effort).
+                        if (oldClean != null) runCatching { service.addTags(type, name, startArtist, listOf(oldClean)) }
+                        throw e
+                    }
+                }
+                M3Overlay.toast(
+                    tx(
+                        when {
+                            oldClean != null && newClean != null -> "tag_edited"
+                            oldClean != null -> "tag_removed"
+                            else -> "tag_added"
+                        },
+                    ),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                tags = before
+                M3Overlay.toast(tagErrorText(e))
+            } finally {
+                tagBusy = false
+            }
         }
     }
 
