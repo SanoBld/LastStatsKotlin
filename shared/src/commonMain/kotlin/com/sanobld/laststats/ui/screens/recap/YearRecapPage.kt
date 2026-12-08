@@ -737,6 +737,8 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
             val def = slides.getOrNull(idx)
             val slideMode = if (def?.hero == true) heroBg else bgMode
             val cover = if (j is ShareJob.Slide) (if (slideMode != YrBg.None) def?.bg else null) else null
+            // The slides download public numbers (world / hidden gem): they need the same service as on screen
+            CompositionLocalProvider(LocalYrService provides service) {
             YrShareDialog(
                 single = j is ShareJob.Slide,
                 year = year, username = me, d = d,
@@ -749,6 +751,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                 fileName = if (j is ShareJob.Slide) "laststats_year_${me}_${year}_${idx + 1}.png" else "laststats_year_${me}_${year}_$kind.png",
                 onDone = { job = null },
             )
+            }
         }
     }
 }
@@ -919,9 +922,11 @@ private fun YrShareDialog(
     val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
     val layer = rememberGraphicsLayer()
     LaunchedEffect(Unit) {
-        // Wait for the covers to be drawn.
-        shareWait.awaitReady()
+        // Wait for the covers and the downloaded numbers to be drawn.
+        shareWait.awaitReady(12_000)
         try {
+            // Some data never arrived (loader still on the card): do not share a picture with a loader in it
+            if (shareWait.missing > 0) throw IllegalStateException("share card incomplete")
             val bmp = layer.toImageBitmap()
             AppShare.shareBytes(fileName, encodePng(bmp))
         } catch (e: CancellationException) {

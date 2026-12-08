@@ -47,6 +47,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.sanobld.laststats.ui.components.LocalShareWait
+import com.sanobld.laststats.ui.components.ShareMissing
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1303,13 +1305,21 @@ internal suspend fun yrPrefetchStats(service: LastFmService, d: YearRecapData) {
 @Composable
 private fun YrWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
     val service = LocalYrService.current
-    val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Artist?>(YrStats.artists[top.name], top.name) {
-        value = try {
-            yrArtistInfo(service, top.name)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
+    val wait = LocalShareWait.current
+    val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Artist?>(YrStats.artists[top.name], top.name, service) {
+        if (value != null && value!!.listeners > 0) return@produceState
+        // The share picture waits for this download (and is cancelled if it fails)
+        wait?.begin()
+        try {
+            value = try {
+                yrArtistInfo(service, top.name)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        } finally {
+            wait?.end()
         }
     }
     YrSlide {
@@ -1318,6 +1328,7 @@ private fun YrWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
         YrReveal(200, pop = true) { YrImg(top.name, "", "artists", 150.dp, shapeIndex = 4) }
         Spacer(Modifier.height(22.dp))
         val a = info
+        ShareMissing(a == null || a.listeners <= 0)
         if (a == null || a.listeners <= 0) {
             com.sanobld.laststats.ui.components.M3LoadingIndicator(size = 48.dp)
         } else {
@@ -1340,13 +1351,20 @@ private fun YrWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
 @Composable
 private fun YrSongWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
     val service = LocalYrService.current
-    val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Track?>(YrStats.tracks[top.name to top.artist], top.name, top.artist) {
-        value = try {
-            yrTrackInfo(service, top.name, top.artist)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
+    val wait = LocalShareWait.current
+    val info by androidx.compose.runtime.produceState<com.sanobld.laststats.data.model.Track?>(YrStats.tracks[top.name to top.artist], top.name, top.artist, service) {
+        if (value != null && value!!.listeners > 0) return@produceState
+        wait?.begin()
+        try {
+            value = try {
+                yrTrackInfo(service, top.name, top.artist)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        } finally {
+            wait?.end()
         }
     }
     YrSlide {
@@ -1358,6 +1376,7 @@ private fun YrSongWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
         Text(top.artist, color = yrSoft(s), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Spacer(Modifier.height(18.dp))
         val t = info
+        ShareMissing(t == null || t.listeners <= 0)
         if (t == null || t.listeners <= 0) {
             com.sanobld.laststats.ui.components.M3LoadingIndicator(size = 48.dp)
         } else {
@@ -1377,29 +1396,41 @@ private fun YrSongWorldSlide(s: ColorScheme, top: RankedEntry, year: Int) {
 @Composable
 private fun YrGemSlide(s: ColorScheme, tracks: List<RankedEntry>) {
     val service = LocalYrService.current
+    val wait = LocalShareWait.current
     val gem by androidx.compose.runtime.produceState<Pair<RankedEntry, Long>?>(
         tracks.map { it to (YrStats.tracks[it.name to it.artist]?.listeners ?: 0L) }.filter { it.second > 0 }.minByOrNull { it.second },
-        tracks,
+        tracks, service,
     ) {
-        value = try {
-            kotlinx.coroutines.coroutineScope {
-                tracks.map { t ->
-                    async {
-                        val l = yrTrackInfo(service, t.name, t.artist)?.listeners ?: 0L
-                        t to l
+        // Every song already known: nothing to download
+        if (tracks.all { (YrStats.tracks[it.name to it.artist]?.listeners ?: 0L) > 0 } && value != null) return@produceState
+        wait?.begin()
+        try {
+            value = try {
+                kotlinx.coroutines.coroutineScope {
+                    // 5 at a time, like the preload, to stay gentle with the API
+                    tracks.chunked(5).flatMap { group ->
+                        group.map { t ->
+                            async {
+                                val l = yrTrackInfo(service, t.name, t.artist)?.listeners ?: 0L
+                                t to l
+                            }
+                        }.map { it.await() }
                     }
-                }.map { it.await() }
-            }.filter { it.second > 0 }.minByOrNull { it.second }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
+                }.filter { it.second > 0 }.minByOrNull { it.second }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        } finally {
+            wait?.end()
         }
     }
     YrSlide {
         Label(s, tx("yr_gem_h"))
         Spacer(Modifier.height(18.dp))
         val g = gem
+        ShareMissing(g == null)
         if (g == null) {
             com.sanobld.laststats.ui.components.M3LoadingIndicator(size = 48.dp)
         } else {

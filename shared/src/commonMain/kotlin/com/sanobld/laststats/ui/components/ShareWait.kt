@@ -20,6 +20,18 @@ class ShareWait {
     var pending by mutableIntStateOf(0)
         private set
 
+    /** Number of blocks of the card that still show a loader (data that never arrived). */
+    var missing by mutableIntStateOf(0)
+        private set
+
+    fun missingBegin() {
+        missing++
+    }
+
+    fun missingEnd() {
+        if (missing > 0) missing--
+    }
+
     fun begin() {
         pending++
     }
@@ -46,6 +58,19 @@ class ShareWait {
 
 /** The share card being drawn, or null outside a share. */
 val LocalShareWait = staticCompositionLocalOf<ShareWait?> { null }
+
+/**
+ * Marks a block of a share card as "data missing" while it is composed (a loader is on screen).
+ * The share is cancelled instead of sending a picture with a loader in it.
+ */
+@Composable
+fun ShareMissing(missing: Boolean) {
+    val wait = LocalShareWait.current ?: return
+    androidx.compose.runtime.DisposableEffect(missing) {
+        if (missing) wait.missingBegin()
+        onDispose { if (missing) wait.missingEnd() }
+    }
+}
 
 /** Content of a share card: no animations (the picture shows the final state) and pictures tracked. */
 @Composable
