@@ -99,6 +99,9 @@ import androidx.compose.runtime.collectAsState as collectFlowAsState
 /** True while a slide is drawn for sharing: every animation jumps to its end. */
 internal val LocalYrInstant = staticCompositionLocalOf { false }
 
+/** Height of the room a slide gets in a shared picture, or null on screen. Big drawings fit it instead of the width. */
+internal val LocalYrShareRoom = staticCompositionLocalOf<androidx.compose.ui.unit.Dp?> { null }
+
 /** Text colour of the #1 slides (white on a cover, the theme colour otherwise). */
 internal val LocalYrFg = staticCompositionLocalOf { Color.White }
 
@@ -130,6 +133,8 @@ internal class YrSlideDef(
     val content: @Composable () -> Unit,
     /** True when the slide is played with (card packs): taps do not change the slide. */
     val interactive: Boolean = false,
+    /** False while the slide has nothing worth sharing (the friend comparison before a friend is picked). */
+    val shareable: () -> Boolean = { true },
 )
 
 internal fun yrSoft(s: ColorScheme): Color = lerp(s.onPrimaryContainer, s.primary, 0.55f)
@@ -259,8 +264,10 @@ internal fun YrCountUp(
 @Composable
 internal fun YrSlide(content: @Composable ColumnScope.() -> Unit) {
     if (LocalYrInstant.current) {
+        // Shared picture: the slide fills the room of the card, centred (no empty band at the top)
         Column(
-            Modifier.fillMaxWidth().padding(start = 8.dp, top = 66.dp, end = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
             content = content,
         )
@@ -296,12 +303,13 @@ internal fun YrSlide(content: @Composable ColumnScope.() -> Unit) {
 internal fun YrHeroSlide(center: @Composable ColumnScope.() -> Unit, bottom: (@Composable () -> Unit)? = null) {
     if (LocalYrInstant.current) {
         Column(
-            Modifier.fillMaxWidth().padding(start = 8.dp, top = 24.dp, end = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             center()
             if (bottom != null) {
-                Spacer(Modifier.height(26.dp))
+                Spacer(Modifier.height(22.dp))
                 bottom()
             }
         }
@@ -493,24 +501,6 @@ internal fun YrCardCover(req: PvReq, full: Boolean, bandHeight: androidx.compose
 
 // ── Share card ───────────────────────────────────────────────────────────────
 
-/** Shrinks [content] when it is taller than [height] (never makes it bigger). */
-@Composable
-internal fun ScaleDownBox(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
-    Layout(content = content, modifier = Modifier.size(width, height)) { measurables, constraints ->
-        val w = constraints.maxWidth
-        val h = constraints.maxHeight
-        val p = measurables.first().measure(Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = Constraints.Infinity))
-        val scale = if (p.height > h) h.toFloat() / p.height else 1f
-        layout(w, h) {
-            p.placeWithLayer((w - p.width) / 2, (h - p.height) / 2) {
-                scaleX = scale
-                scaleY = scale
-                transformOrigin = TransformOrigin.Center
-            }
-        }
-    }
-}
-
 /** One line of text that gets smaller until it fits. */
 @Composable
 private fun FitLine(text: String, color: Color, maxSize: Float, weight: FontWeight, modifier: Modifier = Modifier, center: Boolean = false) {
@@ -585,15 +575,22 @@ internal fun YrShareCard(
         }
         val markColor = if (heroCover) Color.White.copy(alpha = 0.8f) else yrSoft(scheme).copy(alpha = 0.7f)
         Box(
-            Modifier.fillMaxSize().padding(start = 14.dp, top = if (single) 22.dp else 30.dp, end = 14.dp, bottom = if (single) 12.dp else 8.dp),
+            Modifier.fillMaxSize().padding(start = 14.dp, top = if (single) 22.dp else 30.dp, end = 14.dp, bottom = if (single) 10.dp else 8.dp),
         ) {
             if (single) {
-                Column(Modifier.width(332.dp)) {
-                    Spacer(Modifier.height(28.dp))
+                // Header, then the slide fills all the room left (it is laid out at the full width and
+                // made smaller only if it is still too tall), then the logo
+                Column(Modifier.width(332.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(4.dp))
                     ShareHeader(displayName, tx("yr_intro_h", mapOf("year" to "$year")), c1, c2, 22f)
-                    Spacer(Modifier.height(10.dp))
-                    ScaleDownBox(332.dp, 452.dp) { slide?.invoke() }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(8.dp))
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        val room = maxHeight
+                        androidx.compose.runtime.CompositionLocalProvider(LocalYrShareRoom provides room) {
+                            com.sanobld.laststats.ui.components.ShareFit(Modifier.fillMaxSize(), fill = true) { slide?.invoke() }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Box(Modifier.width(332.dp), contentAlignment = Alignment.Center) { ShareMark(markColor) }
                 }
             } else if (kind == "artists" || kind == "tracks" || kind == "albums") {

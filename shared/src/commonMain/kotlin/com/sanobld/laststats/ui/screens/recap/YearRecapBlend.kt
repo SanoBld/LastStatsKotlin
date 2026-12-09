@@ -364,6 +364,8 @@ private fun ColumnScope.BlendLoading(s: ColorScheme, friend: String, progress: F
 
 @Composable
 private fun ColumnScope.BlendResult(s: ColorScheme, b: YrBlend, myImage: String, onAgain: () -> Unit) {
+    // In the shared picture: no button, shared artists as a row of pictures, so it all fits the card
+    val instant = LocalYrInstant.current
     // The two pictures overlapping, the score in a Material shape between them
     Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -372,7 +374,7 @@ private fun ColumnScope.BlendResult(s: ColorScheme, b: YrBlend, myImage: String,
             YrAvatar(b.image, b.friend, 84.dp)
         }
         PulseBlob(88.dp, s.primary, MaterialShapes.Cookie12) {
-            val shown = remember(b) { Animatable(0f) }
+            val shown = remember(b) { Animatable(if (instant) b.match.toFloat() else 0f) }
             LaunchedEffect(b) { shown.animateTo(b.match.toFloat(), tween(1400)) }
             Text("${shown.value.toInt()}%", color = s.onPrimary, fontSize = 22.sp, fontWeight = FontWeight.Black)
         }
@@ -421,7 +423,20 @@ private fun ColumnScope.BlendResult(s: ColorScheme, b: YrBlend, myImage: String,
             }
         }
     }
-    if (b.shared.isNotEmpty()) {
+    if (b.shared.isNotEmpty() && instant) {
+        Spacer(Modifier.height(12.dp))
+        Text(tx("yr_blend_shared", mapOf("n" to "${b.sharedCount}")), color = yrSoft(s), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            b.shared.take(4).forEachIndexed { i, a ->
+                Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    YrImg(a.name, "", "artists", 48.dp, shapeIndex = i + 1)
+                    Text(a.name, color = s.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+    if (b.shared.isNotEmpty() && !instant) {
         Spacer(Modifier.height(14.dp))
         YrReveal(1100, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {
@@ -441,9 +456,9 @@ private fun ColumnScope.BlendResult(s: ColorScheme, b: YrBlend, myImage: String,
             }
         }
     }
-    Spacer(Modifier.height(14.dp))
-    // Month by month: two thin bars per month
-    YrReveal(1300, modifier = Modifier.fillMaxWidth()) {
+    // Month by month: two thin bars per month (left out of the shared picture to keep it big enough)
+    if (!instant) Spacer(Modifier.height(14.dp))
+    if (!instant) YrReveal(1300, modifier = Modifier.fillMaxWidth()) {
         val max = (b.myMonths + b.theirMonths).maxOrNull()?.coerceAtLeast(1) ?: 1
         Row(Modifier.fillMaxWidth().height(70.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
             for (m in 0 until 12) {
@@ -454,8 +469,8 @@ private fun ColumnScope.BlendResult(s: ColorScheme, b: YrBlend, myImage: String,
             }
         }
     }
-    Spacer(Modifier.height(16.dp))
-    FilledTonalButton(onClick = onAgain) {
+    if (!instant) Spacer(Modifier.height(16.dp))
+    if (!instant) FilledTonalButton(onClick = onAgain) {
         Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(tx("yr_blend_again"), fontWeight = FontWeight.Bold)
@@ -470,7 +485,8 @@ private fun DuelBar(s: ColorScheme, who: String, total: Int, fraction: Float, co
             Text(yrFmt(total), color = color, fontSize = 13.sp, fontWeight = FontWeight.Black)
         }
         Spacer(Modifier.height(3.dp))
-        val p = remember(fraction) { Animatable(0f) }
+        val instant = LocalYrInstant.current
+        val p = remember(fraction) { Animatable(if (instant) fraction.coerceIn(0.02f, 1f) else 0f) }
         LaunchedEffect(fraction) { p.animateTo(fraction.coerceIn(0.02f, 1f), tween(1100)) }
         Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(color.copy(alpha = 0.18f))) {
             Box(Modifier.fillMaxWidth(p.value).fillMaxHeight().clip(CircleShape).background(color))

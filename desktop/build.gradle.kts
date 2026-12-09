@@ -32,6 +32,8 @@ dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutines.swing)
+    // Windows: colours the native title bar with the app theme (DWM) and names the app for its notifications
+    implementation("net.java.dev.jna:jna:5.19.1")
 }
 
 compose.desktop {

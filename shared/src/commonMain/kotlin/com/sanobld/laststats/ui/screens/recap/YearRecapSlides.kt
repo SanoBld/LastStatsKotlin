@@ -96,6 +96,8 @@ internal fun buildYearSlides(
     twinTrack: RankedEntry?,
     summary: @Composable ColumnScope.() -> Unit,
     blend: (@Composable () -> Unit)? = null,
+    /** True once the friend comparison has a result (only then can its slide be shared). */
+    blendReady: () -> Boolean = { false },
 ): List<YrSlideDef> {
     if (d.total == 0) return emptyList()
     val out = ArrayList<YrSlideDef>()
@@ -108,8 +110,11 @@ internal fun buildYearSlides(
     var cur: PvReq? = null
     // Song of the slide before: a sealed pack keeps it playing until its #1 card turns
     var lastPv: PvReq? = null
-    fun add(hero: Boolean = false, interactive: Boolean = false, bg: PvReq? = null, noBg: Boolean = false, content: @Composable () -> Unit) {
-        out.add(YrSlideDef(hero, if (noBg) null else bg ?: cur ?: bgFallback, cur, content, interactive))
+    fun add(
+        hero: Boolean = false, interactive: Boolean = false, bg: PvReq? = null, noBg: Boolean = false,
+        shareable: () -> Boolean = { true }, content: @Composable () -> Unit,
+    ) {
+        out.add(YrSlideDef(hero, if (noBg) null else bg ?: cur ?: bgFallback, cur, content, interactive, shareable))
         if (cur != null) lastPv = cur
         cur = null
     }
@@ -708,7 +713,7 @@ internal fun buildYearSlides(
 
     // 10. Compare with a friend (Blend style): pick someone, their whole year is downloaded and compared.
     // Played with (buttons, list, text field): taps do not change the slide.
-    if (blend != null) add(interactive = true, noBg = true) { blend() }
+    if (blend != null) add(interactive = true, noBg = true, shareable = blendReady) { blend() }
 
     // 11. Summary and share
     if (d.tracks.isNotEmpty()) cur = PvReq.of("tracks", d.tracks.first())
@@ -1145,7 +1150,13 @@ private fun YrTree(s: ColorScheme, meUrl: String, nodes: List<YearFriendLink>) {
     // it grows a little on wide screens (and in the shared picture) and shrinks on small ones
     val legendH = n * 46f + 14f
     val byWidth = maxWidth.value / box
-    val byHeight = if (constraints.hasBoundedHeight) (maxHeight.value - legendH) / box else Float.MAX_VALUE
+    // In a shared picture the height is not bounded here: the room of the card is used instead (title and text above take ~90 dp)
+    val room = LocalYrShareRoom.current
+    val byHeight = when {
+        constraints.hasBoundedHeight -> (maxHeight.value - legendH) / box
+        room != null -> (room.value - 90f - legendH) / box
+        else -> Float.MAX_VALUE
+    }
     val k = minOf(byWidth, byHeight).coerceIn(0.55f, 1.2f)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

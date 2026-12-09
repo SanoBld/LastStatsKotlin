@@ -597,49 +597,62 @@ private fun ViewerPlayButton(model: DetailModel) {
 
 @Composable
 private fun DetailShare(model: DetailModel, image: String, onDone: () -> Unit) {
-    val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
-    val layer = rememberGraphicsLayer()
-    val width = 360.dp
-    LaunchedEffect(Unit) {
-        shareWait.awaitReady()
-        try {
-            val bmp: ImageBitmap = layer.toImageBitmap()
-            AppShare.shareBytes("laststats_${model.name.take(24).replace(' ', '_')}.png", encodePng(bmp), mime = "image/png")
-        } catch (_: Exception) {
-            // The picture could not be made: nothing to share.
-        }
-        onDone()
-    }
-    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        // Unbounded height: a card taller than the screen is still drawn (and shared) whole
-        Box(
-            Modifier.wrapContentSize(androidx.compose.ui.Alignment.TopCenter, unbounded = true).drawWithContent {
-                layer.record { this@drawWithContent.drawContent() }
-                drawLayer(layer)
-            },
+    val settings = AppContainer.instance.settings
+    val me = settings.get(com.sanobld.laststats.data.local.Prefs.displayName).trim()
+        .ifEmpty { settings.get(com.sanobld.laststats.data.local.Prefs.username) }
+    com.sanobld.laststats.ui.components.ShareCaptureDialog(
+        "laststats_${model.name.take(24).replace(' ', '_')}.png", onDone,
+    ) {
+        val s = MaterialTheme.colorScheme
+        val srcRows = rememberSourceRows(model)
+        // Same layout as the "top" cards of the year recap: the picture, the name in the accent, then the numbers
+        ShareCardFrame(
+            title = typeLabel(model.type), kicker = me, footer = "", cover = image,
+            sources = tx("ui_source", mapOf("source" to srcRows.map { it.first }.distinct().joinToString(" · "))),
         ) {
- com.sanobld.laststats.ui.components.ShareContent(shareWait) {
-            val srcRows = rememberSourceRows(model)
-            ShareCardFrame(
-                width = width, title = model.name, badge = typeLabel(model.type),
-                footer = if (model.type == "artists") "" else model.artist,
-                sources = tx("ui_source", mapOf("source" to srcRows.map { it.first }.distinct().joinToString(" · "))),
-            ) {
-                Column {
-                    FillImage(image, 1000, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp))) {
-                        GradientFallback(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp)))
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                com.sanobld.laststats.ui.components.M3NetImage(image, 196.dp, seed = model.name)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    model.name, color = s.primary, fontSize = 24.sp, fontWeight = FontWeight.Black, lineHeight = 27.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                val sub = listOfNotNull(
+                    model.artist.takeIf { model.type != "artists" && it.isNotEmpty() },
+                    model.album.takeIf { model.type == "tracks" && it.isNotEmpty() },
+                ).joinToString(" · ")
+                if (sub.isNotEmpty()) {
+                    Text(
+                        sub, color = com.sanobld.laststats.ui.components.shareSoft(s), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                val stats = buildList {
+                    if (model.userPlays > 0) add(L.detailUserPlays to fmtCompact(model.userPlays.toLong()))
+                    if (model.userRank > 0) add(L.detailUserRank to "#${model.userRank}")
+                    if (model.globalListeners > 0) add(L.detailGlobalListenersLabel to fmtCompact(model.globalListeners))
+                    if (size < 3 && model.globalPlays > 0) add(L.detailGlobalPlays to fmtCompact(model.globalPlays))
+                }.take(3)
+                if (stats.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        stats.forEach { (label, value) -> com.sanobld.laststats.ui.components.ShareStat(label, value, Modifier.weight(1f)) }
                     }
-                    if (model.userPlays > 0) {
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            "${fmtCompact(model.userPlays.toLong())} · ${L.detailUserPlays}",
-                            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
-                        )
+                }
+                val tags = model.tags.take(4)
+                if (tags.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        tags.forEach { t ->
+                            Text(
+                                t, color = s.onSecondaryContainer, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).background(s.secondaryContainer).padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                 }
             }
         }
-}
     }
 }
 

@@ -49,18 +49,28 @@ private fun trayImage(): Image {
     return img
 }
 
-/** Notifications through the system tray balloon. Progress notifications are skipped, results are shown. */
+/**
+ * Native notifications of each system:
+ * - Windows: the tray icon message, which Windows 10 and 11 show as a real toast in the action centre
+ *   (named "LastStats" with its icon, as the app sets its AppUserModelID at start);
+ * - Linux: notify-send (libnotify), the notifications of GNOME, KDE and the others, with the app icon;
+ * - macOS: the notification centre (osascript).
+ * Progress notifications are skipped, results are shown.
+ */
 class DesktopNotifications : NotificationHost {
     private var tray: TrayIcon? = null
     private var failed = false
     private var lastPayload: String = ""
+    private val os = System.getProperty("os.name").lowercase()
+    private val linux = os.contains("linux")
+    private val mac = os.contains("mac")
 
     override val supported: Boolean
-        get() = !failed && !java.awt.GraphicsEnvironment.isHeadless() && SystemTray.isSupported()
+        get() = !java.awt.GraphicsEnvironment.isHeadless() && (linux || mac || (!failed && SystemTray.isSupported()))
 
     private fun icon(): TrayIcon? {
         tray?.let { return it }
-        if (!supported) return null
+        if (failed || !SystemTray.isSupported()) return null
         return try {
             val t = TrayIcon(trayImage(), "LastStats")
             t.isImageAutoSize = true
@@ -82,15 +92,55 @@ class DesktopNotifications : NotificationHost {
         }
     }
 
+    /** The app icon as a file, for notify-send. */
+    private val iconFile: String by lazy {
+        try {
+            val f = File(System.getProperty("java.io.tmpdir"), "laststats_notif_icon.png")
+            if (!f.exists()) ImageIO.write(trayImage() as java.awt.image.RenderedImage, "png", f)
+            f.absolutePath
+        } catch (_: Throwable) {
+            ""
+        }
+    }
+
+    private fun run(vararg cmd: String): Boolean = try {
+        ProcessBuilder(*cmd).redirectErrorStream(true).start().let { p ->
+            p.inputStream.close()
+            true
+        }
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun postLinux(spec: NotificationSpec): Boolean {
+        val args = mutableListOf("notify-send", "--app-name=LastStats", "--hint=string:desktop-entry:laststats")
+        if (iconFile.isNotEmpty()) args += "--icon=$iconFile"
+        args += "--urgency=" + if (spec.important) "critical" else "normal"
+        args += spec.title
+        args += spec.body
+        return run(*args.toTypedArray())
+    }
+
+    private fun postMac(spec: NotificationSpec): Boolean = run(
+        "osascript",
+        "-e", "on run argv",
+        "-e", "display notification (item 2 of argv) with title \"LastStats\" subtitle (item 1 of argv)",
+        "-e", "end run",
+        spec.title, spec.body,
+    )
+
     override fun hasPermission(): Boolean = supported
 
     override suspend fun requestPermission(): Boolean = supported
 
     override fun post(spec: NotificationSpec) {
         if (spec.progress >= 0 || spec.indeterminate) return
-        val t = icon() ?: return
         lastPayload = spec.payload
-        t.displayMessage(spec.title, spec.body, TrayIcon.MessageType.INFO)
+        if (linux && postLinux(spec)) return
+        if (mac && postMac(spec)) return
+        val t = icon() ?: return
+        // NONE: Windows shows the app icon in the toast instead of a generic "info" sign
+        t.displayMessage(spec.title, spec.body, TrayIcon.MessageType.NONE)
     }
 
     override fun cancel(id: Int) {}

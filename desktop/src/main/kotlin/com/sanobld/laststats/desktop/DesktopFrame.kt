@@ -1,6 +1,5 @@
 package com.sanobld.laststats.desktop
 
-import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -46,15 +45,25 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.awt.Cursor
+import java.awt.Frame
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
+import java.awt.event.WindowStateListener
 import java.awt.MouseInfo
 import java.awt.Point
 import java.awt.Rectangle
 import java.awt.Toolkit
 import kotlin.math.max
 
-/** Windows and Linux get a title bar drawn with the app theme. macOS keeps its own window frame. */
-internal val isFramelessOs: Boolean = System.getProperty("os.name").lowercase().let { it.contains("win") || it.contains("linux") }
+/**
+ * Linux gets a title bar drawn with the app theme (window managers differ too much to colour theirs).
+ * Windows keeps its native frame, painted with the theme (see [WindowsChrome]); macOS keeps its own.
+ */
+internal val isFramelessOs: Boolean = System.getProperty("os.name").lowercase().contains("linux")
 
 /**
  * Title bar and resize edges for a window without the system frame.
@@ -62,7 +71,33 @@ internal val isFramelessOs: Boolean = System.getProperty("os.name").lowercase().
  */
 @Composable
 internal fun FrameWindowScope.DesktopFrame(state: WindowState, onClose: () -> Unit, content: @Composable () -> Unit) {
-    val maximized = state.placement == WindowPlacement.Maximized
+    // Maximized as Compose sees it, or as the window manager made it (keyboard shortcut, snap, double click
+    // handled by the system): either way the resize edges must go, or the cursor offers to resize a full window
+    var awtMaximized by remember { mutableStateOf(false) }
+    val floating = remember { Rectangle() }
+    DisposableEffect(window) {
+        val w = window
+        fun check() {
+            val ext = (w.extendedState and Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH
+            val mb = w.maximizedBounds
+            val fills = mb != null && w.bounds == mb
+            awtMaximized = ext || fills
+            if (!awtMaximized) floating.bounds = w.bounds
+        }
+        val stateListener = WindowStateListener { check() }
+        val sizeListener = object : ComponentAdapter() {
+            override fun componentResized(e: ComponentEvent?) = check()
+            override fun componentMoved(e: ComponentEvent?) = check()
+        }
+        w.addWindowStateListener(stateListener)
+        w.addComponentListener(sizeListener)
+        check()
+        onDispose {
+            w.removeWindowStateListener(stateListener)
+            w.removeComponentListener(sizeListener)
+        }
+    }
+    val maximized = state.placement == WindowPlacement.Maximized || awtMaximized
 
     // A window without frame would cover the taskbar when maximized: limit it to the usable screen area
     LaunchedEffect(Unit) {
@@ -83,12 +118,25 @@ internal fun FrameWindowScope.DesktopFrame(state: WindowState, onClose: () -> Un
     }
 
     val toggleMaximize = {
-        state.placement = if (state.placement == WindowPlacement.Maximized) WindowPlacement.Floating else WindowPlacement.Maximized
+        if (maximized) {
+            state.placement = WindowPlacement.Floating
+            window.extendedState = Frame.NORMAL
+        } else {
+            state.placement = WindowPlacement.Maximized
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            TitleBar(maximized, toggleMaximize, { state.isMinimized = true }, onClose)
+            TitleBar(
+                maximized, toggleMaximize, { state.isMinimized = true }, onClose,
+                onRestoreForDrag = {
+                    // Dragging a maximized window restores it under the pointer, as on every desktop
+                    state.placement = WindowPlacement.Floating
+                    window.extendedState = Frame.NORMAL
+                    floating.width.takeIf { it > 0 }?.let { fw -> floating.height to fw }
+                },
+            )
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
         if (!maximized) ResizeEdges()
@@ -96,14 +144,47 @@ internal fun FrameWindowScope.DesktopFrame(state: WindowState, onClose: () -> Un
 }
 
 @Composable
-private fun FrameWindowScope.TitleBar(maximized: Boolean, onToggle: () -> Unit, onMinimize: () -> Unit, onClose: () -> Unit) {
+private fun FrameWindowScope.TitleBar(
+    maximized: Boolean,
+    onToggle: () -> Unit,
+    onMinimize: () -> Unit,
+    onClose: () -> Unit,
+    /** Restores a maximized window; gives back its (height, width) before maximizing, if known. */
+    onRestoreForDrag: () -> Pair<Int, Int>?,
+) {
+    val win = window
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().height(36.dp).background(scheme.surfaceContainer),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Drag region and app name. A double click maximizes or restores
-        WindowDraggableArea(Modifier.weight(1f).fillMaxHeight()) {
+        // Own drag instead of WindowDraggableArea: a maximized window is restored first, under the pointer
+        val grab = remember { Point() }
+        Box(
+            Modifier.weight(1f).fillMaxHeight().pointerInput(maximized) {
+                detectDragGestures(
+                    onDragStart = {
+                        val p = MouseInfo.getPointerInfo().location
+                        if (maximized) {
+                            val relX = (p.x - win.x).toFloat() / win.width.coerceAtLeast(1)
+                            val size = onRestoreForDrag()
+                            val w = size?.second ?: (win.width * 0.7f).toInt()
+                            val h = size?.first ?: (win.height * 0.8f).toInt()
+                            val x = p.x - (w * relX).toInt()
+                            val y = p.y - 18
+                            win.setBounds(x, y, w, h)
+                        }
+                        grab.setLocation(p.x - win.x, p.y - win.y)
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        val p = MouseInfo.getPointerInfo().location
+                        win.setLocation(p.x - grab.x, p.y - grab.y)
+                    },
+                )
+            },
+        ) {
             Row(
                 Modifier
                     .fillMaxSize()

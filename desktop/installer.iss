@@ -70,7 +70,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "build\compose\binaries\main\app\LastStats\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{group}\LastStats"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\LastStats"; Filename: "{app}\{#MyAppExeName}"; AppUserModelID: "SanoBld.LastStats"
 Name: "{group}\{cm:UninstallProgram,LastStats}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\LastStats"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 

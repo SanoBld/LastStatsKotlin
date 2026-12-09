@@ -166,12 +166,9 @@ open class OverviewWidgetProvider : AppWidgetProvider() {
         context: Context, c: Canvas, r: RectF, p: WidgetPalette, f: Float,
         bold: Typeface, medium: Typeface, label: String, total: Long, months: List<Int>, monthNow: Int,
     ) {
-        val bg = p.accent
+        val bg = CardKit.accentBg(p)
         val fg = onColor(bg)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = bg
-        val radius = min(32 * f, r.height() / 2f)
-        c.drawRoundRect(r, radius, radius, paint)
+        CardKit.card(c, r, bg, 32 * f)
         val pad = 16 * f
 
         // The real logo, in the text colour
@@ -191,6 +188,7 @@ open class OverviewWidgetProvider : AppWidgetProvider() {
         y += 30 * f
 
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
+        WidgetLook.shadow(tp)
         val avail = r.width() - 2 * pad
         if (r.height() > 110 * f) {
             tp.typeface = medium
@@ -236,14 +234,13 @@ open class OverviewWidgetProvider : AppWidgetProvider() {
     private fun drawTop(
         c: Canvas, r: RectF, p: WidgetPalette, f: Float, bold: Typeface, medium: Typeface, label: String, top: List<String>,
     ) {
-        val bg = blend(p.surface, p.tertiary, if (p.dark) 0.38f else 0.28f)
+        val bg = CardKit.tertiaryBg(p)
         val fg = onColor(bg)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = bg
-        val radius = min(28 * f, r.height() / 2f)
-        c.drawRoundRect(r, radius, radius, paint)
+        CardKit.card(c, r, bg, 28 * f)
         val pad = 14 * f
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
+        WidgetLook.shadow(tp)
         tp.typeface = bold
         tp.textSize = 13 * f
         tp.color = fg
@@ -279,14 +276,13 @@ open class OverviewWidgetProvider : AppWidgetProvider() {
 
     /** Daily plays of the last weeks, newest at the bottom right. */
     private fun drawCalendar(c: Canvas, r: RectF, p: WidgetPalette, f: Float, bold: Typeface, label: String, days: Map<String, Int>) {
-        val bg = blend(p.surface, p.secondary, if (p.dark) 0.30f else 0.22f)
+        val bg = CardKit.secondaryBg(p)
         val fg = onColor(bg)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = bg
-        val radius = min(28 * f, r.height() / 2f)
-        c.drawRoundRect(r, radius, radius, paint)
+        CardKit.card(c, r, bg, 28 * f)
         val pad = 14 * f
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
+        WidgetLook.shadow(tp)
         tp.typeface = bold
         tp.textSize = 13 * f
         tp.color = fg

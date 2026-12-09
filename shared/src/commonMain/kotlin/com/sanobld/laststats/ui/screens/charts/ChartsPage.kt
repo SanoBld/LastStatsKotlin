@@ -247,34 +247,15 @@ private fun ChartsContent(state: ChartsState, vm: ChartsViewModel, service: Last
 
 @Composable
 private fun ChartExport(title: String, state: ChartsState, id: String, today: LocalDate, onDone: () -> Unit) {
-    val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
-    val layer = rememberGraphicsLayer()
-    val width: Dp = 360.dp
     val badge = if (state.isAllTime) tx("ui_all_time") else "${state.selectedYear}"
     val footer = "${L.chartsExportGeneratedOn} ${fmtDateDmy(today)}"
-    LaunchedEffect(id) {
-        shareWait.awaitReady()
-        try {
-            val bmp = layer.toImageBitmap()
-            AppShare.shareBytes("laststats_${id}_${today}.png", encodePng(bmp), mime = "image/png")
-        } catch (_: Exception) {
+    val settings = com.sanobld.laststats.AppContainer.instance.settings
+    val me = settings.get(com.sanobld.laststats.data.local.Prefs.displayName).trim()
+        .ifEmpty { settings.get(com.sanobld.laststats.data.local.Prefs.username) }
+    com.sanobld.laststats.ui.components.ShareCaptureDialog("laststats_${id}_${today}.png", onDone) {
+        ShareCardFrame(title = title, kicker = me, footer = footer, badge = badge) {
+            Box(Modifier.fillMaxWidth()) { ChartBody(id, state, today) }
         }
-        onDone()
-    }
-    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        // Unbounded height: a card taller than the screen is still drawn (and shared) whole
-        Box(
-            Modifier.wrapContentSize(androidx.compose.ui.Alignment.TopCenter, unbounded = true).drawWithContent {
-                layer.record { this@drawWithContent.drawContent() }
-                drawLayer(layer)
-            },
-        ) {
- com.sanobld.laststats.ui.components.ShareContent(shareWait) {
-            ShareCardFrame(width = width, title = title, footer = footer, badge = badge) {
-                ChartBody(id, state, today)
-            }
-        }
-}
     }
 }
 

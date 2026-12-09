@@ -449,7 +449,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
         val blendSlide: @Composable () -> Unit = {
             YrBlendSlide(s, blendState, year, friends?.myImage?.ifEmpty { null } ?: photoUrl, candidates, service) { yearRecords }
         }
-        val slides = if (ready && d != null) buildYearSlides(d, year, s, heroFg, friends, twinTrack, summary, blendSlide) else emptyList()
+        val slides = if (ready && d != null) buildYearSlides(d, year, s, heroFg, friends, twinTrack, summary, blendSlide, blendReady = { blendState.result != null }) else emptyList()
         val count = slides.size
         SideEffect { if (pageCount != count) pageCount = count }
         val page = pagerState.currentPage.coerceIn(0, max(count - 1, 0))
@@ -597,7 +597,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                             YrDisc(preview.cover, preview.playing, preview.progress, if (onImg) Color.White else base.primary, base) { preview.toggle() }
                         }
                     }
-                    if (ready && started && !last) {
+                    if (ready && started && !last && cur?.shareable?.invoke() != false) {
                         FilledTonalButton(
                             onClick = { if (job == null) job = ShareJob.Slide(page) },
                             enabled = job == null,

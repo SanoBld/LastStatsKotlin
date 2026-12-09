@@ -105,6 +105,10 @@ class IosNotifications : NotificationHost {
         content.setTitle(spec.title)
         content.setBody(spec.body)
         content.setUserInfo(mapOf("payload" to spec.payload))
+        // Native look: grouped by kind in the notification centre, the kind as subtitle, a sound for big news
+        content.setThreadIdentifier(spec.channel.id)
+        content.setSubtitle(NotificationCenter.channelName(spec.channel))
+        if (spec.important) content.setSound(platform.UserNotifications.UNNotificationSound.defaultSound())
         val request = UNNotificationRequest.requestWithIdentifier(spec.id.toString(), content, null)
         center.addNotificationRequest(request, withCompletionHandler = null)
     }

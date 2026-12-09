@@ -346,7 +346,7 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
                             platform = platform,
                             onWidgetTint = { v ->
                                 settings.put(Prefs.widgetTint, v)
-                                scope.launch { WidgetService.updateAll() }
+                                scope.launch { WidgetService.updateAll(themeOnly = true) }
                             },
                             onOpen = { page -> haptic(M3Haptic.Light); SettingsPages.open(nav, page, username) },
                         )

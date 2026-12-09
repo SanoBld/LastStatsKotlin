@@ -148,40 +148,33 @@ fun ProfileViewerPage(username: String, displayName: String, image: String, scro
     share?.let { qr -> ProfileShare(username, displayName, image, scrobbles, source, qr) { share = null } }
 }
 
-/** Share picture of a profile: the photo, the name, the scrobbles, and the QR code if asked. */
+/** Share picture of a profile (yours or a friend's): the photo, the name, the scrobbles, and the QR code if asked. */
 @Composable
 private fun ProfileShare(username: String, displayName: String, image: String, scrobbles: Long, source: String, qr: String, onDone: () -> Unit) {
-    val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
-    val layer = rememberGraphicsLayer()
-    LaunchedEffect(Unit) {
-        shareWait.awaitReady()
-        try {
-            val bmp: ImageBitmap = layer.toImageBitmap()
-            AppShare.shareBytes("laststats_${username.take(24)}.png", encodePng(bmp), mime = "image/png")
-        } catch (_: Exception) {
-            // The picture could not be made: nothing to share.
-        }
-        onDone()
-    }
-    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        Box(Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }) {
-            com.sanobld.laststats.ui.components.ShareContent(shareWait) {
-                ShareCardFrame(width = 360.dp, title = displayName, footer = "@$username", sources = tx("ui_source", mapOf("source" to source))) {
-                    Column {
-                        FillImage(image, 1000, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp))) {
-                            GradientFallback(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp)))
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "${fmtCompact(scrobbles)} scrobbles", Modifier.weight(1f),
-                                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Start,
-                            )
-                            if (qr.isNotEmpty()) {
-                                Spacer(Modifier.width(10.dp))
-                                QrCode(qr, MaterialTheme.colorScheme.onSurface, Modifier.size(72.dp))
-                            }
-                        }
+    com.sanobld.laststats.ui.components.ShareCaptureDialog("laststats_${username.take(24)}.png", onDone) {
+        val s = MaterialTheme.colorScheme
+        com.sanobld.laststats.ui.components.ShareCardFrame(
+            title = tx("yr_share_profile"), kicker = displayName, footer = "", cover = image,
+            sources = tx("ui_source", mapOf("source" to source)),
+        ) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The photo with the name on a dark fade, like the profile card of the year recap
+                Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(30.dp)).background(s.primaryContainer)) {
+                    FillImage(image, 1000, Modifier.fillMaxSize()) { GradientFallback(Modifier.fillMaxSize()) }
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xB3000000))))
+                    Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+                        Text(displayName, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 28.sp)
+                        Text("@$username", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.sanobld.laststats.ui.components.ShareStat("scrobbles", fmtCompact(scrobbles), Modifier.weight(1f))
+                    if (qr.isNotEmpty()) {
+                        Box(
+                            Modifier.size(96.dp).clip(RoundedCornerShape(18.dp)).background(Color.White).padding(10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { QrCode(qr, Color(0xFF111111), Modifier.fillMaxSize()) }
                     }
                 }
             }

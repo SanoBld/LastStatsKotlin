@@ -214,8 +214,9 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
     val name = user?.name.orEmpty()
     val bigName = nickname.ifEmpty { name }
 
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     M3Refresh(onRefresh = { onRefresh() }) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
             item(key = "header") {
                 val openNews = {
                     nav.push("news") { n ->
@@ -233,6 +234,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                     state, bigName, realName = if (nickname.isEmpty()) user?.realName.orEmpty() else "", showLevel = achievements,
                     bell = (state.unreadNews > 0 || update != null) && showBadge, unread = state.unreadNews + (if (update != null) 1 else 0), onBell = openNews,
                     headerUrl = headerUrl, onAvatar = { showMenu = true }, onYearRecap = { openYearRecap(nav) },
+                    scrolled = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else Int.MAX_VALUE },
                 )
             }
             if (state.offline) {
@@ -377,7 +379,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
 }
 
 @Composable
-private fun Header(state: DashboardState, bigName: String, realName: String, showLevel: Boolean, bell: Boolean, unread: Int, onBell: () -> Unit, headerUrl: String, onAvatar: () -> Unit, onYearRecap: () -> Unit) {
+private fun Header(state: DashboardState, bigName: String, realName: String, showLevel: Boolean, bell: Boolean, unread: Int, onBell: () -> Unit, headerUrl: String, onAvatar: () -> Unit, onYearRecap: () -> Unit, scrolled: () -> Int = { 0 }) {
     val scheme = MaterialTheme.colorScheme
     val user = state.user
     val now = remember(state.greetSeed) { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
@@ -395,8 +397,14 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
     // The picture melts into the page below it (a soft fade instead of a hard edge).
     // With "no animation" chosen in the settings every effect is off: the old straight edge comes back.
     val melt = !com.sanobld.laststats.ui.theme.LocalNoAnimations.current
-    val fadeH = if (melt) 64.dp else 0.dp
+    val fadeH = if (melt) 56.dp else 0.dp
     val overlap = if (melt) 24.dp else 0.dp
+    // With the fade, the picture is a bit taller so the name and the bell sit lower, on the solid part
+    val headH = 176.dp + topInset + (if (melt) 22.dp else 0.dp)
+    // Scrolling away: the picture moves slower than the page (parallax), its bottom corners round off
+    // and it fades like a card going back into the page; the name and the bell drift up and fade first.
+    // Off with "no animation" (and kept to a plain fade with reduced motion).
+    val reduced = com.sanobld.laststats.ui.theme.LocalReducedMotion.current
     Box(
         Modifier.fillMaxWidth()
             .layout { m, c ->
@@ -404,10 +412,26 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
                 val pl = m.measure(c)
                 layout(pl.width, (pl.height - overlap.roundToPx()).coerceAtLeast(0)) { pl.place(0, 0) }
             }
-            .height(176.dp + topInset + fadeH),
+            .height(headH + fadeH),
     ) {
         Box(
             Modifier.fillMaxSize()
+                .then(
+                    if (!melt) Modifier else Modifier.graphicsLayer {
+                        val off = scrolled().coerceAtLeast(0).toFloat()
+                        val p = (off / size.height).coerceIn(0f, 1f)
+                        if (!reduced) {
+                            translationY = off * 0.45f
+                            val k = 1f - 0.06f * p
+                            scaleX = k
+                            scaleY = k
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                            shape = RoundedCornerShape(bottomStart = 44.dp * p, bottomEnd = 44.dp * p, topStart = 28.dp * p, topEnd = 28.dp * p)
+                            clip = p > 0f
+                        }
+                        alpha = 1f - 0.85f * p
+                    },
+                )
                 .then(
                     if (!melt) Modifier else Modifier
                         .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
@@ -437,7 +461,16 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
                 ),
             )
         }
-        Box(Modifier.fillMaxWidth().height(176.dp + topInset)) {
+        Box(
+            Modifier.fillMaxWidth().height(headH).then(
+                if (!melt) Modifier else Modifier.graphicsLayer {
+                    val off = scrolled().coerceAtLeast(0).toFloat()
+                    val p = (off / size.height).coerceIn(0f, 1f)
+                    if (!reduced) translationY = off * 0.25f
+                    alpha = (1f - 1.6f * p).coerceIn(0f, 1f)
+                },
+            ),
+        ) {
         if (yearRecapSeason()) {
             // Bubble that pops in with a bounce (Metrolist style) from January 1st, midnight
             val pop = remember { androidx.compose.animation.core.Animatable(0f) }

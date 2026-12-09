@@ -474,7 +474,7 @@ fun AppearancePage(nav: NavController) {
                         Icons.Rounded.Palette, tx("ui_colored_widgets"), widgetTint,
                         { v ->
                             settings.put(Prefs.widgetTint, v)
-                            scope.launch { WidgetService.updateAll() }
+                            scope.launch { WidgetService.updateAll(themeOnly = true) }
                         },
                         subtitle = tx("ui_applies_the_accent_col"),
                     )

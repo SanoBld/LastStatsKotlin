@@ -21,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import com.sanobld.laststats.data.local.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -99,6 +102,39 @@ fun WidgetGalleryPage(nav: NavController) {
         },
     ) {
         SettingsNote(Icons.Rounded.Info, if (host.canPin) tx("wg_note") else tx("wg_note_manual"))
+        // The look of the widgets, right here: every preview below is redrawn at once
+        val settings = com.sanobld.laststats.AppContainer.instance.settings
+        val widgetBg by settings.collectAsState(com.sanobld.laststats.data.local.Prefs.widgetBg)
+        val widgetTint by settings.collectAsState(com.sanobld.laststats.data.local.Prefs.widgetTint)
+        val restyle: () -> Unit = {
+            scope.launch {
+                WidgetService.updateAll(themeOnly = true)
+                round++
+            }
+        }
+        SettingChoiceRow(
+            icon = Icons.Rounded.Wallpaper,
+            title = tx("ui_widget_bg"),
+            description = tx("ui_widget_bg_d"),
+            options = listOf(
+                ChoiceOption("poster", tx("ui_widget_bg_poster")),
+                ChoiceOption("plain", tx("ui_widget_bg_plain")),
+                ChoiceOption("none", tx("ui_widget_bg_none")),
+            ),
+            value = widgetBg,
+            onChanged = { v ->
+                settings.put(com.sanobld.laststats.data.local.Prefs.widgetBg, v)
+                restyle()
+            },
+        )
+        SettingSwitchRow(
+            Icons.Rounded.Palette, tx("ui_colored_widgets"), widgetTint,
+            { v ->
+                settings.put(com.sanobld.laststats.data.local.Prefs.widgetTint, v)
+                restyle()
+            },
+            subtitle = tx("ui_applies_the_accent_col"),
+        )
         if (items.isEmpty()) {
             repeat(3) { SkeletonBlock(Modifier.fillMaxWidth(), height = 180.dp) }
         }

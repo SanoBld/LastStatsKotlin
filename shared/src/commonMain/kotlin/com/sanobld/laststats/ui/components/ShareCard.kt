@@ -34,6 +34,36 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlin.math.min
 import com.sanobld.laststats.ui.theme.CookieShape
 
 /** The LastStats logo (three bars and a dot), drawn from the same geometry as the SVG. */
@@ -163,88 +193,260 @@ private fun FitLabel(text: String, color: Color, sizeSp: Float) {
     }
 }
 
+// ── Share cards: one look for every shared picture (same as the year recap cards) ─────────────
+
+/** Size of every share card, in dp. Drawn at density 3, it gives a 1080 x 1920 picture (a story). */
+val ShareCardWidth: Dp = 360.dp
+val ShareCardHeight: Dp = 640.dp
+
+/** Soft text colour of the share cards: the text colour pulled towards the accent. */
+fun shareSoft(s: ColorScheme): Color = lerp(s.onPrimaryContainer, s.primary, 0.55f)
+
+/** Names on the share cards: the text colour pulled towards the accent colour. */
+fun shareName(s: ColorScheme): Color = lerp(s.onSurface, s.primary, 0.55f)
+
 /**
- * Frame around the content of a share image. [width] is the full image width.
- * Everything scales with it (the base design is 1080 wide), so text stays readable at any size.
+ * Frame of a share picture, 360 x 640 dp (9:16). Same family as the year recap cards: flat tinted
+ * background, soft Material shapes, the name small and the title big at the top, the logo at the bottom.
+ * [cover] puts a picture in a band at the top that fades into the card; the header is then written in white.
+ * [content] gets the room left in the middle: it is centred, and made smaller only when it is too tall.
  */
 @Composable
 fun ShareCardFrame(
-    width: Dp,
+    width: Dp = ShareCardWidth,
     title: String,
     footer: String,
     modifier: Modifier = Modifier,
     badge: String? = null,
     accent: Color? = null,
-    solid: Boolean = false,
+    solid: Boolean = true,
     /** Where the data and pictures come from, written small at the bottom (as in the original app). */
     sources: String = "",
+    /** Small line above the title (usually the name of the person). */
+    kicker: String = "",
+    /** Picture of the top band, or empty for none. */
+    cover: String = "",
     content: @Composable () -> Unit,
 ) {
     val s = MaterialTheme.colorScheme
-    val k = width.value / 1080f
     val tone = accent ?: s.primary
-    val markK = 1.15f * width.value / 360f
-    if (solid) {
-        Box(
-            modifier.width(width).clip(RoundedCornerShape((84f * k).dp)).background(shareSolidColor(s)),
+    val onCover = cover.isNotEmpty()
+    val band = 150.dp
+    Box(modifier.size(ShareCardWidth, ShareCardHeight).clip(RoundedCornerShape(28.dp)).background(shareSolidColor(s))) {
+        if (onCover) ShareCoverBand(cover, band)
+        // Soft shapes, placed like on the recap cards
+        if (!onCover) {
+            ShareBlob(200.dp, s.primary.copy(alpha = 0.10f), Modifier.align(Alignment.TopEnd).offset(x = 60.dp, y = (-60).dp))
+        }
+        ShareBlob(170.dp, s.tertiary.copy(alpha = 0.08f), Modifier.align(Alignment.BottomStart).offset(x = (-80).dp, y = (-90).dp), lobes = 12)
+        ShareBlob(190.dp, s.secondary.copy(alpha = 0.09f), Modifier.align(Alignment.TopEnd).offset(x = 75.dp, y = 250.dp), lobes = 6, amplitude = 0.14f)
+        ShareBlob(240.dp, s.primary.copy(alpha = 0.08f), Modifier.align(Alignment.BottomEnd).offset(x = 55.dp, y = 80.dp), lobes = 10, amplitude = 0.09f)
+        val c1 = if (onCover) Color.White.copy(alpha = 0.9f) else shareSoft(s)
+        val c2 = if (onCover) Color.White else s.onSurface
+        Column(
+            Modifier.fillMaxSize().padding(start = 14.dp, top = 26.dp, end = 14.dp, bottom = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Blob(s.primary.copy(alpha = 0.12f), 330f * k, Alignment.TopEnd, 90f * k, -90f * k)
-            Blob(s.tertiary.copy(alpha = 0.11f), 300f * k, Alignment.BottomStart, -80f * k, 110f * k, lobes = 12)
-            Blob(s.secondary.copy(alpha = 0.08f), 220f * k, Alignment.TopEnd, 120f * k, 520f * k, lobes = 6, amplitude = 0.12f)
-            Column(Modifier.padding((64f * k).dp, (64f * k).dp, (64f * k).dp, (56f * k).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ShareMark(s.onSurfaceVariant, k = markK)
-                    Spacer(Modifier.weight(1f))
-                    if (!badge.isNullOrEmpty()) BadgePill(badge, k, s.primary, s.onPrimary)
+            if (!badge.isNullOrEmpty()) {
+                val badgeBg = if (onCover) Color.White.copy(alpha = 0.22f) else if (accent == null) s.primaryContainer else tone
+                val badgeFg = if (onCover) Color.White else if (accent == null) s.onPrimaryContainer else if (tone.luminance() < 0.5f) Color.White else Color.Black
+                Box(Modifier.clip(RoundedCornerShape(50)).background(badgeBg).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                    Text(badge, color = badgeFg, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, lineHeight = 13.sp)
                 }
-                Spacer(Modifier.height((40f * k).dp))
-                TitleText(title, 52f * k, s.onSurface)
-                Spacer(Modifier.height((36f * k).dp))
-                content()
-                if (footer.isNotEmpty()) {
-                    Spacer(Modifier.height((36f * k).dp))
-                    FooterText(footer, 20f * k, s.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+            }
+            if (kicker.isNotEmpty()) {
+                Text(kicker, color = c1, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(2.dp))
+            }
+            ShareFitLine(title, c2, 24f, FontWeight.Black, Modifier.fillMaxWidth().height(29.dp), center = true)
+            if (footer.isNotEmpty()) {
+                Text(
+                    footer, color = c1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, lineHeight = 16.sp,
+                )
+            }
+            Spacer(Modifier.height(if (onCover) 22.dp else 12.dp))
+            ShareFit(Modifier.weight(1f).fillMaxWidth()) { content() }
+            Spacer(Modifier.height(8.dp))
+            if (sources.isNotEmpty()) {
+                Text(
+                    sources, color = shareSoft(s).copy(alpha = 0.75f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 2, textAlign = TextAlign.Center, lineHeight = 11.sp,
+                )
+                Spacer(Modifier.height(2.dp))
+            }
+            ShareMark(shareSoft(s).copy(alpha = 0.7f))
+        }
+    }
+}
+
+/** Picture band at the top of a share card, fading into the card colour, darker at the top for the header. */
+@Composable
+private fun BoxScope.ShareCoverBand(url: String, height: Dp) {
+    val state = rememberNetImage(url, 1200)
+    if (state !is NetImageState.Ready) return
+    Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(height)) {
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(listOf(Color(0xE6000000), Color.Transparent)), blendMode = BlendMode.DstIn)
                 }
-                if (sources.isNotEmpty()) {
-                    Spacer(Modifier.height((14f * k).dp))
-                    FooterText(sources, 16f * k, s.onSurfaceVariant.copy(alpha = 0.7f))
-                }
+                .clipToBounds(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(state.bitmap, null, Modifier.requiredSize(ShareCardWidth, ShareCardWidth), contentScale = ContentScale.Crop)
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x80000000), Color.Transparent))))
+    }
+}
+
+/**
+ * Lays [content] out at the full width with all the height it wants, centred in the room.
+ * Only when it is taller than the room is it made smaller (never bigger).
+ */
+@Composable
+fun ShareFit(modifier: Modifier = Modifier, fill: Boolean = false, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val w = constraints.maxWidth
+        val h = if (constraints.hasBoundedHeight) constraints.maxHeight else Constraints.Infinity
+        // [fill]: the content is at least as tall as the room, so it can centre itself in it
+        val minH = if (fill && h != Constraints.Infinity) h else 0
+        val p = measurables.first().measure(Constraints(minWidth = if (fill) w else 0, maxWidth = w, minHeight = minH, maxHeight = Constraints.Infinity))
+        val outH = if (h == Constraints.Infinity) p.height else h
+        val scale = if (p.height > outH && p.height > 0) outH.toFloat() / p.height else 1f
+        layout(w, outH) {
+            p.placeWithLayer((w - p.width) / 2, (outH - p.height) / 2) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin.Center
             }
         }
-        return
     }
-    val badgeBg = if (accent == null) s.primaryContainer else tone
-    val badgeFg = if (accent == null) s.onPrimaryContainer else if (tone.luminance() < 0.5f) Color.White else Color.Black
-    Box(
-        modifier
-            .width(width)
-            .background(
-                androidx.compose.ui.graphics.Brush.linearGradient(
-                    listOf(s.primaryContainer.copy(alpha = 0.55f), s.surface),
-                ),
-            )
-            .padding((28f * k).dp),
+}
+
+/** One line of text that gets smaller until it fits its width. */
+@Composable
+fun ShareFitLine(text: String, color: Color, maxSize: Float, weight: FontWeight, modifier: Modifier = Modifier, center: Boolean = false) {
+    val measurer = rememberTextMeasurer()
+    val base = LocalTextStyle.current
+    BoxWithConstraints(modifier, contentAlignment = if (center) Alignment.Center else Alignment.CenterStart) {
+        val maxPx = constraints.maxWidth
+        val size = remember(text, maxPx, base) {
+            var sz = maxSize
+            while (sz > 8f) {
+                val w = measurer.measure(AnnotatedString(text), base.copy(fontSize = sz.sp, fontWeight = weight), maxLines = 1, softWrap = false).size.width
+                if (w <= maxPx) break
+                sz -= 0.5f
+            }
+            sz
+        }
+        Text(text, color = color, fontSize = size.sp, fontWeight = weight, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, lineHeight = (size * 1.1f).sp)
+    }
+}
+
+/** A number (or a name) with its label, in a rounded tile, as on the recap cards. */
+@Composable
+fun ShareStat(label: String, value: String, modifier: Modifier = Modifier, small: Boolean = false) {
+    val s = MaterialTheme.colorScheme
+    Column(
+        modifier.height(62.dp).clip(RoundedCornerShape(18.dp)).background(s.primaryContainer.copy(alpha = 0.55f)).padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.clip(RoundedCornerShape((40f * k).dp)).background(s.surfaceContainerHigh)) {
-            Blob(s.primary.copy(alpha = 0.10f), 240f * k, Alignment.TopEnd, 70f * k, -70f * k)
-            Blob(s.tertiary.copy(alpha = 0.10f), 220f * k, Alignment.BottomStart, -60f * k, 90f * k, lobes = 12)
-            Column(Modifier.padding((36f * k).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ShareMark(s.onSurfaceVariant, k = markK)
-                    Spacer(Modifier.weight(1f))
-                    if (!badge.isNullOrEmpty()) BadgePill(badge, k, badgeBg, badgeFg)
-                }
-                Spacer(Modifier.height((30f * k).dp))
-                TitleText(title, 44f * k, s.onSurface)
-                Spacer(Modifier.height((26f * k).dp))
-                content()
-                if (footer.isNotEmpty()) {
-                    Spacer(Modifier.height((24f * k).dp))
-                    FooterText(footer, 18f * k, s.onSurfaceVariant)
-                }
-                if (sources.isNotEmpty()) {
-                    Spacer(Modifier.height((10f * k).dp))
-                    FooterText(sources, 14f * k, s.onSurfaceVariant.copy(alpha = 0.7f))
+        Text(
+            value, color = s.primary, fontSize = if (small) 15.sp else 21.sp, fontWeight = FontWeight.Black,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = if (small) 18.sp else 23.sp,
+        )
+        Text(label, color = shareSoft(s), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    }
+}
+
+/** Ranked line of a share card: rank, picture, name, second line, number. All rows the same height. */
+@Composable
+fun ShareRow(rank: Int, name: String, sub: String, value: String, modifier: Modifier = Modifier, picture: (@Composable () -> Unit)? = null) {
+    val s = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().padding(vertical = 3.dp).height(52.dp).clip(RoundedCornerShape(18.dp))
+            .background(s.primaryContainer.copy(alpha = 0.55f)).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (rank > 0) {
+            Text("$rank", color = s.primary, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+            Spacer(Modifier.width(6.dp))
+        }
+        if (picture != null) {
+            picture()
+            Spacer(Modifier.width(10.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(name, color = shareName(s), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
+            if (sub.isNotEmpty()) {
+                Text(sub, color = shareSoft(s), fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp)
+            }
+        }
+        if (value.isNotEmpty()) {
+            Spacer(Modifier.width(6.dp))
+            Text(value, color = s.primary, fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1)
+        }
+    }
+}
+
+/** Short list in a rounded tile: a small label, then the rank and the name of each line. */
+@Composable
+fun ShareTopTile(label: String, names: List<String>, modifier: Modifier = Modifier) {
+    val s = MaterialTheme.colorScheme
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).background(s.primaryContainer.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Text(label, color = shareSoft(s), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Spacer(Modifier.height(3.dp))
+        names.take(5).forEachIndexed { i, n ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${i + 1}", color = s.primary, fontSize = 13.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(14.dp), lineHeight = 17.sp)
+                Text(n, color = shareName(s), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
+            }
+        }
+    }
+}
+
+/**
+ * Draws a share card at 1080 x 1920 pixels (360 x 640 dp at density 3), waits for its pictures,
+ * turns it into a PNG and opens the share menu. The card is shown small on screen while this runs.
+ */
+@Composable
+fun ShareCaptureDialog(fileName: String, onDone: () -> Unit, content: @Composable () -> Unit) {
+    val wait = remember { ShareWait() }
+    val layer = rememberGraphicsLayer()
+    LaunchedEffect(Unit) {
+        wait.awaitReady(10_000)
+        try {
+            if (wait.missing > 0) throw IllegalStateException("share card incomplete")
+            val bmp = layer.toImageBitmap()
+            com.sanobld.laststats.system.AppShare.shareBytes(fileName, com.sanobld.laststats.core.encodePng(bmp), mime = "image/png")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            M3Overlay.toast(com.sanobld.laststats.core.tx("yr_share_err"))
+        }
+        onDone()
+    }
+    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, dismissOnBackPress = false)) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val fit = min(constraints.maxWidth / 1080f, constraints.maxHeight / 1920f) * 0.9f
+            CompositionLocalProvider(LocalDensity provides Density(3f, 1f)) {
+                Box(
+                    Modifier
+                        .graphicsLayer { scaleX = fit; scaleY = fit }
+                        .requiredSize(ShareCardWidth, ShareCardHeight)
+                        .drawWithContent {
+                            layer.record { this@drawWithContent.drawContent() }
+                            drawLayer(layer)
+                        },
+                ) {
+                    ShareContent(wait) { content() }
                 }
             }
         }
@@ -253,55 +455,3 @@ fun ShareCardFrame(
 
 /** Flat background colour of the poster style. */
 fun shareSolidColor(s: ColorScheme): Color = s.primaryContainer.copy(alpha = 0.45f).compositeOver(s.surface)
-
-@Composable
-private fun BadgePill(text: String, k: Float, bg: Color, fg: Color) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(100.dp))
-            .background(bg)
-            .padding(horizontal = (22f * k).dp, vertical = (11f * k).dp),
-    ) {
-        Text(text, fontSize = (20f * k).sp, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 1)
-    }
-}
-
-@Composable
-private fun TitleText(text: String, sizeSp: Float, color: Color) {
-    Text(
-        text,
-        style = TextStyle(
-            fontSize = sizeSp.sp,
-            fontWeight = FontWeight.ExtraBold,
-            lineHeight = (sizeSp * 1.1f).sp,
-            letterSpacing = (-0.5f).sp,
-            color = color,
-            textAlign = TextAlign.Center,
-        ),
-    )
-}
-
-@Composable
-private fun FooterText(text: String, sizeSp: Float, color: Color) {
-    Text(text, fontSize = sizeSp.sp, fontWeight = FontWeight.SemiBold, color = color, textAlign = TextAlign.Center)
-}
-
-/** A blob anchored to a corner. [dx] and [dy] move it in dp (positive = right and down). */
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.Blob(
-    color: Color,
-    size: Float,
-    align: Alignment,
-    dx: Float,
-    dy: Float,
-    lobes: Int = 8,
-    amplitude: Float = 0.07f,
-) {
-    ShareBlob(
-        size.dp,
-        color,
-        modifier = Modifier.align(align).offset(dx.dp, dy.dp),
-        lobes = lobes,
-        amplitude = amplitude,
-    )
-}

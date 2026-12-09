@@ -39,6 +39,45 @@ import kotlin.math.sin
  * (big rounded cards in the app colours, Material cookie and clover shapes, the real logo).
  * Each widget is drawn as one picture, so it looks the same on every launcher.
  */
+/**
+ * The background chosen in the settings (Appearance → widgets) for the card widgets:
+ * - poster: the colourful Material cards (default);
+ * - plain: calm cards in the surface colour (lightly tinted with "coloured widgets" on);
+ * - none: no card, white text with a soft shadow straight on the wallpaper (inner tiles stay as light glass).
+ */
+internal object WidgetLook {
+    enum class Mode { Poster, Plain, None }
+
+    @Volatile
+    var mode: Mode = Mode.Poster
+        private set
+
+    @Volatile
+    private var tint = false
+
+    fun load(data: SharedPreferences) {
+        mode = when (data.getString("widget_bg", "poster")) {
+            "plain" -> Mode.Plain
+            "none" -> Mode.None
+            else -> Mode.Poster
+        }
+        tint = data.getBoolean("widget_tint", false)
+    }
+
+    /** Card colour for the look: [poster] is the colour of the poster look. */
+    fun bg(p: WidgetPalette, poster: Int): Int = when (mode) {
+        Mode.Poster -> poster
+        Mode.Plain -> CardKit.blend(p.surface, poster, if (tint) 0.20f else 0.07f)
+        // A dark stand-in: the text drawn on it is light, as it sits on the wallpaper
+        Mode.None -> Color.rgb(24, 24, 24)
+    }
+
+    /** Text of the "none" look gets a shadow so it reads on any wallpaper. */
+    fun shadow(tp: Paint, f: Float = 3f) {
+        if (mode == Mode.None) tp.setShadowLayer(f, 0f, f / 3f, Color.argb(150, 0, 0, 0))
+    }
+}
+
 internal object CardKit {
     fun blend(base: Int, over: Int, r: Float) = Color.rgb(
         (Color.red(base) * (1 - r) + Color.red(over) * r).toInt(),
@@ -54,10 +93,10 @@ internal object CardKit {
     fun onColor(bg: Int) = if (luminance(bg) > 0.55) blend(Color.BLACK, bg, 0.25f) else blend(Color.WHITE, bg, 0.08f)
 
     /** The four card tones of the overview: main colour, tertiary, secondary and container. */
-    fun accentBg(p: WidgetPalette) = p.accent
-    fun tertiaryBg(p: WidgetPalette) = blend(p.surface, p.tertiary, if (p.dark) 0.38f else 0.28f)
-    fun secondaryBg(p: WidgetPalette) = blend(p.surface, p.secondary, if (p.dark) 0.30f else 0.22f)
-    fun containerBg(p: WidgetPalette) = p.chip
+    fun accentBg(p: WidgetPalette) = WidgetLook.bg(p, p.accent)
+    fun tertiaryBg(p: WidgetPalette) = WidgetLook.bg(p, blend(p.surface, p.tertiary, if (p.dark) 0.38f else 0.28f))
+    fun secondaryBg(p: WidgetPalette) = WidgetLook.bg(p, blend(p.surface, p.secondary, if (p.dark) 0.30f else 0.22f))
+    fun containerBg(p: WidgetPalette) = WidgetLook.bg(p, p.chip)
 
     /** Material cookie and clover outlines: a circle with [lobes] soft waves. */
     fun waves(cx: Float, cy: Float, size: Float, lobes: Int, depth: Float, turn: Float = 0f): Path {
@@ -91,6 +130,12 @@ internal object CardKit {
     fun card(c: Canvas, r: RectF, color: Int, radius: Float) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = color
+        if (WidgetLook.mode == WidgetLook.Mode.None) {
+            // No background: the whole card is left out, smaller tiles inside become light glass
+            val outer = r.width() >= c.width - 2f && r.height() >= c.height - 2f
+            if (outer) return
+            paint.color = Color.argb(70, 0, 0, 0)
+        }
         val rad = min(radius, min(r.width(), r.height()) / 2f)
         c.drawRoundRect(r, rad, rad, paint)
     }
@@ -105,6 +150,7 @@ internal object CardKit {
         tp.textSize = size
         tp.color = color
         tp.textAlign = align
+        WidgetLook.shadow(tp, size / 6f)
         val out = TextUtils.ellipsize(s, tp, maxW.coerceAtLeast(1f), TextUtils.TruncateAt.END).toString()
         c.drawText(out, x, y, tp)
         return tp.measureText(out)
@@ -117,6 +163,7 @@ internal object CardKit {
         tp.textSize = size
         tp.color = color
         tp.textAlign = align
+        WidgetLook.shadow(tp, size / 8f)
         while (tp.measureText(s) > maxW && tp.textSize > min) tp.textSize -= 1f
         c.drawText(s, x, y, tp)
         return tp.textSize

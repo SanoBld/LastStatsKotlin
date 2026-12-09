@@ -18,6 +18,8 @@ import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.system.ActiveNotification
 import com.sanobld.laststats.system.ActivityBridge
 import com.sanobld.laststats.system.NotifAction
+import com.sanobld.laststats.system.NotifChannel
+import com.sanobld.laststats.system.NotificationCenter
 import com.sanobld.laststats.system.NotifStyle
 import com.sanobld.laststats.system.NotificationHost
 import com.sanobld.laststats.system.NotificationSpec
@@ -36,6 +38,36 @@ object NotificationBuilder {
         NotifAction.MarkAll -> tx("ntf_act_read_all")
         NotifAction.Install -> tx("ntf_act_install")
         NotifAction.DownloadUpdate -> L.settingsDownload
+    }
+
+    private fun icon(a: NotifAction): Int = when (a) {
+        NotifAction.MarkRead -> R.drawable.ic_ntf_done
+        NotifAction.MarkAll -> R.drawable.ic_ntf_done_all
+        NotifAction.Install -> R.drawable.ic_ntf_install
+        NotifAction.DownloadUpdate -> R.drawable.ic_ntf_download
+    }
+
+    /** What kind of notification it is, so the system sorts it and shows it well (lock screen, watch, car). */
+    private fun category(c: NotifChannel): String = when (c) {
+        NotifChannel.Milestone, NotifChannel.Grand -> NotificationCompat.CATEGORY_EVENT
+        NotifChannel.Recap -> NotificationCompat.CATEGORY_RECOMMENDATION
+        NotifChannel.Update, NotifChannel.News -> NotificationCompat.CATEGORY_STATUS
+        NotifChannel.Download, NotifChannel.Sync -> NotificationCompat.CATEGORY_PROGRESS
+    }
+
+    /**
+     * Accent of the notification. With Material You (Android 12+) the brand red becomes the accent of the
+     * wallpaper, like the system notifications; the colours of the news types (alerts, fixes...) stay.
+     */
+    private fun accent(context: Context, spec: NotificationSpec): Int {
+        if (spec.colorArgb != NotificationCenter.BRAND_RED || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return spec.colorArgb
+        return try {
+            val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            context.getColor(if (night) android.R.color.system_accent1_200 else android.R.color.system_accent1_600)
+        } catch (_: Throwable) {
+            spec.colorArgb
+        }
     }
 
     private val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -67,9 +99,15 @@ object NotificationBuilder {
                 // falls back to the classic bar below
             }
         }
+        val progress = spec.progress >= 0 || spec.indeterminate
         val b = NotificationCompat.Builder(context, spec.channel.id)
             .setSmallIcon(R.drawable.ic_stat_laststats)
-            .setColor(spec.colorArgb)
+            .setColor(accent(context, spec))
+            .setCategory(category(spec.channel))
+            // Header line: "LastStats • Recaps" (the kind of message, as system apps do)
+            .setSubText(NotificationCenter.channelName(spec.channel))
+            .setShowWhen(!progress)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentTitle(spec.title)
             .setContentText(spec.body)
             .setAutoCancel(spec.autoCancel)
@@ -102,7 +140,8 @@ object NotificationBuilder {
                 NotifAction.Install, NotifAction.DownloadUpdate -> openApp(context, spec, a, code)
                 else -> broadcast(context, spec, a, code)
             }
-            b.addAction(0, label(a), pending)
+            // The icon shows on watches, in the car and on some phones; the label everywhere
+            b.addAction(NotificationCompat.Action.Builder(icon(a), label(a), pending).setShowsUserInterface(a == NotifAction.Install || a == NotifAction.DownloadUpdate).build())
         }
         return b.build()
     }
@@ -112,11 +151,14 @@ object NotificationBuilder {
         val max = spec.progressMax.coerceAtLeast(1)
         val style = Notification.ProgressStyle()
             .setStyledByProgress(true)
-            .setProgressSegments(listOf(Notification.ProgressStyle.Segment(max).setColor(spec.colorArgb)))
+            .setProgressSegments(listOf(Notification.ProgressStyle.Segment(max).setColor(accent(context, spec))))
         if (spec.indeterminate) style.setProgressIndeterminate(true) else style.setProgress(spec.progress.coerceIn(0, max))
         val b = Notification.Builder(context, spec.channel.id)
             .setSmallIcon(R.drawable.ic_stat_laststats)
-            .setColor(spec.colorArgb)
+            .setColor(accent(context, spec))
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setSubText(NotificationCenter.channelName(spec.channel))
+            .setShowWhen(false)
             .setContentTitle(spec.title)
             .setContentText(spec.body)
             .setAutoCancel(spec.autoCancel)
@@ -135,7 +177,7 @@ object NotificationBuilder {
                 NotifAction.Install, NotifAction.DownloadUpdate -> openApp(context, spec, a, code)
                 else -> broadcast(context, spec, a, code)
             }
-            b.addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, label(a), pending).build())
+            b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(context, icon(a)), label(a), pending).build())
         }
         return b.build()
     }

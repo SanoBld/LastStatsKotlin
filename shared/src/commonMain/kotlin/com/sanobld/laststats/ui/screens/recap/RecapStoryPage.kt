@@ -507,32 +507,11 @@ private fun TopList(items: List<RankedEntry>, type: String) {
 
 // ── Share ────────────────────────────────────────────────────────────────────
 
-/** Draws the clean share card once, then sends it as a PNG. */
+/** Draws the clean share card once (1080 x 1920), then sends it as a PNG. */
 @Composable
 private fun ShareRecap(d: RecapData, periodLabel: String, username: String, period: Int, onDone: () -> Unit) {
-    val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
-    val layer = rememberGraphicsLayer()
-    LaunchedEffect(Unit) {
-        // Wait for the covers to be drawn.
-        shareWait.awaitReady()
-        try {
-            val bmp = layer.toImageBitmap()
-            AppShare.shareBytes("laststats_recap_${username}_$period.png", encodePng(bmp))
-        } catch (_: Exception) {
-            // The picture could not be made: nothing to share.
-        }
-        onDone()
-    }
-    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        // Unbounded height: a card taller than the screen is still drawn (and shared) whole
-        Box(
-            Modifier.wrapContentSize(androidx.compose.ui.Alignment.TopCenter, unbounded = true).drawWithContent {
-                layer.record { this@drawWithContent.drawContent() }
-                drawLayer(layer)
-            },
-        ) {
- com.sanobld.laststats.ui.components.ShareContent(shareWait) { ShareCard(d, periodLabel, username, period) }
-}
+    com.sanobld.laststats.ui.components.ShareCaptureDialog("laststats_recap_${username}_$period.png", onDone) {
+        ShareCard(d, periodLabel, username, period)
     }
 }
 
@@ -549,79 +528,66 @@ private fun dateRange(d: RecapData): String {
     return if (a == b) b else "$a – $b"
 }
 
-/** Portrait card for sharing: dates, key numbers, chart and a top 3 of every category that has data. */
+/** Story card for sharing (9:16, same look as the year recap cards): the numbers, the days, and the tops. */
 @Composable
 private fun ShareCard(d: RecapData, periodLabel: String, username: String, period: Int) {
     val scheme = MaterialTheme.colorScheme
     val delta = deltaOf(d)
     val range = dateRange(d)
-    val sections = listOf(
-        Triple(L.recapArtists, "artists", d.topArtists),
-        Triple(L.recapTracks, "tracks", d.topTracks),
-        Triple(L.recapTopAlbum, "albums", d.topAlbums),
-    )
-    Box(Modifier.width(380.dp).clip(RoundedCornerShape(28.dp)).background(shareSolidColor(scheme))) {
-        ShareBlob(200.dp, scheme.primary.copy(alpha = 0.10f), Modifier.align(Alignment.TopEnd).offset(x = 60.dp, y = (-60).dp))
-        ShareBlob(170.dp, scheme.tertiary.copy(alpha = 0.08f), Modifier.align(Alignment.BottomStart).offset(x = (-80).dp, y = (-120).dp), lobes = 12)
-        Column(Modifier.fillMaxWidth().padding(start = 24.dp, top = 40.dp, end = 24.dp, bottom = 28.dp)) {
-            Text(username, color = scheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(periodLabel, color = scheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                if (range.isNotEmpty()) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(range, color = scheme.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(bottom = 3.dp))
-                }
+    val top = d.topArtists.firstOrNull()
+    com.sanobld.laststats.ui.components.ShareCardFrame(title = periodLabel, kicker = username, footer = range) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (top != null) {
+                M3ShapedBox(seed = top.name, size = 132.dp) { ItemImg(top, "artists", 132.dp) }
+                Spacer(Modifier.height(10.dp))
             }
-            Spacer(Modifier.height(18.dp))
-            Text("${d.count}", color = scheme.onSurface, fontSize = 58.sp, fontWeight = FontWeight.Black, lineHeight = 58.sp)
+            Text("${d.count}", color = scheme.primary, fontSize = 56.sp, fontWeight = FontWeight.Black, lineHeight = 58.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(L.recapScrobbles, color = scheme.onSurfaceVariant, fontSize = 14.sp)
+                Text(L.recapScrobbles, color = com.sanobld.laststats.ui.components.shareSoft(scheme), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 if (delta != null) {
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        deltaText(delta), color = scheme.onPrimaryContainer, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(scheme.primaryContainer).padding(horizontal = 8.dp, vertical = 2.dp),
+                        deltaText(delta), color = scheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(scheme.primary).padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShareTile(L.recapArtists, "${d.uniqueArtists}", Modifier.weight(1f))
-                ShareTile(L.recapTracks, "${d.uniqueTracks}", Modifier.weight(1f))
-                ShareTile(L.recapAvgDay, oneDecimal(d.count.toDouble() / daysOf(period)), Modifier.weight(1f))
-            }
             if (d.bars.isNotEmpty()) {
-                Spacer(Modifier.height(20.dp))
-                Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.Bottom) {
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.Bottom) {
                     for (v in d.bars) {
                         Box(
                             Modifier.weight(1f).padding(horizontal = 2.dp).height((4f + v.toFloat() * 38f).dp)
-                                .clip(RoundedCornerShape(3.dp)).background(scheme.primary.copy(alpha = 0.35f + v.toFloat() * 0.55f)),
+                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
+                                .background(scheme.primary.copy(alpha = 0.35f + v.toFloat() * 0.55f)),
                         )
                     }
                 }
             }
-            for ((label, type, items) in sections) {
-                if (items.isEmpty()) continue
-                Spacer(Modifier.height(22.dp))
-                ShareLabel(label)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.sanobld.laststats.ui.components.ShareStat(L.recapArtists, "${d.uniqueArtists}", Modifier.weight(1f))
+                com.sanobld.laststats.ui.components.ShareStat(L.recapTracks, "${d.uniqueTracks}", Modifier.weight(1f))
+                com.sanobld.laststats.ui.components.ShareStat(L.recapAvgDay, oneDecimal(d.count.toDouble() / daysOf(period)), Modifier.weight(1f))
+            }
+            if (d.topArtists.isNotEmpty() || d.topTracks.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                items.take(3).forEachIndexed { i, e ->
-                    if (i > 0) Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ShareRank(i + 1, size = 24.dp)
-                        Spacer(Modifier.width(8.dp))
-                        M3ShapedBox(seed = e.name, size = 34.dp) { ItemImg(e, type, 34.dp) }
-                        Spacer(Modifier.width(10.dp))
-                        Text(e.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = scheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(6.dp))
-                        Text("${fmtCompact(e.count)} ${L.commonPlays}", color = scheme.onSurfaceVariant, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (d.topArtists.isNotEmpty()) {
+                        com.sanobld.laststats.ui.components.ShareTopTile(L.recapArtists, d.topArtists.take(3).map { it.name }, Modifier.weight(1f))
+                    }
+                    if (d.topTracks.isNotEmpty()) {
+                        com.sanobld.laststats.ui.components.ShareTopTile(L.recapTracks, d.topTracks.take(3).map { it.name }, Modifier.weight(1f))
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { ShareMark(scheme.onSurfaceVariant) }
+            d.topAlbums.firstOrNull()?.let { al ->
+                Spacer(Modifier.height(5.dp))
+                com.sanobld.laststats.ui.components.ShareRow(
+                    0, al.name, L.recapTopAlbum, "${fmtCompact(al.count)} ${L.commonPlays}",
+                    picture = { M3ShapedBox(seed = al.name, size = 38.dp) { ItemImg(al, "albums", 38.dp) } },
+                )
+            }
         }
     }
 }

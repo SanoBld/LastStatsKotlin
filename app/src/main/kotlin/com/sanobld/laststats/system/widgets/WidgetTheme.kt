@@ -97,6 +97,8 @@ object WidgetTheme {
     }
 
     fun resolve(context: Context, data: SharedPreferences): WidgetPalette {
+        // Background chosen in the settings (poster, plain or none), used by every card widget
+        WidgetLook.load(data)
         val mode = data.getString("theme_mode", "system") ?: "system"
         val isDark = when (mode) {
             "dark" -> true
