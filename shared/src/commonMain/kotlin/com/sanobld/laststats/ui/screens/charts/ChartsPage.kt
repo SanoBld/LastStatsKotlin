@@ -253,7 +253,7 @@ private fun ChartExport(title: String, state: ChartsState, id: String, today: Lo
     val me = settings.get(com.sanobld.laststats.data.local.Prefs.displayName).trim()
         .ifEmpty { settings.get(com.sanobld.laststats.data.local.Prefs.username) }
     com.sanobld.laststats.ui.components.ShareCaptureDialog("laststats_${id}_${today}.png", onDone) {
-        ShareCardFrame(title = title, kicker = me, footer = footer, badge = badge) {
+        ShareCardFrame(title = title, kicker = me, footer = footer, badge = badge, flexible = true) {
             Box(Modifier.fillMaxWidth()) { ChartBody(id, state, today) }
         }
     }

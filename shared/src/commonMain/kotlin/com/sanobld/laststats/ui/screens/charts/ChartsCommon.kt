@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -64,7 +65,12 @@ fun chartCardBg(s: ColorScheme, tint: Color? = null): Color =
     if (tint == null) s.surfaceContainerLow else tint.copy(alpha = 0.32f).compositeOver(s.surfaceContainerLow)
 
 /** Soft diagonal wash and a hairline edge, as in the original. */
-fun Modifier.chartCard(s: ColorScheme, tint: Color? = null): Modifier {
+fun Modifier.chartCard(s: ColorScheme, tint: Color? = null): Modifier = this.then(Modifier.composed {
+    // In a share picture the chart sits straight on the card: no frame inside the frame
+    if (com.sanobld.laststats.ui.theme.LocalCapture.current) Modifier else Modifier.chartCardPlain(s, tint)
+})
+
+private fun Modifier.chartCardPlain(s: ColorScheme, tint: Color?): Modifier {
     val base = chartCardBg(s, tint)
     val top = s.primaryContainer.copy(alpha = 0.38f).compositeOver(base)
     val shape = RoundedCornerShape(32.dp)

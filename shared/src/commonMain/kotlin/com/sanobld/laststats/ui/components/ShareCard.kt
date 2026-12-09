@@ -56,6 +56,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -226,13 +228,25 @@ fun ShareCardFrame(
     kicker: String = "",
     /** Picture of the top band, or empty for none. */
     cover: String = "",
+    /**
+     * Charts: the card takes the height of what it shows (at least 4:5) instead of the story format,
+     * so a short chart never floats in an empty card.
+     */
+    flexible: Boolean = false,
+    /** The content gets exactly the room left (it can then share it out with weights). */
+    fillContent: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val s = MaterialTheme.colorScheme
     val tone = accent ?: s.primary
     val onCover = cover.isNotEmpty()
     val band = 150.dp
-    Box(modifier.size(ShareCardWidth, ShareCardHeight).clip(RoundedCornerShape(28.dp)).background(shareSolidColor(s))) {
+    val frame = if (flexible) {
+        modifier.width(ShareCardWidth).heightIn(min = ShareCardWidth * 1.25f)
+    } else {
+        modifier.size(ShareCardWidth, ShareCardHeight)
+    }
+    Box(frame.clip(RoundedCornerShape(28.dp)).background(shareSolidColor(s))) {
         if (onCover) ShareCoverBand(cover, band)
         // Soft shapes, placed like on the recap cards
         if (!onCover) {
@@ -244,9 +258,12 @@ fun ShareCardFrame(
         val c1 = if (onCover) Color.White.copy(alpha = 0.9f) else shareSoft(s)
         val c2 = if (onCover) Color.White else s.onSurface
         Column(
-            Modifier.fillMaxSize().padding(start = 14.dp, top = 26.dp, end = 14.dp, bottom = 10.dp),
+            (if (flexible) Modifier.fillMaxWidth().heightIn(min = ShareCardWidth * 1.25f) else Modifier.fillMaxSize())
+                .padding(start = 14.dp, top = 26.dp, end = 14.dp, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = if (flexible) Arrangement.SpaceBetween else Arrangement.Top,
         ) {
+          Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!badge.isNullOrEmpty()) {
                 val badgeBg = if (onCover) Color.White.copy(alpha = 0.22f) else if (accent == null) s.primaryContainer else tone
                 val badgeFg = if (onCover) Color.White else if (accent == null) s.onPrimaryContainer else if (tone.luminance() < 0.5f) Color.White else Color.Black
@@ -267,7 +284,18 @@ fun ShareCardFrame(
                 )
             }
             Spacer(Modifier.height(if (onCover) 22.dp else 12.dp))
-            ShareFit(Modifier.weight(1f).fillMaxWidth()) { content() }
+          }
+            when {
+                flexible -> Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) { content() }
+                fillContent -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val room = maxHeight
+                    CompositionLocalProvider(LocalShareRoom provides room) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+                    }
+                }
+                else -> ShareFit(Modifier.weight(1f).fillMaxWidth(), fill = true) { content() }
+            }
+          Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(8.dp))
             if (sources.isNotEmpty()) {
                 Text(
@@ -277,6 +305,7 @@ fun ShareCardFrame(
                 Spacer(Modifier.height(2.dp))
             }
             ShareMark(shareSoft(s).copy(alpha = 0.7f))
+          }
         }
     }
 }
@@ -303,19 +332,44 @@ private fun BoxScope.ShareCoverBand(url: String, height: Dp) {
     }
 }
 
+/** Height of the room a share card gives its content, or null outside a share card. Big drawings fit it. */
+val LocalShareRoom = androidx.compose.runtime.staticCompositionLocalOf<Dp?> { null }
+
 /**
- * Lays [content] out at the full width with all the height it wants, centred in the room.
- * Only when it is taller than the room is it made smaller (never bigger).
+ * Lays [content] out at the full width, centred in the room ([fill]: at least as tall as the room).
+ * When it is too tall, it is not shrunk as one block (that left empty bands on the sides): it is laid out
+ * again with everything a little smaller, so it still fills the width. Only what still does not fit is scaled.
  */
 @Composable
 fun ShareFit(modifier: Modifier = Modifier, fill: Boolean = false, content: @Composable () -> Unit) {
-    Layout(content = content, modifier = modifier) { measurables, constraints ->
-        val w = constraints.maxWidth
-        val h = if (constraints.hasBoundedHeight) constraints.maxHeight else Constraints.Infinity
-        // [fill]: the content is at least as tall as the room, so it can centre itself in it
-        val minH = if (fill && h != Constraints.Infinity) h else 0
-        val p = measurables.first().measure(Constraints(minWidth = if (fill) w else 0, maxWidth = w, minHeight = minH, maxHeight = Constraints.Infinity))
-        val outH = if (h == Constraints.Infinity) p.height else h
+    val dens = LocalDensity.current
+    // Chosen once, at the first layout: 1 = as is, below 1 = laid out again smaller
+    val chosen = remember { floatArrayOf(-1f) }
+    SubcomposeLayout(modifier) { c ->
+        val w = c.maxWidth
+        val bounded = c.hasBoundedHeight
+        val h = if (bounded) c.maxHeight else Constraints.Infinity
+        fun measureAt(key: String, k: Float): androidx.compose.ui.layout.Placeable {
+            val d = Density(dens.density * k, dens.fontScale)
+            val roomDp = if (bounded) (h / d.density).dp else null
+            val m = subcompose(key) {
+                CompositionLocalProvider(LocalDensity provides d, LocalShareRoom provides roomDp) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
+                }
+            }
+            val minH = if (fill && bounded) h else 0
+            return m.first().measure(Constraints(minWidth = w, maxWidth = w, minHeight = minH, maxHeight = Constraints.Infinity))
+        }
+        var k = chosen[0]
+        val p = if (k < 0f) {
+            val probe = measureAt("fit1", 1f)
+            k = if (bounded && probe.height > h) (h.toFloat() / probe.height).coerceIn(0.6f, 1f) else 1f
+            chosen[0] = k
+            if (k >= 1f) probe else measureAt("fit2", k)
+        } else {
+            measureAt(if (k >= 1f) "fit1" else "fit2", k)
+        }
+        val outH = if (bounded) h else p.height
         val scale = if (p.height > outH && p.height > 0) outH.toFloat() / p.height else 1f
         layout(w, outH) {
             p.placeWithLayer((w - p.width) / 2, (outH - p.height) / 2) {
@@ -434,13 +488,22 @@ fun ShareCaptureDialog(fileName: String, onDone: () -> Unit, content: @Composabl
         onDone()
     }
     Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, dismissOnBackPress = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val fit = min(constraints.maxWidth / 1080f, constraints.maxHeight / 1920f) * 0.9f
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CompositionLocalProvider(LocalDensity provides Density(3f, 1f)) {
+                // The card is drawn at its real size (1080 px wide, as tall as it is) and shown smaller
                 Box(
                     Modifier
-                        .graphicsLayer { scaleX = fit; scaleY = fit }
-                        .requiredSize(ShareCardWidth, ShareCardHeight)
+                        .layout { m, c ->
+                            val p = m.measure(Constraints(minWidth = 0, maxWidth = ShareCardWidth.roundToPx(), minHeight = 0, maxHeight = Constraints.Infinity))
+                            val fit = min(c.maxWidth.toFloat() / p.width.coerceAtLeast(1), c.maxHeight.toFloat() / p.height.coerceAtLeast(1)) * 0.9f
+                            layout(c.maxWidth, c.maxHeight) {
+                                p.placeWithLayer((c.maxWidth - p.width) / 2, (c.maxHeight - p.height) / 2) {
+                                    scaleX = fit
+                                    scaleY = fit
+                                    transformOrigin = TransformOrigin.Center
+                                }
+                            }
+                        }
                         .drawWithContent {
                             layer.record { this@drawWithContent.drawContent() }
                             drawLayer(layer)

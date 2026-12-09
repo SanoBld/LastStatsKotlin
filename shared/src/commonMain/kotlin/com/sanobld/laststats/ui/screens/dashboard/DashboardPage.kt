@@ -96,6 +96,7 @@ import com.sanobld.laststats.ui.components.M3NetImage
 import com.sanobld.laststats.ui.components.M3PressCard
 import com.sanobld.laststats.ui.components.M3Refresh
 import com.sanobld.laststats.ui.components.showTrackMenu
+import com.sanobld.laststats.ui.theme.softBlur
 import com.sanobld.laststats.ui.theme.m3Clickable
 import com.sanobld.laststats.ui.components.SkeletonLayout
 import com.sanobld.laststats.ui.components.SkeletonList
@@ -252,11 +253,10 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
             }
             if (showNow && state.nowPlaying != null) {
                 item(key = "now") {
-                    com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:now", delayMs = 90) {
-                        Column {
+                    // Comes in softly and pushes the page down smoothly (no jump), leaves the same way
+                    Column(Modifier.animateItem(fadeInSpec = androidx.compose.animation.core.tween(380), fadeOutSpec = androidx.compose.animation.core.tween(240))) {
                             SectionTitle(tx("dash_nowplay"))
                             NowPlayingCard(state.nowPlaying)
-                        }
                     }
                 }
             }
@@ -265,7 +265,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                     "stats" -> {
                 if (showStats) {
                     item(key = "stats") {
-                        com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:stats", delayMs = 120 + 30 * order.indexOf("stats").coerceAtLeast(0)) {
+                        Box(Modifier.animateItem()) { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:stats", delayMs = 120 + 30 * order.indexOf("stats").coerceAtLeast(0)) {
                         Column {
                         SectionTitle(tx("dash_stats"))
                         if (statCards.isEmpty()) {
@@ -277,27 +277,29 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                         }
                     }
                 }
+                }
                     }
                     "recent" -> {
                 if (showRecent) {
-                    item(key = "recent_title") { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:recent", delayMs = 120 + 30 * order.indexOf("recent").coerceAtLeast(0)) { SectionTitle(tx("dash_recent")) } }
+                    item(key = "recent_title") { Box(Modifier.animateItem()) { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:recent", delayMs = 120 + 30 * order.indexOf("recent").coerceAtLeast(0)) { SectionTitle(tx("dash_recent")) } } }
                     if (state.recent.isEmpty()) {
                         item(key = "recent_empty") { M3EmptyState(Icons.Rounded.Equalizer, tx("dash_recent")) }
                     } else {
                         itemsIndexed(state.recent.take(10), key = { i, it -> "r_${i}_" + it.name + it.artist + it.playedAt }) { i, t ->
-                            com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:recent:$i", delayMs = 120 + 30 * order.indexOf("recent").coerceAtLeast(0) + 40 + i * 35) {
+                            Box(Modifier.animateItem()) { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:recent:$i", delayMs = 120 + 30 * order.indexOf("recent").coerceAtLeast(0) + 40 + i * 35) {
                             RecentRow(t.name, t.artist, t.image.real, t.nowPlaying, fmtTrackDateLocal(t.playedAt, t.playedAtText)) {
                                 com.sanobld.laststats.ui.navigation.DetailLauncher.open("tracks", t.name, t.artist)
                             }
                             }
                         }
                     }
+                        }
                 }
                     }
                     "discover" -> {
                 if (showDiscover) {
                     item(key = "discover") {
-                        com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:discover", delayMs = 120 + 30 * order.indexOf("discover").coerceAtLeast(0)) {
+                        Box(Modifier.animateItem()) { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:discover", delayMs = 120 + 30 * order.indexOf("discover").coerceAtLeast(0)) {
                         Column {
                         Spacer(Modifier.height(20.dp))
                         DiscoverSection(
@@ -309,11 +311,12 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                         }
                     }
                 }
+                }
                     }
                     "friends" -> {
                 if (showFriends) {
                     item(key = "friends") {
-                        com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:friends", delayMs = 120 + 30 * order.indexOf("friends").coerceAtLeast(0)) {
+                        Box(Modifier.animateItem()) { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:friends", delayMs = 120 + 30 * order.indexOf("friends").coerceAtLeast(0)) {
                         Column {
                         SectionTitle(if (DataSource.lb) L.dashFriendsActivity else L.dashFriends)
                         if (state.friends.isEmpty()) {
@@ -325,8 +328,9 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                         }
                     }
                 }
+                }
                     }
-                    "chart" -> item(key = "chart") { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:chart", delayMs = 120 + 30 * order.indexOf("chart").coerceAtLeast(0)) { DashChartSection(service) } }
+                    "chart" -> item(key = "chart") { Box(Modifier.animateItem()) { com.sanobld.laststats.ui.theme.M3Reveal(once = "dash:chart", delayMs = 120 + 30 * order.indexOf("chart").coerceAtLeast(0)) { DashChartSection(service) } } }
                 }
             }
         }
@@ -398,13 +402,14 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
     // With "no animation" chosen in the settings every effect is off: the old straight edge comes back.
     val melt = !com.sanobld.laststats.ui.theme.LocalNoAnimations.current
     val fadeH = if (melt) 56.dp else 0.dp
-    val overlap = if (melt) 24.dp else 0.dp
-    // With the fade, the picture is a bit taller so the name and the bell sit lower, on the solid part
-    val headH = 176.dp + topInset + (if (melt) 22.dp else 0.dp)
-    // Scrolling away: the picture moves slower than the page (parallax), its bottom corners round off
-    // and it fades like a card going back into the page; the name and the bell drift up and fade first.
-    // Off with "no animation" (and kept to a plain fade with reduced motion).
+    // The first section rides up over the fade: no empty band between the name and what comes next
+    val overlap = if (melt) 46.dp else 0.dp
+    // With the fade, the picture is taller so the name and the bell sit low, just above the fade
+    val headH = 176.dp + topInset + (if (melt) 36.dp else 0.dp)
+    // Scrolling away: the picture stays behind (it moves at half speed) and dissolves, softly blurred,
+    // into the page. Off with "no animation"; a plain fade with reduced motion.
     val reduced = com.sanobld.laststats.ui.theme.LocalReducedMotion.current
+    val blurOn = com.sanobld.laststats.ui.theme.LocalBlurEnabled.current
     Box(
         Modifier.fillMaxWidth()
             .layout { m, c ->
@@ -421,15 +426,10 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
                         val off = scrolled().coerceAtLeast(0).toFloat()
                         val p = (off / size.height).coerceIn(0f, 1f)
                         if (!reduced) {
-                            translationY = off * 0.45f
-                            val k = 1f - 0.06f * p
-                            scaleX = k
-                            scaleY = k
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
-                            shape = RoundedCornerShape(bottomStart = 44.dp * p, bottomEnd = 44.dp * p, topStart = 28.dp * p, topEnd = 28.dp * p)
-                            clip = p > 0f
+                            translationY = off * 0.5f
+                            if (blurOn && p > 0.01f) softBlur(18.dp.toPx() * p)
                         }
-                        alpha = 1f - 0.85f * p
+                        alpha = 1f - 0.9f * p
                     },
                 )
                 .then(
@@ -466,8 +466,7 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
                 if (!melt) Modifier else Modifier.graphicsLayer {
                     val off = scrolled().coerceAtLeast(0).toFloat()
                     val p = (off / size.height).coerceIn(0f, 1f)
-                    if (!reduced) translationY = off * 0.25f
-                    alpha = (1f - 1.6f * p).coerceIn(0f, 1f)
+                    alpha = (1f - 1.8f * p).coerceIn(0f, 1f)
                 },
             ),
         ) {
@@ -503,7 +502,7 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
         if (bell) {
             // Bell with a real M3 badge sitting on its corner
             Box(
-                Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 18.dp).size(44.dp).clip(CircleShape)
+                Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp).size(44.dp).clip(CircleShape)
                     .background(scheme.primaryContainer.copy(alpha = 0.85f)).clickable(onClick = onBell),
                 contentAlignment = Alignment.Center,
             ) {
@@ -519,7 +518,7 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
             }
         }
         // Room on the right for the bell, so a long greeting never runs under it
-        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = if (bell) 68.dp else 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = if (bell) 68.dp else 16.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             val avatar = user?.image?.real.orEmpty()
             // The profile picture in the same Material You shape as every other picture
             Box(Modifier.m3Clickable(onAvatar, shape = CircleShape)) {
@@ -553,25 +552,103 @@ private fun SectionTitle(text: String) {
     Text(text, Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 }
 
+/**
+ * The song playing, as in the original app: the cover fills most of the card and melts into the colour
+ * of the theme (or of the music) on the right, where the title, the artist and the album are written.
+ * A small visualizer moves while it plays (still with reduced motion).
+ */
 @Composable
 private fun NowPlayingCard(t: com.sanobld.laststats.data.model.Track) {
     val scheme = MaterialTheme.colorScheme
+    val bg = scheme.primaryContainer
+    val fg = scheme.onPrimaryContainer
+    val shape = RoundedCornerShape(28.dp)
     M3PressCard(
-        Modifier.padding(horizontal = 16.dp), color = scheme.primaryContainer, padding = 12.dp,
+        Modifier.padding(horizontal = 16.dp), color = bg, padding = 0.dp,
         onLongClick = { showTrackMenu(name = t.name, artist = t.artist) },
         onClick = { com.sanobld.laststats.ui.navigation.DetailLauncher.open("tracks", t.name, t.artist) },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Last.fm often sends no cover for the song playing: look it up like everywhere else
-            val art by com.sanobld.laststats.ui.components.rememberResolvedImage("tracks", t.name, t.artist, t.image.real)
-            M3NetImage(url = art, size = 64.dp, seed = t.name + t.artist)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(t.artist, style = MaterialTheme.typography.bodyMedium, color = scheme.onPrimaryContainer.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (t.album.isNotEmpty()) Text(t.album, style = MaterialTheme.typography.bodySmall, color = scheme.onPrimaryContainer.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // A new song crossfades in place, the card keeps its size
+        androidx.compose.animation.Crossfade(t.name + "|" + t.artist, animationSpec = androidx.compose.animation.core.tween(450), label = "now") { _ ->
+            Box(Modifier.fillMaxWidth().height(136.dp).clip(shape)) {
+                // Last.fm often sends no cover for the song playing: look it up like everywhere else
+                val art by com.sanobld.laststats.ui.components.rememberResolvedImage("tracks", t.name, t.artist, t.image.real)
+                val img = com.sanobld.laststats.ui.components.rememberNetImage(art, 640)
+                Box(Modifier.fillMaxWidth(0.78f).fillMaxSize()) {
+                    if (img is com.sanobld.laststats.ui.components.NetImageState.Ready) {
+                        androidx.compose.foundation.Image(
+                            img.bitmap, null, Modifier.fillMaxSize(),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(scheme.primary.copy(alpha = 0.5f), bg))))
+                    }
+                }
+                // The cover melts into the card colour towards the right
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.30f to bg.copy(alpha = 0.10f),
+                            0.55f to bg.copy(alpha = 0.78f),
+                            0.76f to bg,
+                            1f to bg,
+                        ),
+                    ),
+                )
+                Column(
+                    Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.58f).padding(end = 18.dp, top = 14.dp, bottom = 14.dp),
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            tx("dash_nowplay"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                            color = fg.copy(alpha = 0.75f), maxLines = 1,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        NowVisualizer(scheme.primary)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        t.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = fg,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                        lineHeight = 24.sp,
+                    )
+                    Text(
+                        t.artist, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                        color = fg.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (t.album.isNotEmpty()) {
+                        Text(
+                            t.album, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.7f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
-            Icon(Icons.Rounded.Equalizer, null, tint = scheme.onPrimaryContainer)
+        }
+    }
+}
+
+/** Four rounded bars bouncing like an equalizer, each at its own pace. Still with reduced motion. */
+@Composable
+private fun NowVisualizer(color: Color) {
+    val loop = com.sanobld.laststats.ui.theme.rememberLoop(2400)
+    val still = com.sanobld.laststats.ui.theme.LocalReducedMotion.current
+    androidx.compose.foundation.Canvas(Modifier.size(18.dp, 14.dp)) {
+        val n = 4
+        val gap = size.width * 0.12f
+        val w = (size.width - gap * (n - 1)) / n
+        val speeds = floatArrayOf(3f, 5f, 4f, 6f)
+        val phases = floatArrayOf(0f, 1.7f, 3.1f, 4.4f)
+        for (i in 0 until n) {
+            val v = if (still) 0.35f + 0.15f * i % 0.6f
+            else 0.25f + 0.75f * (0.5f + 0.5f * kotlin.math.sin(loop.value * 2f * kotlin.math.PI.toFloat() * speeds[i] + phases[i]))
+            val h = size.height * v
+            drawRoundRect(
+                color, androidx.compose.ui.geometry.Offset(i * (w + gap), size.height - h),
+                androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(w / 2f, w / 2f),
+            )
         }
     }
 }

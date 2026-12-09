@@ -156,10 +156,11 @@ private fun ProfileShare(username: String, displayName: String, image: String, s
         com.sanobld.laststats.ui.components.ShareCardFrame(
             title = tx("yr_share_profile"), kicker = displayName, footer = "", cover = image,
             sources = tx("ui_source", mapOf("source" to source)),
+            fillContent = true,
         ) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                // The photo with the name on a dark fade, like the profile card of the year recap
-                Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(30.dp)).background(s.primaryContainer)) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The photo with the name on a dark fade, like the profile card of the year recap: it takes the room left
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(30.dp)).background(s.primaryContainer)) {
                     FillImage(image, 1000, Modifier.fillMaxSize()) { GradientFallback(Modifier.fillMaxSize()) }
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xB3000000))))
                     Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
@@ -169,7 +170,7 @@ private fun ProfileShare(username: String, displayName: String, image: String, s
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    com.sanobld.laststats.ui.components.ShareStat("scrobbles", fmtCompact(scrobbles), Modifier.weight(1f))
+                    com.sanobld.laststats.ui.components.ShareStat("scrobbles", fmtCompact(scrobbles), Modifier.weight(1f).height(96.dp))
                     if (qr.isNotEmpty()) {
                         Box(
                             Modifier.size(96.dp).clip(RoundedCornerShape(18.dp)).background(Color.White).padding(10.dp),

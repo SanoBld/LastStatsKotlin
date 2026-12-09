@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -124,6 +125,12 @@ private fun levelColor(s: ColorScheme, level: Int): Color =
 @Composable
 fun GhCalendar(data: Map<String, Int>, start: LocalDate, end: LocalDate) {
     val s = MaterialTheme.colorScheme
+    // Shared picture: a long strip of weeks only shows a few months in a portrait card.
+    // Twelve small months in a grid fill it, and show the whole year at once.
+    if (com.sanobld.laststats.ui.theme.LocalCapture.current) {
+        ShareCalendar(data, start, end)
+        return
+    }
     var year by remember { mutableStateOf<Int?>(null) }
     val years = remember(start, end) { (end.year downTo minOf(start.year, end.year)).toList() }
     val selected = year ?: years.first()
@@ -275,6 +282,87 @@ private fun HeatGrid(data: Map<String, Int>, rs: LocalDate, re: LocalDate, maxVa
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The calendar of a share picture: the twelve last months (or the twelve months of the year) as small
+ * month grids, three per row, each day coloured by its plays. Fills a portrait card from side to side.
+ */
+@Composable
+private fun ShareCalendar(data: Map<String, Int>, start: LocalDate, end: LocalDate) {
+    val s = MaterialTheme.colorScheme
+    val single = start.year == end.year && start.monthNumber == 1
+    val firstMonth = if (single) LocalDate(end.year, 1, 1) else LocalDate(end.year, end.monthNumber, 1).minus(11, DateTimeUnit.MONTH)
+    val months = List(12) { firstMonth.plus(it, DateTimeUnit.MONTH) }
+    var total = 0
+    var maxVal = 1
+    var activeDays = 0
+    var best = 0
+    for (m in months) {
+        var d = m
+        while (d.monthNumber == m.monthNumber && d <= end) {
+            val v = data[dayKey(d)] ?: 0
+            total += v
+            if (v > 0) activeDays++
+            if (v > maxVal) maxVal = v
+            if (v > best) best = v
+            d = d.plus(1, DateTimeUnit.DAY)
+        }
+    }
+    fun level(v: Int): Int = if (v <= 0) 0 else (1 + (v.toFloat() / maxVal * 3.999f).toInt()).coerceIn(1, 4)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.sanobld.laststats.ui.components.ShareStat(L.dashScrobbles, fmtFull(total), Modifier.weight(1f))
+            com.sanobld.laststats.ui.components.ShareStat(tx("yr_card_days"), fmtFull(activeDays), Modifier.weight(1f))
+            com.sanobld.laststats.ui.components.ShareStat(tx("cx_best_day"), fmtFull(best), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(14.dp))
+        for (row in 0 until 4) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (col in 0 until 3) {
+                    val m = months[row * 3 + col]
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            L.months.getOrElse(m.monthNumber) { "" } + if (single) "" else " ${m.year % 100}",
+                            fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = s.primary, maxLines = 1,
+                            modifier = Modifier.padding(start = 1.dp, bottom = 4.dp),
+                        )
+                        // Monday first, as in most of the world
+                        val offset = m.dayOfWeek.ordinal
+                        val last = m.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY).dayOfMonth
+                        for (week in 0 until 6) {
+                            Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                for (wd in 0 until 7) {
+                                    val day = week * 7 + wd - offset + 1
+                                    val inMonth = day in 1..last
+                                    val date = if (inMonth) LocalDate(m.year, m.monthNumber, day) else null
+                                    val future = date != null && date > end
+                                    Box(
+                                        Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(3.dp)).background(
+                                            when {
+                                                date == null -> Color.Transparent
+                                                future -> s.surfaceContainerHigh.copy(alpha = 0.35f)
+                                                else -> levelColor(s, level(data[dayKey(date)] ?: 0))
+                                            },
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Text(tx("ui_less"), fontSize = 10.sp, color = s.onSurfaceVariant)
+            Spacer(Modifier.width(5.dp))
+            for (i in 0 until 5) {
+                Box(Modifier.padding(end = 3.dp).size(11.dp).clip(RoundedCornerShape(3.dp)).background(levelColor(s, i)))
+            }
+            Spacer(Modifier.width(2.dp))
+            Text(tx("ui_more"), fontSize = 10.sp, color = s.onSurfaceVariant)
         }
     }
 }

@@ -1151,7 +1151,7 @@ private fun YrTree(s: ColorScheme, meUrl: String, nodes: List<YearFriendLink>) {
     val legendH = n * 46f + 14f
     val byWidth = maxWidth.value / box
     // In a shared picture the height is not bounded here: the room of the card is used instead (title and text above take ~90 dp)
-    val room = LocalYrShareRoom.current
+    val room = com.sanobld.laststats.ui.components.LocalShareRoom.current
     val byHeight = when {
         constraints.hasBoundedHeight -> (maxHeight.value - legendH) / box
         room != null -> (room.value - 90f - legendH) / box

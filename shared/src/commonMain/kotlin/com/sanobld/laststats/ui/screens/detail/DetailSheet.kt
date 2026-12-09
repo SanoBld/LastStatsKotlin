@@ -609,10 +609,15 @@ private fun DetailShare(model: DetailModel, image: String, onDone: () -> Unit) {
         ShareCardFrame(
             title = typeLabel(model.type), kicker = me, footer = "", cover = image,
             sources = tx("ui_source", mapOf("source" to srcRows.map { it.first }.distinct().joinToString(" · "))),
+            fillContent = true,
         ) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                com.sanobld.laststats.ui.components.M3NetImage(image, 196.dp, seed = model.name)
-                Spacer(Modifier.height(12.dp))
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The picture takes all the room the text leaves, as big as the card allows
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val side = minOf(maxWidth, maxHeight)
+                    com.sanobld.laststats.ui.components.M3NetImage(image, side, seed = model.name)
+                }
+                Spacer(Modifier.height(14.dp))
                 Text(
                     model.name, color = s.primary, fontSize = 24.sp, fontWeight = FontWeight.Black, lineHeight = 27.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -641,7 +646,7 @@ private fun DetailShare(model: DetailModel, image: String, onDone: () -> Unit) {
                 }
                 val tags = model.tags.take(4)
                 if (tags.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         tags.forEach { t ->
                             Text(

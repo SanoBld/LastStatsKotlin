@@ -99,8 +99,6 @@ import androidx.compose.runtime.collectAsState as collectFlowAsState
 /** True while a slide is drawn for sharing: every animation jumps to its end. */
 internal val LocalYrInstant = staticCompositionLocalOf { false }
 
-/** Height of the room a slide gets in a shared picture, or null on screen. Big drawings fit it instead of the width. */
-internal val LocalYrShareRoom = staticCompositionLocalOf<androidx.compose.ui.unit.Dp?> { null }
 
 /** Text colour of the #1 slides (white on a cover, the theme colour otherwise). */
 internal val LocalYrFg = staticCompositionLocalOf { Color.White }
@@ -485,7 +483,8 @@ internal fun YrCardCover(req: PvReq, full: Boolean, bandHeight: androidx.compose
             FillImage(url, 1600, Modifier.fillMaxSize()) { }
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(0f to Color(0x66000000), 0.5f to Color(0x8C000000), 1f to Color(0xD6000000)),
+                    // Darker than on screen: in a still picture the text must read over any cover
+                    Brush.verticalGradient(0f to Color(0xB3000000), 0.5f to Color(0xA6000000), 1f to Color(0xE0000000)),
                 ),
             )
         }
@@ -584,12 +583,7 @@ internal fun YrShareCard(
                     Spacer(Modifier.height(4.dp))
                     ShareHeader(displayName, tx("yr_intro_h", mapOf("year" to "$year")), c1, c2, 22f)
                     Spacer(Modifier.height(8.dp))
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                        val room = maxHeight
-                        androidx.compose.runtime.CompositionLocalProvider(LocalYrShareRoom provides room) {
-                            com.sanobld.laststats.ui.components.ShareFit(Modifier.fillMaxSize(), fill = true) { slide?.invoke() }
-                        }
-                    }
+                    com.sanobld.laststats.ui.components.ShareFit(Modifier.weight(1f).fillMaxWidth(), fill = true) { slide?.invoke() }
                     Spacer(Modifier.height(8.dp))
                     Box(Modifier.width(332.dp), contentAlignment = Alignment.Center) { ShareMark(markColor) }
                 }

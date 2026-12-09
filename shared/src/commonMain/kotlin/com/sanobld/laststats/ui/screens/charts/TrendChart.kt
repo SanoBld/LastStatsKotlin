@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -115,14 +116,15 @@ fun TrendChart(monthly: Map<String, Int>) {
         sel = null
     }
 
-    Column(Modifier.fillMaxWidth().chartCard(s, s.primaryContainer).padding(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 14.dp)) {
+    Column(Modifier.fillMaxWidth().chartCard(s, s.primaryContainer).padding(if (capture) PaddingValues(0.dp) else PaddingValues(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 14.dp))) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ChipStat(tx("ui_total"), fmtCompact(total), s.primaryContainer, s.onPrimaryContainer)
             ChipStat(tx("ui_avg_mo"), fmtCompact(avg), s.secondaryContainer, s.onSecondaryContainer)
             if (raw.isNotEmpty()) ChipStat(tx("cx_best_month"), labels[bestI], s.tertiaryContainer, s.onTertiaryContainer)
         }
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Buttons only on screen: a shared picture shows the chart, not the controls
+        if (!capture) Spacer(Modifier.height(14.dp))
+        if (!capture) Row(verticalAlignment = Alignment.CenterVertically) {
             M3SegmentedButton(
                 segments = listOf(
                     M3Segment(false, tx("cx_by_month"), Icons.Rounded.BarChart),
