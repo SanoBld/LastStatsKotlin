@@ -24,40 +24,14 @@ class OverviewTopWidgetProvider : OverviewWidgetProvider() {
     override val part = 2
 }
 
-/** Scrobbles of today. */
-class TodayWidgetProvider : CountWidgetProvider() {
-    override val valueKey = "today_scrobbles"
-    override val tinyLayout = R.layout.widget_today_tiny_default
-    override val pillLayout = R.layout.widget_today_pill_default
-    override val fullLayout = R.layout.widget_today_default
-    override fun label(context: Context, username: String) = context.getString(R.string.widget_today_label)
-    override fun refresh(context: Context, done: (Boolean) -> Unit) {
-        WidgetRefresher.refresh(context, TodayWidgetProvider::class.java, today = true, done = done)
-    }
-}
+/** Same class as before (widgets already placed keep working), drawn as a Material card. */
+class TodayWidgetProvider : CardTodayWidgetProvider()
 
-/** Number of days in a row with at least one scrobble. */
-class StreakWidgetProvider : CountWidgetProvider() {
-    override val valueKey = "streak_days"
-    override val tinyLayout = R.layout.widget_streak_tiny_default
-    override val pillLayout = R.layout.widget_streak_pill_default
-    override val fullLayout = R.layout.widget_streak_default
-    override fun label(context: Context, username: String) = context.getString(R.string.widget_streak_label)
-    override fun refresh(context: Context, done: (Boolean) -> Unit) = done(false)
-}
+/** Same class as before (widgets already placed keep working), drawn as a Material card. */
+class StreakWidgetProvider : CardStreakWidgetProvider()
 
-/** Most played artist of the last seven days. */
-class TopArtistWidgetProvider : CountWidgetProvider() {
-    override val valueKey = "top_artist_week"
-    override val tinyLayout = R.layout.widget_top_artist_tiny_default
-    override val pillLayout = R.layout.widget_top_artist_pill_default
-    override val fullLayout = R.layout.widget_top_artist_default
-    override fun label(context: Context, username: String): String {
-        val plays = WidgetStore.data(context).getString("top_artist_plays", "") ?: ""
-        return if (plays.isEmpty()) context.getString(R.string.widget_top_artist_label) else context.getString(R.string.widget_top_artist_plays, plays)
-    }
-    override fun refresh(context: Context, done: (Boolean) -> Unit) = done(false)
-}
+/** Same class as before (widgets already placed keep working), drawn as a Material card. */
+class TopArtistWidgetProvider : CardTopArtistWidgetProvider()
 
 /** Bar chart of the scrobbles of the last seven days, in the same colours as the other widgets. */
 class WeekChartWidgetProvider : AppWidgetProvider() {
@@ -69,7 +43,7 @@ class WeekChartWidgetProvider : AppWidgetProvider() {
     private fun draw(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val data = WidgetStore.data(context)
         val palette = WidgetTheme.resolve(context, data)
-        val days = (data.getString("wk_days", "") ?: "").split(',').mapNotNull { it.toIntOrNull() }.takeLast(7)
+        val days = CardKit.week(data)
         val d = context.resources.displayMetrics.density
         for (id in ids) {
             try {

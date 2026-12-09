@@ -162,6 +162,7 @@ object WidgetRefresher {
                             val todayOld = data.getString("today_scrobbles", "")
                             if (todayOld != n.toString()) changed = true
                             edit.putString("today_scrobbles", n.toString())
+                            edit.putString("heat_day", dayKey)
                             val j = try {
                                 JSONObject(data.getString("heatmap_days", "{}") ?: "{}")
                             } catch (_: Throwable) {
@@ -186,13 +187,14 @@ object WidgetRefresher {
     private fun redrawOthers(context: Context, caller: Class<*>?) {
         try {
             val manager = AppWidgetManager.getInstance(context)
-            for (cls in listOf(
+            for (cls in (listOf(
                 NowPlayingWidgetProvider::class.java, ScrobbleCountWidgetProvider::class.java,
                 LovedCountWidgetProvider::class.java, WeeklyScrobblesWidgetProvider::class.java,
                 RecapWidgetProvider::class.java, HeatmapWidgetProvider::class.java,
                 TodayWidgetProvider::class.java, StreakWidgetProvider::class.java, TopArtistWidgetProvider::class.java,
                 WeekChartWidgetProvider::class.java, OverviewPlaysWidgetProvider::class.java, OverviewTopWidgetProvider::class.java,
-            )) {
+                OverviewWidgetProvider::class.java,
+            ) + CardWidgets.all).distinct()) {
                 if (cls == caller) continue
                 val ids = manager.getAppWidgetIds(ComponentName(context, cls))
                 if (ids.isEmpty()) continue

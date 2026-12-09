@@ -360,7 +360,8 @@
 
         <receiver
             android:name=".system.widgets.ScrobbleCountWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_scrobbles">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -370,7 +371,8 @@
         </receiver>
         <receiver
             android:name=".system.widgets.NowPlayingWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_now_playing">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -380,7 +382,8 @@
         </receiver>
         <receiver
             android:name=".system.widgets.LovedCountWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_loved">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -390,7 +393,8 @@
         </receiver>
         <receiver
             android:name=".system.widgets.WeeklyScrobblesWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_weekly">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -400,7 +404,8 @@
         </receiver>
         <receiver
             android:name=".system.widgets.OverviewPlaysWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_overview_plays">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -410,7 +415,8 @@
         </receiver>
         <receiver
             android:name=".system.widgets.OverviewTopWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_overview_top">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -420,7 +426,8 @@
         </receiver>
         <receiver
             android:name=".system.widgets.TodayWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_today">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -430,7 +437,8 @@
         </receiver>
         <receiver
             android:name=".system.widgets.StreakWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_streak">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -440,7 +448,8 @@
         </receiver>
         <receiver
             android:name=".system.widgets.TopArtistWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_top_artist">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -450,7 +459,8 @@
         </receiver>
         <receiver
             android:name=".system.widgets.WeekChartWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_week_chart">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -460,7 +470,8 @@
         </receiver>
         <receiver
             android:name=".system.widgets.RecapWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_recap">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -470,7 +481,8 @@
         </receiver>
         <receiver
             android:name=".system.widgets.HeatmapWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_heatmap">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -480,13 +492,48 @@
         </receiver>
         <receiver
             android:name=".system.widgets.OverviewWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label_overview">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/overview_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".system.widgets.CardCountersWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label_counters">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_counters_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".system.widgets.CardNowPlayingWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label_now_card">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_now_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".system.widgets.CardCalendarWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label_calendar_card">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/card_calendar_widget_info" />
         </receiver>
 
         <receiver

@@ -36,6 +36,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -52,6 +54,7 @@ import com.sanobld.laststats.ui.components.M3CookieBadge
 import com.sanobld.laststats.ui.components.M3PressCard
 import com.sanobld.laststats.ui.theme.ImageShape
 import com.sanobld.laststats.ui.theme.m3Clickable
+import com.sanobld.laststats.ui.theme.toShape
 
 /**
  * What the sign-in screen shows when nobody is signed in (and not when an account is added
@@ -122,87 +125,94 @@ internal fun SetupHero(big: Boolean) {
 }
 
 /**
- * A still preview of what the app shows, drawn with the app's own colours and shapes:
- * plays with a bar chart, top artists in Material shapes, the listening calendar.
+ * The visual of the sign-in screen, tied to what really happens here: the real logo in a Material
+ * cookie that turns slowly, and the two services one can connect (ListenBrainz and Last.fm) floating
+ * beside it, linked to it by a dotted line. No made-up numbers.
  */
 @Composable
-internal fun SetupShowcase(modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 228.dp) {
+internal fun SetupArt(modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 220.dp) {
     val s = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Plays of the year with monthly bars
-        Column(
-            Modifier.weight(1.1f).fillMaxHeight().clip(RoundedCornerShape(32.dp)).background(s.primary).padding(18.dp),
-        ) {
-            com.sanobld.laststats.ui.components.AppMark(26.dp, tint = s.onPrimary)
-            Spacer(Modifier.height(10.dp))
-            Text(tx("su_demo_plays"), style = MaterialTheme.typography.labelLarge, color = s.onPrimary.copy(alpha = 0.8f))
-            Text("24 815", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = s.onPrimary)
-            Spacer(Modifier.weight(1f))
-            val bar = s.onPrimary
-            val heights = floatArrayOf(0.35f, 0.5f, 0.42f, 0.7f, 0.55f, 0.8f, 0.62f, 1f, 0.74f, 0.58f, 0.86f, 0.66f)
-            Canvas(Modifier.fillMaxWidth().height(64.dp)) {
-                val gap = 4.dp.toPx()
-                val w = (size.width - gap * (heights.size - 1)) / heights.size
-                heights.forEachIndexed { i, h ->
-                    val bh = size.height * h
-                    drawRoundRect(
-                        color = bar.copy(alpha = if (i == 7) 1f else 0.45f),
-                        topLeft = Offset(i * (w + gap), size.height - bh),
-                        size = Size(w, bh),
-                        cornerRadius = CornerRadius(w / 2f, w / 2f),
-                    )
-                }
+    val loop = com.sanobld.laststats.ui.theme.rememberLoop(24_000)
+    val bob = com.sanobld.laststats.ui.theme.rememberLoop(4_200)
+    val cookie = androidx.compose.runtime.remember { com.sanobld.laststats.ui.theme.MaterialShapes.Cookie12.toShape() }
+    val burst = androidx.compose.runtime.remember { com.sanobld.laststats.ui.theme.MaterialShapes.SoftBurst.toShape() }
+    val small = androidx.compose.runtime.remember {
+        listOf(
+            com.sanobld.laststats.ui.theme.MaterialShapes.Clover4.toShape(),
+            com.sanobld.laststats.ui.theme.MaterialShapes.Sunny.toShape(),
+            com.sanobld.laststats.ui.theme.MaterialShapes.Pentagon.toShape(),
+        )
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(36.dp)).background(s.surfaceContainerLow),
+        contentAlignment = Alignment.Center,
+    ) {
+        val w = maxWidth
+        val logoBox = minOf(height * 0.78f, w * 0.46f)
+        val side = (w - logoBox) / 2f
+        val wave = kotlin.math.sin(bob.value * 2f * kotlin.math.PI.toFloat())
+        // Soft burst far behind, turning the other way
+        Box(
+            Modifier.size(logoBox * 1.55f)
+                .graphicsLayer { rotationZ = -loop.value * 360f }
+                .clip(burst)
+                .background(s.primary.copy(alpha = 0.07f)),
+        )
+        // Dotted links between the services and the logo
+        val line = s.outline.copy(alpha = 0.55f)
+        Canvas(Modifier.fillMaxSize()) {
+            val cy = size.height / 2f
+            val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 6.dp.toPx()))
+            val x1 = side.toPx() * 0.5f + 26.dp.toPx()
+            val x2 = size.width / 2f - logoBox.toPx() / 2f
+            drawLine(line, Offset(x1, cy + wave * 4.dp.toPx()), Offset(x2, cy), strokeWidth = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, pathEffect = dash)
+            val x3 = size.width / 2f + logoBox.toPx() / 2f
+            val x4 = size.width - side.toPx() * 0.5f - 26.dp.toPx()
+            drawLine(line, Offset(x3, cy), Offset(x4, cy - wave * 4.dp.toPx()), strokeWidth = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, pathEffect = dash)
+        }
+        // The logo in its cookie
+        Box(Modifier.size(logoBox), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer { rotationZ = loop.value * 360f }
+                    .clip(cookie)
+                    .background(s.primaryContainer),
+            )
+            com.sanobld.laststats.ui.components.AppMark(logoBox * 0.62f)
+            // Three small shapes around it
+            val colors = listOf(s.tertiary, s.secondary, s.primary)
+            for (i in 0 until 3) {
+                val a = (loop.value * 360f * 2f + i * 120f) * (kotlin.math.PI.toFloat() / 180f)
+                Box(
+                    Modifier.size(if (i == 0) 16.dp else 12.dp)
+                        .graphicsLayer {
+                            val r = logoBox.toPx() * 0.56f
+                            translationX = kotlin.math.cos(a) * r
+                            translationY = kotlin.math.sin(a) * r
+                            rotationZ = loop.value * 720f
+                        }
+                        .clip(small[i])
+                        .background(colors[i]),
+                )
             }
         }
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Top artists, each in a Material shape
-            Column(
-                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(s.tertiaryContainer).padding(14.dp),
-            ) {
-                Text(tx("su_demo_top"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = s.onTertiaryContainer)
-                Spacer(Modifier.weight(1f))
-                Box(Modifier.fillMaxWidth().height(44.dp)) {
-                    val colors = listOf(s.tertiary, s.primary, s.secondary)
-                    val shapes = listOf(0, 6, 4)
-                    for (i in 0 until 3) {
-                        Box(
-                            Modifier.offset(x = (i * 30).dp).size(44.dp).clip(ImageShape(shapes[i])).background(colors[i]),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("${i + 1}", fontWeight = FontWeight.ExtraBold, color = s.surface, fontSize = 16.sp)
-                        }
-                    }
-                }
+        // The two services
+        Box(Modifier.align(Alignment.CenterStart).padding(start = (side * 0.5f - 26.dp).coerceAtLeast(8.dp))
+            .graphicsLayer { translationY = wave * 4.dp.toPx() }) {
+            M3CookieBadge(color = s.secondaryContainer, size = 52.dp) {
+                BrandIcon("listenbrainz", Icons.Rounded.GraphicEq, size = 26.dp, color = s.onSecondaryContainer)
             }
-            // Listening calendar
-            Column(
-                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(s.secondaryContainer).padding(14.dp),
-            ) {
-                Text(tx("su_demo_calendar"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = s.onSecondaryContainer)
-                Spacer(Modifier.weight(1f))
-                val dot = s.secondary
-                Canvas(Modifier.fillMaxWidth().height(40.dp)) {
-                    val rows = 4
-                    val cols = 10
-                    val gap = 3.dp.toPx()
-                    val cell = minOf((size.width - gap * (cols - 1)) / cols, (size.height - gap * (rows - 1)) / rows)
-                    for (r in 0 until rows) for (c in 0 until cols) {
-                        // Fixed pattern: looks like a real month of listening
-                        val v = ((r * 7 + c * 3 + (r * c) % 5) % 6) / 5f
-                        drawRoundRect(
-                            color = dot.copy(alpha = 0.15f + 0.85f * v),
-                            topLeft = Offset(c * (cell + gap), r * (cell + gap)),
-                            size = Size(cell, cell),
-                            cornerRadius = CornerRadius(cell / 3f, cell / 3f),
-                        )
-                    }
-                }
+        }
+        Box(Modifier.align(Alignment.CenterEnd).padding(end = (side * 0.5f - 26.dp).coerceAtLeast(8.dp))
+            .graphicsLayer { translationY = -wave * 4.dp.toPx() }) {
+            M3CookieBadge(color = s.tertiaryContainer, size = 52.dp) {
+                BrandIcon("lastfm", Icons.Rounded.GraphicEq, size = 26.dp, color = s.onTertiaryContainer)
             }
         }
     }
 }
 
-/** Small pills under the preview: what else the app does. */
+/** Small pills under the visual: what the app does. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FeaturePills(modifier: Modifier = Modifier) {

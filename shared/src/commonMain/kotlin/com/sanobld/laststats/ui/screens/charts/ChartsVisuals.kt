@@ -52,6 +52,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -140,10 +142,11 @@ fun ClockChart(data: Map<Int, Int>) {
             },
         ) {
             val c = center
-            val outer = min(size.width, size.height) / 2f - 22f
-            val r0 = outer * 0.44f
+            // Every gap in dp: raw pixels made the labels collide on dense screens
+            val outer = min(size.width, size.height) / 2f - 20.dp.toPx()
+            val r0 = outer * 0.46f
             val maxV = data.values.maxOrNull() ?: 0
-            drawCircle(s.outlineVariant.copy(alpha = 0.4f), r0 - 8f, c, style = Stroke(1.5f))
+            drawCircle(s.outlineVariant.copy(alpha = 0.4f), r0 - 4.dp.toPx(), c, style = Stroke(1.dp.toPx()))
             val bw = (2f * PI.toFloat() * r0 / 24f) * 0.62f
             for (h in 0 until 24) {
                 val ratio = if (maxV > 0) (data[h] ?: 0).toFloat() / maxV else 0f
@@ -156,10 +159,22 @@ fun ClockChart(data: Map<Int, Int>) {
             }
             for (h in listOf(0, 6, 12, 18)) {
                 val ang = -PI.toFloat() / 2f + h / 24f * 2f * PI.toFloat()
-                paintText(m, hh(h), c + Offset(cos(ang), sin(ang)) * (outer + 14f), s.onSurfaceVariant, 10f)
+                paintText(m, hh(h), c + Offset(cos(ang), sin(ang)) * (outer + 10.dp.toPx()), s.onSurfaceVariant, 10f)
             }
-            paintText(m, "${hh(cur)}h", c, s.onSurface, 24f, FontWeight.Black)
-            paintText(m, sub, c + Offset(0f, 22f), s.onSurfaceVariant, 10f)
+            // Hour and caption stacked from their real measured heights, centred together, kept inside the inner ring
+            val inner = (r0 - 6.dp.toPx()) * 2f
+            var big = 24f
+            var bigM = m.measure("${hh(cur)}h", TextStyle(fontSize = big.sp, fontWeight = FontWeight.Black))
+            while (bigM.size.width > inner * 0.8f && big > 12f) {
+                big -= 1f
+                bigM = m.measure("${hh(cur)}h", TextStyle(fontSize = big.sp, fontWeight = FontWeight.Black))
+            }
+            val subM = m.measure(sub, TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold), constraints = androidx.compose.ui.unit.Constraints(maxWidth = inner.toInt().coerceAtLeast(1)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            val gapY = 2.dp.toPx()
+            val totalH = bigM.size.height + gapY + subM.size.height
+            val top = c.y - totalH / 2f
+            paintText(m, "${hh(cur)}h", Offset(c.x, top + bigM.size.height / 2f), s.onSurface, big, FontWeight.Black)
+            drawText(subM, color = s.onSurfaceVariant, topLeft = Offset(c.x - subM.size.width / 2f, top + bigM.size.height + gapY))
         }
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

@@ -95,6 +95,7 @@ internal fun buildYearSlides(
     friends: YearFriends?,
     twinTrack: RankedEntry?,
     summary: @Composable ColumnScope.() -> Unit,
+    blend: (@Composable () -> Unit)? = null,
 ): List<YrSlideDef> {
     if (d.total == 0) return emptyList()
     val out = ArrayList<YrSlideDef>()
@@ -704,6 +705,10 @@ internal fun buildYearSlides(
             }
         }
     }
+
+    // 10. Compare with a friend (Blend style): pick someone, their whole year is downloaded and compared.
+    // Played with (buttons, list, text field): taps do not change the slide.
+    if (blend != null) add(interactive = true, noBg = true) { blend() }
 
     // 11. Summary and share
     if (d.tracks.isNotEmpty()) cur = PvReq.of("tracks", d.tracks.first())

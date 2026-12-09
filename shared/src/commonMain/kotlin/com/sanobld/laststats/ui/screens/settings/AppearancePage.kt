@@ -463,8 +463,15 @@ fun AppearancePage(nav: NavController) {
         if (SystemHost.widgets.supported) {
             SettingsSection(tx("ui_android_widgets")) {
                 row {
+                    SettingActionRow(
+                        Icons.Rounded.Widgets, tx("wg_title"),
+                        subtitle = tx("wg_row_s"),
+                        onClick = { nav.push("widget_gallery") { n -> WidgetGalleryPage(n) } },
+                    )
+                }
+                row {
                     SettingSwitchRow(
-                        Icons.Rounded.Widgets, tx("ui_colored_widgets"), widgetTint,
+                        Icons.Rounded.Palette, tx("ui_colored_widgets"), widgetTint,
                         { v ->
                             settings.put(Prefs.widgetTint, v)
                             scope.launch { WidgetService.updateAll() }

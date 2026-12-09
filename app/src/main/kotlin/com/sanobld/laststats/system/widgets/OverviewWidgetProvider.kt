@@ -69,6 +69,10 @@ open class OverviewWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    /** The picture of this widget at [wDp] x [hDp], for the gallery of the app. */
+    internal fun renderFor(context: Context, data: android.content.SharedPreferences, p: WidgetPalette, wDp: Int, hDp: Int): Bitmap =
+        render(context, data, p, wDp, hDp, context.resources.displayMetrics.density)
+
     // ── Drawing ──────────────────────────────────────────────────────────────
 
     private fun blend(base: Int, over: Int, r: Float) = Color.rgb(

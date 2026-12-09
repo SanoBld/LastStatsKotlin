@@ -2,6 +2,8 @@ package com.sanobld.laststats.ui.screens.dashboard
 
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -390,9 +392,52 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
         )
     }
     val topInset = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    Box(Modifier.fillMaxWidth().height(176.dp + topInset)) {
-        HeaderBackground(headerUrl, state.nowPlaying)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)))))
+    // The picture melts into the page below it (a soft fade instead of a hard edge).
+    // With "no animation" chosen in the settings every effect is off: the old straight edge comes back.
+    val melt = !com.sanobld.laststats.ui.theme.LocalNoAnimations.current
+    val fadeH = if (melt) 64.dp else 0.dp
+    val overlap = if (melt) 24.dp else 0.dp
+    Box(
+        Modifier.fillMaxWidth()
+            .layout { m, c ->
+                // The first section starts over the end of the fade, so the fade is not empty space
+                val pl = m.measure(c)
+                layout(pl.width, (pl.height - overlap.roundToPx()).coerceAtLeast(0)) { pl.place(0, 0) }
+            }
+            .height(176.dp + topInset + fadeH),
+    ) {
+        Box(
+            Modifier.fillMaxSize()
+                .then(
+                    if (!melt) Modifier else Modifier
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            val solid = ((size.height - fadeH.toPx()) / size.height).coerceIn(0f, 1f)
+                            drawRect(
+                                Brush.verticalGradient(
+                                    0f to Color.Black,
+                                    solid to Color.Black,
+                                    (solid + (1f - solid) * 0.55f) to Color.Black.copy(alpha = 0.35f),
+                                    1f to Color.Transparent,
+                                ),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                            )
+                        },
+                ),
+        ) {
+            HeaderBackground(headerUrl, state.nowPlaying)
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        (if (melt) 0.72f else 1f) to Color.Black.copy(alpha = 0.72f),
+                        1f to Color.Black.copy(alpha = 0.72f),
+                    ),
+                ),
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(176.dp + topInset)) {
         if (yearRecapSeason()) {
             // Bubble that pops in with a bounce (Metrolist style) from January 1st, midnight
             val pop = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -465,6 +510,7 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
                         modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).background(scheme.primary.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 3.dp))
                 }
             }
+        }
         }
     }
 }

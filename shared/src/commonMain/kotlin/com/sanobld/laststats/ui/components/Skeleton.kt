@@ -446,10 +446,17 @@ fun M3Refresh(
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    val haptic = com.sanobld.laststats.core.rememberHaptics()
+    // A tick when the pull passes the point where letting go refreshes (and back), like the system lists
+    val armed by remember { androidx.compose.runtime.derivedStateOf { state.distanceFraction >= 1f } }
+    androidx.compose.runtime.LaunchedEffect(armed) {
+        if (armed && !refreshing) haptic(com.sanobld.laststats.core.M3Haptic.Selection)
+    }
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
             if (!refreshing) {
+                haptic(com.sanobld.laststats.core.M3Haptic.Medium)
                 // Pulled: download fresh data instead of the cached answers
                 com.sanobld.laststats.data.remote.LfmCache.refreshNow()
                 refreshing = true

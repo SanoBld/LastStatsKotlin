@@ -152,6 +152,7 @@ import com.sanobld.laststats.ui.theme.AccentSwatches
 import com.sanobld.laststats.ui.theme.ImageShape
 import com.sanobld.laststats.ui.theme.ImageShapeCount
 import com.sanobld.laststats.ui.theme.LocalReducedMotion
+import com.sanobld.laststats.ui.theme.toShape
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -1444,51 +1445,174 @@ private fun UserTile(user: Friend, selected: Boolean, service: LastFmService?, o
 }
 
 /**
- * End of the tour: the four Google theme logos take turns, then the one of the app colours
- * settles with a little bounce under "Welcome to LastStats". About two seconds.
+ * End of the tour, about 2.6 s. A Material shape grows and morphs (soft burst to cookie) behind the real
+ * logo, which lands with a bounce and a firm vibration; two rings ripple out, four small Material shapes
+ * settle around it, then "Welcome to LastStats" rises word by word with the name of the account under it.
+ * To leave, the shape swells to fill the screen and everything melts into the app.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WelcomeSplash(onDone: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val finalKey = com.sanobld.laststats.ui.components.logoKeyFor(scheme.primary)
-    val order = com.sanobld.laststats.ui.components.GoogleLogoKeys.filter { it != finalKey } + finalKey
-    var index by remember { mutableStateOf(0) }
-    val scale = remember { Animatable(0.4f) }
-    val textIn = remember { Animatable(0f) }
-    // Every logo is read before the show starts, so none blinks in
-    for (k in order) com.sanobld.laststats.ui.components.rememberLogo(k)
+    val haptic = com.sanobld.laststats.core.rememberHaptics()
+    val settings = AppContainer.instance.settings
+    val who = remember { settings.get(Prefs.displayName).trim().ifEmpty { settings.get(Prefs.username) } }
+    val logoKey = com.sanobld.laststats.ui.components.logoKeyFor(scheme.primary)
+    // Read before the show starts, so the logo never blinks in
+    val logo = com.sanobld.laststats.ui.components.rememberLogo(logoKey)
+
+    val grow = remember { Animatable(0f) } // backdrop shape size
+    val morph = remember { Animatable(0f) } // soft burst -> cookie
+    val mark = remember { Animatable(0f) } // logo
+    val ring = remember { Animatable(0f) } // ripples
+    val orbit = remember { Animatable(0f) } // small shapes
+    val words = remember { Animatable(0f) } // title, word after word
+    val sub = remember { Animatable(0f) } // name under the title
+    val leave = remember { Animatable(0f) } // exit
+    val spin = com.sanobld.laststats.ui.theme.rememberLoop(9000)
+
+    val title = tx("onb_welcome")
+    val parts = remember(title) { title.split(' ').filter { it.isNotEmpty() } }
+
+    val logoNow = androidx.compose.runtime.rememberUpdatedState(logo)
     LaunchedEffect(Unit) {
-        launch { scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 260f)) }
-        for (i in order.indices) {
-            index = i
-            delay(170)
+        // Waits a little for the logo picture, never for ever
+        var waited = 0
+        while (logoNow.value == null && waited < 900) {
+            delay(30)
+            waited += 30
         }
-        launch { textIn.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) }
-        scale.animateTo(1.12f, tween(140))
-        scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 300f))
+        launch { grow.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 180f)) }
+        launch { morph.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+        delay(260)
+        launch { mark.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 320f)) }
+        delay(120)
+        haptic(com.sanobld.laststats.core.M3Haptic.Medium)
+        launch { ring.animateTo(1f, tween(1100, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
+        launch { orbit.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 90f)) }
+        delay(240)
+        launch { words.animateTo(1f, tween(260 + 120 * parts.size, easing = FastOutSlowInEasing)) }
+        delay(160L + 90L * parts.size)
+        launch { sub.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) }
         delay(900)
+        haptic(com.sanobld.laststats.core.M3Haptic.Light)
+        leave.animateTo(1f, tween(520, easing = androidx.compose.animation.core.FastOutLinearInEasing))
         onDone()
     }
-    Box(Modifier.fillMaxSize().background(scheme.surface), contentAlignment = Alignment.Center) {
+
+    val burst = remember { androidx.graphics.shapes.Morph(com.sanobld.laststats.ui.theme.MaterialShapes.SoftBurst, com.sanobld.laststats.ui.theme.MaterialShapes.Cookie12) }
+    val smallShapes = remember {
+        listOf(
+            com.sanobld.laststats.ui.theme.MaterialShapes.Clover4.toShape(),
+            com.sanobld.laststats.ui.theme.MaterialShapes.Sunny.toShape(),
+            com.sanobld.laststats.ui.theme.MaterialShapes.Pentagon.toShape(),
+            com.sanobld.laststats.ui.theme.MaterialShapes.Flower.toShape(),
+        )
+    }
+    val smallColors = listOf(scheme.tertiary, scheme.secondary, scheme.primary, scheme.tertiaryContainer)
+
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxSize().background(scheme.surface),
+        contentAlignment = Alignment.Center,
+    ) {
+        val diag = kotlin.math.sqrt(maxWidth.value * maxWidth.value + maxHeight.value * maxHeight.value)
+        val base = 200.dp
+        val exit = leave.value
+        // Filling the screen on exit: the shape grows past the corners
+        val fill = 1f + exit * (diag / base.value * 1.25f)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(160.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
-                AnimatedContent(
-                    targetState = order[index],
-                    transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) },
-                    label = "welcomeLogo",
-                ) { k -> com.sanobld.laststats.ui.components.AppMark(160.dp, key = k) }
+            Box(Modifier.size(260.dp), contentAlignment = Alignment.Center) {
+                // Backdrop shape: on exit it swells past the corners of the screen, in the page colour
+                Box(
+                    Modifier.size(base)
+                        .graphicsLayer {
+                            val g = grow.value * fill
+                            scaleX = g
+                            scaleY = g
+                            rotationZ = spin.value * 360f * 0.35f
+                        }
+                        .clip(com.sanobld.laststats.ui.theme.MorphShape(burst, morph.value.coerceIn(0f, 1f)))
+                        .background(androidx.compose.ui.graphics.lerp(scheme.primaryContainer, scheme.surface, ((exit - 0.45f) / 0.55f).coerceIn(0f, 1f))),
+                )
+                // Ripples
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val r = ring.value
+                    if (r > 0f && r < 1f) {
+                        for (k in 0 until 2) {
+                            val t = (r - k * 0.22f).coerceIn(0f, 1f)
+                            if (t <= 0f) continue
+                            drawCircle(
+                                scheme.primary.copy(alpha = (1f - t) * 0.45f * (1f - exit)),
+                                radius = size.minDimension / 2f * (0.42f + 0.58f * t),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = (6f - 4f * t) * density),
+                            )
+                        }
+                    }
+                }
+                // Small shapes settling around the logo
+                for (i in 0 until 4) {
+                    val o = orbit.value
+                    val ang = (-60f + i * 90f + (1f - o) * 140f + spin.value * 360f * 0.15f) * (kotlin.math.PI.toFloat() / 180f)
+                    val dist = 112f + (1f - o) * 140f
+                    Box(
+                        Modifier.size(if (i % 2 == 0) 22.dp else 16.dp)
+                            .graphicsLayer {
+                                translationX = kotlin.math.cos(ang) * dist * density
+                                translationY = kotlin.math.sin(ang) * dist * density
+                                alpha = o.coerceIn(0f, 1f) * (1f - exit)
+                                rotationZ = spin.value * 360f * (if (i % 2 == 0) 1f else -1f)
+                                scaleX = o
+                                scaleY = o
+                            }
+                            .clip(smallShapes[i])
+                            .background(smallColors[i]),
+                    )
+                }
+                // The real logo: lands with a bounce
+                Box(
+                    Modifier.graphicsLayer {
+                        val m = mark.value
+                        scaleX = m * (1f - 0.3f * exit)
+                        scaleY = m * (1f - 0.3f * exit)
+                        alpha = (m * 1.4f).coerceIn(0f, 1f) * (1f - exit)
+                        rotationZ = (1f - m) * -30f
+                    },
+                ) { com.sanobld.laststats.ui.components.AppMark(132.dp, key = logoKey) }
             }
-            Spacer(Modifier.height(24.dp))
-            Text(
-                tx("onb_welcome"),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.graphicsLayer {
-                    alpha = textIn.value
-                    translationY = (1f - textIn.value) * 16.dp.toPx()
-                },
-            )
+            Spacer(Modifier.height(8.dp))
+            // Title: each word rises on its own
+            FlowRow(horizontalArrangement = Arrangement.Center, modifier = Modifier.padding(horizontal = 28.dp)) {
+                parts.forEachIndexed { i, w ->
+                    val start = i.toFloat() / (parts.size + 1)
+                    val t = ((words.value - start) / (1f - start).coerceAtLeast(0.01f) * 1.6f).coerceIn(0f, 1f)
+                    val last = i == parts.lastIndex
+                    Text(
+                        w + if (last) "" else " ",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = if (last) FontWeight.Black else FontWeight.ExtraBold,
+                        color = if (last) scheme.primary else scheme.onSurface,
+                        modifier = Modifier.graphicsLayer {
+                            alpha = t * (1f - exit)
+                            translationY = (1f - t) * 22.dp.toPx() - exit * 12.dp.toPx()
+                        },
+                    )
+                }
+            }
+            if (who.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier.graphicsLayer {
+                        alpha = sub.value * (1f - exit)
+                        translationY = (1f - sub.value) * 10.dp.toPx()
+                        scaleX = 0.9f + 0.1f * sub.value
+                        scaleY = 0.9f + 0.1f * sub.value
+                    }.clip(CircleShape).background(scheme.secondaryContainer).padding(horizontal = 14.dp, vertical = 6.dp),
+                ) {
+                    Text("@$who", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = scheme.onSecondaryContainer)
+                }
+            }
+            // Keeps the logo block near the middle of the screen
+            Spacer(Modifier.height(48.dp))
         }
     }
 }

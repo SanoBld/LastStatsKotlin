@@ -122,6 +122,9 @@ object WidgetService {
             data["updated_at"] = t.toString()
             host.save(data)
             host.update(WidgetNames.all)
+            // Calendar, streak and today come from the history on the device too, so these widgets have
+            // their data even when the calendar of the dashboard is hidden
+            localDays()?.let { pushHeatmap(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -177,6 +180,26 @@ object WidgetService {
         throw e
     } catch (_: Exception) {
         emptyMap()
+    }
+
+    /** Daily plays of the last 53 weeks from the saved history, or null when there is none yet. */
+    private suspend fun localDays(): Map<String, Int>? = try {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val store = com.sanobld.laststats.data.local.ScrobblesStore
+            if (store.getMeta() == null) return@withContext null
+            val tz = TimeZone.currentSystemDefault()
+            val now = Clock.System.now().epochSeconds
+            val out = HashMap<String, Int>()
+            for (r in store.recordsBetween(now - 371L * 86_400L, now + 1)) {
+                val k = kotlinx.datetime.Instant.fromEpochSeconds(r.ts).toLocalDateTime(tz).date.toString()
+                out[k] = (out[k] ?: 0) + 1
+            }
+            out.ifEmpty { null }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private suspend fun resolveArt(track: String, artist: String): String = try {
@@ -270,7 +293,7 @@ object WidgetService {
                     "is_playing" to playing,
                 ),
             )
-            host.update(listOf(WidgetNames.NOW_PLAYING, WidgetNames.RECAP))
+            host.update(listOf(WidgetNames.NOW_PLAYING, WidgetNames.RECAP, WidgetNames.CARD_NOW))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -282,7 +305,7 @@ object WidgetService {
     fun pushHeatmap(days: Map<String, Int>) {
         if (!host.supported || days.isEmpty()) return
         try {
-            val sig = "${days.size}|${days.values.sum()}"
+            val sig = "${days.size}|${days.values.sum()}|${Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date}"
             if (sig == lastHeat) return
             lastHeat = sig
             val json = days.entries.joinToString(prefix = "{", postfix = "}", separator = ",") { "\"${it.key}\":${it.value}" }
@@ -306,9 +329,15 @@ object WidgetService {
                     "today_scrobbles" to (days[today.toString()] ?: 0).toString(),
                     "wk_days" to week.joinToString(","),
                     "streak_days" to streak.toString(),
+                    "heat_day" to today.toString(),
                 ),
             )
-            host.update(listOf(WidgetNames.HEATMAP, WidgetNames.OVERVIEW, WidgetNames.TODAY, WidgetNames.STREAK, WidgetNames.WEEK_CHART, WidgetNames.OV_PLAYS, WidgetNames.OV_TOP))
+            host.update(
+                listOf(
+                    WidgetNames.HEATMAP, WidgetNames.OVERVIEW, WidgetNames.TODAY, WidgetNames.STREAK, WidgetNames.WEEK_CHART,
+                    WidgetNames.OV_PLAYS, WidgetNames.OV_TOP, WidgetNames.CARD_CALENDAR, WidgetNames.CARD_COUNTERS,
+                ),
+            )
         } catch (_: Exception) {
         }
     }

@@ -812,7 +812,7 @@ fun SetupScreen(home: SetupHome? = null) {
                             }
                             Spacer(Modifier.height(28.dp))
                             Column(stage(0.25f, 0.7f, 28.dp)) {
-                                SetupShowcase(height = 264.dp)
+                                SetupArt(height = 260.dp)
                                 Spacer(Modifier.height(14.dp))
                                 FeaturePills()
                             }
@@ -862,7 +862,7 @@ fun SetupScreen(home: SetupHome? = null) {
                             }
                             Spacer(Modifier.height(22.dp))
                             Column(stage(0.25f, 0.7f, 28.dp)) {
-                                SetupShowcase()
+                                SetupArt()
                                 Spacer(Modifier.height(12.dp))
                                 FeaturePills()
                             }

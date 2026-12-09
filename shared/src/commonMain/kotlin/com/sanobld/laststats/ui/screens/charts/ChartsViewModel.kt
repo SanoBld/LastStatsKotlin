@@ -88,6 +88,7 @@ class ChartsViewModel(private val service: LastFmService, private val scope: Cor
     private val yearCache = HashMap<Int, YearData>()
     private var yearJob: Job? = null
     private var progressJob: Job? = null
+    private var historyJob: Job? = null
 
     fun start() {
         _state.update { it.copy(availableYears = listOf(thisYear)) }
@@ -95,11 +96,30 @@ class ChartsViewModel(private val service: LastFmService, private val scope: Cor
         progressJob = scope.launch {
             ScrobblesRepository.progress.collect { p -> onProgress(p) }
         }
+        // New scrobbles saved on the device (sync in the background): the charts take them in silently,
+        // with no loading state, instead of fetching everything again.
+        historyJob?.cancel()
+        historyJob = scope.launch {
+            var last = ScrobblesStore.revision.value
+            ScrobblesStore.revision.collect { rev ->
+                if (rev == last) return@collect
+                last = rev
+                kotlinx.coroutines.delay(1_200) // a sync writes in bursts: wait for it to settle
+                if (ScrobblesStore.revision.value != rev) return@collect
+                refreshYears()
+                val year = _state.value.selectedYear
+                if (year == 0 || year == thisYear || !ScrobblesStore.isYearComplete(year)) {
+                    yearCache.remove(year)
+                    if (ScrobblesStore.getRecords(year) != null || year == 0) loadYearData(year)
+                }
+            }
+        }
         load()
     }
 
     fun stop() {
         progressJob?.cancel()
+        historyJob?.cancel()
         yearJob?.cancel()
     }
 
@@ -112,8 +132,8 @@ class ChartsViewModel(private val service: LastFmService, private val scope: Cor
             yearCache.remove(s.selectedYear)
             loadYearData(s.selectedYear)
         }
-        if (!p.isLoading && _state.value.yearDataLoading && !ScrobblesStore.isYearCached(s.selectedYear) && s.selectedYear != 0) {
-            _state.update { it.copy(yearDataLoading = false) }
+        if (!p.isLoading && (_state.value.yearDataLoading || _state.value.calendarLoading) && !ScrobblesStore.isYearCached(s.selectedYear) && s.selectedYear != 0) {
+            _state.update { it.copy(yearDataLoading = false, calendarLoading = false) }
         }
     }
 
@@ -182,9 +202,11 @@ class ChartsViewModel(private val service: LastFmService, private val scope: Cor
     /** Called by the year chips. 0 is all time. */
     fun selectYear(year: Int) {
         if (year == _state.value.selectedYear) return
+        // A year already on the device is drawn at once: no loading state, so no flash
+        val local = year == 0 || yearCache.containsKey(year) || ScrobblesStore.getRecords(year) != null
         _state.update {
             it.copy(
-                selectedYear = year, yearDataLoading = true, hourlyLoading = true, calendarLoading = year != 0,
+                selectedYear = year, yearDataLoading = !local, hourlyLoading = !local, calendarLoading = !local && year != 0,
                 hasFullYearData = if (year == 0) ScrobblesStore.getCachedYears().isNotEmpty() else ScrobblesStore.isYearCached(year),
             )
         }
@@ -211,11 +233,7 @@ class ChartsViewModel(private val service: LastFmService, private val scope: Cor
             apply(cached)
             return
         }
-        var records = ScrobblesStore.getRecords(year)
-        if (records == null && ScrobblesStore.isYearCached(year)) {
-            runCatching { ScrobblesRepository.loadAll(service) }
-            records = ScrobblesStore.getRecords(year)
-        }
+        val records = ScrobblesStore.getRecords(year)
         if (records != null) {
             val data = withContext(Dispatchers.Default) {
                 val known = LibraryMerge.knownSync(service.username)
@@ -242,7 +260,9 @@ class ChartsViewModel(private val service: LastFmService, private val scope: Cor
             apply(data)
             return
         }
-        _state.update { it.copy(topArtistsYear = emptyList(), topAlbumsYear = emptyList(), yearDataLoading = ScrobblesRepository.progress.value.isLoading) }
+        // No history on the device for this year (yet): the recent plays from the network fill in, and the
+        // page never waits for the full download to finish.
+        _state.update { it.copy(topArtistsYear = emptyList(), topAlbumsYear = emptyList(), yearDataLoading = false) }
         coroutineScope {
             listOf(
                 async { loadMonthlyFallback(year) },
@@ -332,7 +352,15 @@ class ChartsViewModel(private val service: LastFmService, private val scope: Cor
             _state.update { it.copy(calendarLoading = false) }
             return
         }
-        _state.update { it.copy(calendarLoading = true) }
+        // Last result kept on the device: shown at once, then refreshed behind
+        val cacheKey = "charts_cal_fallback_${service.username.lowercase()}"
+        val cached = com.sanobld.laststats.data.local.DataCache.getSync(cacheKey)
+            ?.let { el -> (el as? kotlinx.serialization.json.JsonObject)?.mapValues { (it.value as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: 0 } }
+        if (!cached.isNullOrEmpty()) {
+            _state.update { if (it.calendar.isNullOrEmpty()) it.copy(calendar = cached, calendarLoading = false) else it.copy(calendarLoading = false) }
+        } else {
+            _state.update { it.copy(calendarLoading = true) }
+        }
         try {
             val today = Clock.System.todayIn(tz)
             val pages = coroutineScope {
@@ -359,7 +387,13 @@ class ChartsViewModel(private val service: LastFmService, private val scope: Cor
                     data[key] = (data[key] ?: 0) + 1
                 }
             }
-            _state.update { it.copy(calendar = data, calendarLoading = false) }
+            if (ScrobblesStore.getRecords(thisYear) == null) _state.update { it.copy(calendar = data, calendarLoading = false) }
+            if (data.isNotEmpty()) {
+                com.sanobld.laststats.data.local.DataCache.set(
+                    cacheKey,
+                    kotlinx.serialization.json.buildJsonObject { for ((k, v) in data) put(k, kotlinx.serialization.json.JsonPrimitive(v)) },
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {

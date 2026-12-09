@@ -5,10 +5,10 @@
     android:minHeight="60dp"
     android:minResizeWidth="40dp"
     android:minResizeHeight="40dp"
-    android:targetCellWidth="1"
+    android:targetCellWidth="3"
     android:targetCellHeight="1"
     android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/widget_top_artist_default"
-    android:previewLayout="@layout/widget_top_artist_default"
+    android:initialLayout="@layout/widget_overview"
+    android:previewImage="@drawable/widget_pv_top_artist"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" />

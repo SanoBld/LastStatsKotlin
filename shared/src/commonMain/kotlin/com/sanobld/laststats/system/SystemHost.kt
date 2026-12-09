@@ -99,8 +99,15 @@ object WidgetNames {
     const val STREAK = "StreakWidgetProvider"
     const val TOP_ARTIST = "TopArtistWidgetProvider"
     const val WEEK_CHART = "WeekChartWidgetProvider"
-    val all = listOf(SCROBBLES, NOW_PLAYING, LOVED, WEEKLY, RECAP, HEATMAP, OVERVIEW, OV_PLAYS, OV_TOP, TODAY, STREAK, TOP_ARTIST, WEEK_CHART)
+    const val CARD_NOW = "CardNowPlayingWidgetProvider"
+    const val CARD_CALENDAR = "CardCalendarWidgetProvider"
+    const val CARD_COUNTERS = "CardCountersWidgetProvider"
+    val cards = listOf(CARD_NOW, CARD_CALENDAR, CARD_COUNTERS)
+    val all = listOf(SCROBBLES, NOW_PLAYING, LOVED, WEEKLY, RECAP, HEATMAP, OVERVIEW, OV_PLAYS, OV_TOP, TODAY, STREAK, TOP_ARTIST, WEEK_CHART) + cards
 }
+
+/** One widget of the in-app gallery: its provider name, its title and what it shows. */
+data class WidgetInfo(val name: String, val title: String, val description: String, val wDp: Int, val hDp: Int, val installed: Int)
 
 interface WidgetHost {
     val supported: Boolean
@@ -110,6 +117,18 @@ interface WidgetHost {
 
     /** Asks the system to redraw these widgets. */
     fun update(providers: List<String>)
+
+    /** True when the launcher can add a widget from inside the app. */
+    val canPin: Boolean get() = false
+
+    /** Asks the launcher to add this widget to the home screen. False when it cannot. */
+    fun pin(name: String): Boolean = false
+
+    /** Every widget the app offers, in the gallery order. */
+    fun gallery(): List<WidgetInfo> = emptyList()
+
+    /** The widget drawn as it looks now, as PNG bytes, or null when it cannot be drawn here. */
+    fun preview(name: String, wDp: Int, hDp: Int): ByteArray? = null
 }
 
 // ── Background work ──────────────────────────────────────────────────────────

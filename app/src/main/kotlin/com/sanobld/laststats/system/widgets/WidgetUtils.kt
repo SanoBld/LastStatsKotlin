@@ -12,6 +12,8 @@ import android.widget.RemoteViews
 import com.sanobld.laststats.MainActivity
 import com.sanobld.laststats.system.WidgetHost
 import com.sanobld.laststats.system.WidgetNames
+import com.sanobld.laststats.system.WidgetInfo
+import com.sanobld.laststats.R
 
 /** Where the values for the widgets are kept. The app writes them, the widgets read them. */
 object WidgetStore {
@@ -64,6 +66,9 @@ object WidgetUtils {
         WidgetNames.STREAK -> StreakWidgetProvider::class.java
         WidgetNames.TOP_ARTIST -> TopArtistWidgetProvider::class.java
         WidgetNames.WEEK_CHART -> WeekChartWidgetProvider::class.java
+        WidgetNames.CARD_NOW -> CardNowPlayingWidgetProvider::class.java
+        WidgetNames.CARD_CALENDAR -> CardCalendarWidgetProvider::class.java
+        WidgetNames.CARD_COUNTERS -> CardCountersWidgetProvider::class.java
         else -> null
     }
 }
@@ -101,5 +106,69 @@ class AndroidWidgets(private val context: Context) : WidgetHost {
             }
         } catch (_: Throwable) {
         }
+        // Android 15+: the picker shows the widgets with the person's real data (throttled inside)
+        CardWidgets.publishPreviews(context)
+    }
+
+    override val canPin: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && try {
+            AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
+        } catch (_: Throwable) {
+            false
+        }
+
+    override fun pin(name: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val cls = WidgetUtils.providerClass(name) ?: return false
+        return try {
+            AppWidgetManager.getInstance(context).requestPinAppWidget(ComponentName(context, cls), null, null)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    override fun gallery(): List<WidgetInfo> {
+        val manager = try { AppWidgetManager.getInstance(context) } catch (_: Throwable) { null }
+        fun count(name: String): Int = try {
+            val cls = WidgetUtils.providerClass(name) ?: return 0
+            manager?.getAppWidgetIds(ComponentName(context, cls))?.size ?: 0
+        } catch (_: Throwable) {
+            0
+        }
+        fun s(id: Int) = context.getString(id)
+        return listOf(
+            WidgetInfo(WidgetNames.OVERVIEW, s(R.string.widget_label_overview), s(R.string.widget_desc_overview), 300, 150, count(WidgetNames.OVERVIEW)),
+            WidgetInfo(WidgetNames.CARD_COUNTERS, s(R.string.widget_label_counters), s(R.string.widget_desc_counters), 250, 180, count(WidgetNames.CARD_COUNTERS)),
+            WidgetInfo(WidgetNames.CARD_NOW, s(R.string.widget_label_now_card), s(R.string.widget_desc_now_card), 260, 110, count(WidgetNames.CARD_NOW)),
+            WidgetInfo(WidgetNames.TODAY, s(R.string.widget_label_today), s(R.string.widget_desc_today_card), 160, 160, count(WidgetNames.TODAY)),
+            WidgetInfo(WidgetNames.STREAK, s(R.string.widget_label_streak), s(R.string.widget_desc_streak), 180, 120, count(WidgetNames.STREAK)),
+            WidgetInfo(WidgetNames.CARD_CALENDAR, s(R.string.widget_label_calendar_card), s(R.string.widget_desc_heatmap), 260, 120, count(WidgetNames.CARD_CALENDAR)),
+            WidgetInfo(WidgetNames.TOP_ARTIST, s(R.string.widget_label_top_artist), s(R.string.widget_desc_top_artist), 220, 110, count(WidgetNames.TOP_ARTIST)),
+            WidgetInfo(WidgetNames.SCROBBLES, s(R.string.widget_label_scrobbles), s(R.string.widget_desc_scrobbles), 140, 140, count(WidgetNames.SCROBBLES)),
+            WidgetInfo(WidgetNames.WEEKLY, s(R.string.widget_label_weekly), s(R.string.widget_desc_weekly), 140, 140, count(WidgetNames.WEEKLY)),
+            WidgetInfo(WidgetNames.LOVED, s(R.string.widget_label_loved), s(R.string.widget_desc_loved), 140, 140, count(WidgetNames.LOVED)),
+            WidgetInfo(WidgetNames.OV_PLAYS, s(R.string.widget_label_overview_plays), s(R.string.widget_desc_overview_plays), 160, 160, count(WidgetNames.OV_PLAYS)),
+            WidgetInfo(WidgetNames.OV_TOP, s(R.string.widget_label_overview_top), s(R.string.widget_desc_overview_top), 180, 110, count(WidgetNames.OV_TOP)),
+        )
+    }
+
+    override fun preview(name: String, wDp: Int, hDp: Int): ByteArray? = try {
+        val data = WidgetStore.data(context)
+        val palette = WidgetTheme.resolve(context, data)
+        val cls = WidgetUtils.providerClass(name)
+        val bmp = when {
+            cls == null -> null
+            CardWidgetProvider::class.java.isAssignableFrom(cls) -> CardWidgets.instance(cls)?.render(context, data, palette, wDp, hDp)
+            OverviewWidgetProvider::class.java.isAssignableFrom(cls) ->
+                (cls.getDeclaredConstructor().newInstance() as OverviewWidgetProvider).renderFor(context, data, palette, wDp, hDp)
+            else -> null
+        }
+        bmp?.let {
+            val out = java.io.ByteArrayOutputStream()
+            it.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
+        }
+    } catch (_: Throwable) {
+        null
     }
 }

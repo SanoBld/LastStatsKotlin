@@ -133,6 +133,8 @@ import com.sanobld.laststats.ui.navigation.NavController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import androidx.compose.material.icons.rounded.FastForward
+import com.sanobld.laststats.ui.theme.toShape
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
@@ -237,6 +239,14 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
         (lastYear downTo min(reg, lastYear)).toList()
     }
     var year by remember { mutableStateOf(lastYear) }
+    // The year is chosen first; nothing is downloaded before that
+    var chosen by remember { mutableStateOf(false) }
+    // 0 = the history of the year, 1 = the friends, 2 = pictures and songs (what the loading screen says)
+    var stage by remember { mutableStateOf(0) }
+    var skipFriends by remember { mutableStateOf(false) }
+    var askSkip by remember { mutableStateOf(false) }
+    var yearRecords by remember { mutableStateOf<List<Scrobble>>(emptyList()) }
+    val blendState = remember(year, service) { YrBlendState() }
     var data by remember { mutableStateOf<YearRecapData?>(null) }
     var loading by remember { mutableStateOf(true) }
     var fetched by remember { mutableStateOf(false) }
@@ -281,7 +291,11 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
     }
 
     // Load the year, then the friends part
-    LaunchedEffect(year, service, reload) {
+    LaunchedEffect(year, service, reload, chosen) {
+        if (!chosen) return@LaunchedEffect
+        stage = 0
+        skipFriends = false
+        askSkip = false
         preview.stop()
         started = false
         visited = 0
@@ -313,6 +327,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
             } else {
                 ScrobblesRepository.loadYear(year, service, onProgress = { l, t -> progress = if (t > 0) (l.toFloat() / t).coerceIn(0f, 1f) else null })
             }
+            yearRecords = records
             val reg = ScrobblesRepository.registrationYear()
             var prior: MutableList<List<Scrobble>>? = ArrayList()
             for (y in reg until year) {
@@ -331,22 +346,39 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
             // Everything is gathered first, then published in one go: no slide fills up while it is watched
             var fr: YearFriends? = null
             if (result.total > 0) {
-                val store = container.friendsLibrary
-                // Saved libraries are read from disk first, or the links would be computed on an empty map
-                store.init()
-                progress = null
-                fr = YearFriendsLoader.load(
-                    service, year, result.topArtistNames, store.libraries.value, nowMs, tz,
-                    mineTracks = result.tracksAll,
-                )
-                // Friends whose library was never downloaded have no link: download them all, then link again
-                fr?.let { base ->
-                    store.syncMissing(YearFriendsLoader.wanted(base), service, onProgress = { n, t -> progress = n.toFloat() / t })
-                    fr = YearFriendsLoader.relink(base, result.topArtistNames, result.tracksAll, store.libraries.value)
+                stage = 1
+                // The friends part can be skipped from the loading screen: what is ready so far is kept
+                var partial: YearFriends? = null
+                val friendsJob = async {
+                    val store = container.friendsLibrary
+                    // Saved libraries are read from disk first, or the links would be computed on an empty map
+                    store.init()
+                    progress = null
+                    var f = YearFriendsLoader.load(
+                        service, year, result.topArtistNames, store.libraries.value, nowMs, tz,
+                        mineTracks = result.tracksAll,
+                    )
+                    partial = f
+                    // Friends whose library was never downloaded have no link: download them all, then link again
+                    f?.let { base ->
+                        store.syncMissing(YearFriendsLoader.wanted(base), service, onProgress = { n, t -> progress = n.toFloat() / t })
+                        f = YearFriendsLoader.relink(base, result.topArtistNames, result.tracksAll, store.libraries.value)
+                        partial = f
+                    }
+                    progress = null
+                    yrPrefetchStats(service, result)
+                    f
+                }
+                while (friendsJob.isActive && !skipFriends) delay(100)
+                fr = if (friendsJob.isCompleted && !friendsJob.isCancelled) {
+                    friendsJob.await()
+                } else {
+                    friendsJob.cancel()
+                    partial
                 }
                 progress = null
-                yrPrefetchStats(service, result)
             }
+            stage = 2
             friends = fr
             // The music of the "what links you" slide is a song that really links both of you
             // (not the twin's own number one, which says nothing about you)
@@ -405,7 +437,19 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                 )
             }
         }
-        val slides = if (ready && d != null) buildYearSlides(d, year, s, heroFg, friends, twinTrack, summary) else emptyList()
+        val candidates = remember(friends) {
+            val f = friends
+            if (f == null) {
+                emptyList()
+            } else {
+                (f.board.sortedByDescending { it.total }.map { it.name to it.image } + f.images.entries.map { it.key to it.value })
+                    .filter { it.first.isNotEmpty() }.distinctBy { it.first.lowercase() }
+            }
+        }
+        val blendSlide: @Composable () -> Unit = {
+            YrBlendSlide(s, blendState, year, friends?.myImage?.ifEmpty { null } ?: photoUrl, candidates, service) { yearRecords }
+        }
+        val slides = if (ready && d != null) buildYearSlides(d, year, s, heroFg, friends, twinTrack, summary, blendSlide) else emptyList()
         val count = slides.size
         SideEffect { if (pageCount != count) pageCount = count }
         val page = pagerState.currentPage.coerceIn(0, max(count - 1, 0))
@@ -425,6 +469,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
         LaunchedEffect(ready, year) {
             val dd = data
             if (!ready || fetched || dd == null) return@LaunchedEffect
+            stage = 2
             val sl = slidesNow.value
             val songs = sl.mapNotNull { it.preview }.distinct()
             val pics = (
@@ -629,6 +674,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
 
                 // Loading, then the content, with a soft crossfade between them
                 val phase = when {
+                    !chosen -> -1
                     loading -> 0
                     ready && !fetched -> 1
                     else -> 2
@@ -636,8 +682,17 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                 androidx.compose.animation.Crossfade(phase, Modifier.weight(1f).fillMaxWidth(), animationSpec = tween(450), label = "yrPhase") { ph ->
                 Box(Modifier.fillMaxSize()) {
                     when {
-                        ph == 0 -> YrLoading(base, progress)
-                        ph == 1 -> YrLoading(base, fetchProg, tx("yr_prefetch"))
+                        ph == -1 -> YrYearPicker(base, years) { y ->
+                            year = y
+                            chosen = true
+                        }
+                        // The history of the year itself cannot be skipped (there is nothing to show without it)
+                        ph == 0 -> YrLoading(
+                            base, progress,
+                            if (stage == 1) tx("yr_stage_friends") else tx("yr_prep"),
+                            onSkip = if (stage == 1) ({ askSkip = true }) else null,
+                        )
+                        ph == 1 -> YrLoading(base, fetchProg, tx("yr_prefetch"), onSkip = { askSkip = true })
                         failed || !ready -> Column(
                             Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -728,6 +783,25 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
         }
 
         if (styleOpen) YearRecapStyleSheet(styleBackup) { styleOpen = false }
+
+        // Skipping the loading: a word of warning first, as some parts may be missing or late
+        if (askSkip) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { askSkip = false },
+                icon = { Icon(Icons.Rounded.FastForward, null) },
+                title = { Text(tx("yr_skip_t")) },
+                text = { Text(if (loading) tx("yr_skip_body_friends") else tx("yr_skip_body")) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        askSkip = false
+                        if (loading) skipFriends = true else fetched = true
+                    }) { Text(tx("yr_skip_go")) }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { askSkip = false }) { Text(tx("yr_skip_wait")) }
+                },
+            )
+        }
 
         val j = job
         if (j != null && d != null) {
@@ -990,7 +1064,7 @@ private fun isDark(bmp: ImageBitmap): Boolean {
 /** Loading screen: the logo in a turning shape, what is happening, and a wavy progress line. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun YrLoading(s: ColorScheme, progress: Float?, label: String = tx("yr_prep")) {
+private fun YrLoading(s: ColorScheme, progress: Float?, label: String = tx("yr_prep"), onSkip: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         PulseBlob(130.dp, s.primaryContainer, MaterialShapes.Cookie9) {
             com.sanobld.laststats.ui.components.MonoMark(72.dp, com.sanobld.laststats.ui.components.monoMarkColor(s.primaryContainer))
@@ -1009,6 +1083,74 @@ private fun YrLoading(s: ColorScheme, progress: Float?, label: String = tx("yr_p
             LinearWavyProgressIndicator(progress = { v }, modifier = Modifier.width(200.dp))
             Spacer(Modifier.height(8.dp))
             Text("${(v * 100).toInt()} %", color = yrSoft(s), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        if (onSkip != null) {
+            // Shown after a moment: a quick load never offers it
+            var show by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                delay(2500)
+                show = true
+            }
+            Spacer(Modifier.height(28.dp))
+            androidx.compose.animation.AnimatedVisibility(show, enter = androidx.compose.animation.fadeIn(tween(300))) {
+                androidx.compose.material3.OutlinedButton(onClick = onSkip, shape = RoundedCornerShape(24.dp)) {
+                    Icon(Icons.Rounded.FastForward, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(tx("yr_skip"), fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+/** First screen of the recap: which year to relive. Nothing is downloaded before the choice. */
+@Composable
+private fun YrYearPicker(s: ColorScheme, years: List<Int>, onPick: (Int) -> Unit) {
+    val counts = remember(years) { years.associateWith { ScrobblesStore.getRecords(it)?.size } }
+    val haptic = com.sanobld.laststats.core.rememberHaptics()
+    val shapes = yrPulseShapes
+    val bgs = listOf(s.primaryContainer, s.tertiaryContainer, s.secondaryContainer)
+    val fgs = listOf(s.onPrimaryContainer, s.onTertiaryContainer, s.onSecondaryContainer)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(12.dp))
+        YrBlurTitle(
+            tx("yr_pick_h"),
+            TextStyle(color = s.onSurface, fontSize = 30.sp, fontWeight = FontWeight.Black, lineHeight = 34.sp, textAlign = TextAlign.Center),
+        )
+        Spacer(Modifier.height(8.dp))
+        YrReveal(250) { Text(tx("yr_pick_s"), textAlign = TextAlign.Center, color = yrSoft(s), fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+        Spacer(Modifier.height(24.dp))
+        years.chunked(2).forEachIndexed { r, row ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEachIndexed { c, y ->
+                    val i = r * 2 + c
+                    YrReveal(300 + i * 70, pop = true, modifier = Modifier.weight(1f)) {
+                        val clip = remember(i) { shapes[i % shapes.size].toShape() }
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(bgs[i % 3])
+                                .clickable { haptic(com.sanobld.laststats.core.M3Haptic.Light); onPick(y) }
+                                .padding(vertical = 18.dp, horizontal = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.fillMaxSize().clip(clip).background(fgs[i % 3].copy(alpha = 0.14f)))
+                                Text("'${(y % 100).toString().padStart(2, '0')}", color = fgs[i % 3], fontSize = 18.sp, fontWeight = FontWeight.Black)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text("$y", color = fgs[i % 3], fontSize = 24.sp, fontWeight = FontWeight.Black)
+                            val n = counts[y]
+                            Text(
+                                if (n != null && n > 0) tx("yr_pick_n", mapOf("n" to yrFmt(n))) else tx("yr_pick_dl"),
+                                color = fgs[i % 3].copy(alpha = 0.75f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 }

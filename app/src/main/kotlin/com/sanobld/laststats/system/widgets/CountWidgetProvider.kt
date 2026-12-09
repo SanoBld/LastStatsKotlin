@@ -19,6 +19,9 @@ abstract class CountWidgetProvider : AppWidgetProvider() {
     protected abstract fun label(context: Context, username: String): String
     protected abstract fun refresh(context: Context, done: (Boolean) -> Unit)
 
+    /** The value shown. Overridden where a saved value can go out of date (a new day). */
+    protected open fun value(data: android.content.SharedPreferences): String = data.getString(valueKey, "0") ?: "0"
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         draw(context, manager, ids)
         // Ask Last.fm for a fresh value, then redraw only if something changed.
@@ -39,7 +42,7 @@ abstract class CountWidgetProvider : AppWidgetProvider() {
 
     private fun draw(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val data = WidgetStore.data(context)
-        val value = data.getString(valueKey, "0") ?: "0"
+        val value = value(data)
         val username = data.getString("username", "") ?: ""
         val palette = WidgetTheme.resolve(context, data)
 
@@ -69,38 +72,29 @@ abstract class CountWidgetProvider : AppWidgetProvider() {
     }
 }
 
-/** Total number of scrobbles. */
-class ScrobbleCountWidgetProvider : CountWidgetProvider() {
+/** Total number of scrobbles, as a card in the main colour. */
+class ScrobbleCountWidgetProvider : CardTileWidgetProvider() {
     override val valueKey = "total_scrobbles"
-    override val tinyLayout = R.layout.widget_scrobble_count_tiny_default
-    override val pillLayout = R.layout.widget_scrobble_count_pill_default
-    override val fullLayout = R.layout.widget_scrobble_count_default
-    override fun label(context: Context, username: String) = context.getString(R.string.widget_scrobbles_label, username)
-    override fun refresh(context: Context, done: (Boolean) -> Unit) {
+    override val labelRes = R.string.widget_card_total
+    override val tone = 0
+    override fun refresh(context: Context, done: (Boolean) -> Unit) =
         WidgetRefresher.refresh(context, ScrobbleCountWidgetProvider::class.java, total = true, done = done)
-    }
 }
 
-/** Number of loved tracks. */
-class LovedCountWidgetProvider : CountWidgetProvider() {
+/** Number of loved tracks, as a card in the secondary colour. */
+class LovedCountWidgetProvider : CardTileWidgetProvider() {
     override val valueKey = "loved_count"
-    override val tinyLayout = R.layout.widget_loved_count_tiny_default
-    override val pillLayout = R.layout.widget_loved_count_pill_default
-    override val fullLayout = R.layout.widget_loved_count_default
-    override fun label(context: Context, username: String) = context.getString(R.string.widget_loved_label)
-    override fun refresh(context: Context, done: (Boolean) -> Unit) {
+    override val labelRes = R.string.widget_card_loved
+    override val tone = 2
+    override fun refresh(context: Context, done: (Boolean) -> Unit) =
         WidgetRefresher.refresh(context, LovedCountWidgetProvider::class.java, loved = true, done = done)
-    }
 }
 
-/** Scrobbles of the last seven days. */
-class WeeklyScrobblesWidgetProvider : CountWidgetProvider() {
+/** Scrobbles of the last seven days, as a card in the tertiary colour. */
+class WeeklyScrobblesWidgetProvider : CardTileWidgetProvider() {
     override val valueKey = "weekly_scrobbles"
-    override val tinyLayout = R.layout.widget_weekly_scrobbles_tiny_default
-    override val pillLayout = R.layout.widget_weekly_scrobbles_pill_default
-    override val fullLayout = R.layout.widget_weekly_scrobbles_default
-    override fun label(context: Context, username: String) = context.getString(R.string.widget_weekly_label)
-    override fun refresh(context: Context, done: (Boolean) -> Unit) {
+    override val labelRes = R.string.widget_card_week
+    override val tone = 1
+    override fun refresh(context: Context, done: (Boolean) -> Unit) =
         WidgetRefresher.refresh(context, WeeklyScrobblesWidgetProvider::class.java, weekly = true, done = done)
-    }
 }

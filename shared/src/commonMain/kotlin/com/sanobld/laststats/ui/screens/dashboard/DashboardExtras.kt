@@ -343,6 +343,45 @@ private fun toJson(calendar: Map<String, Int>, monthly: Map<String, Int>): JsonE
 private fun readMap(el: JsonElement?): Map<String, Int> =
     el.asObject()?.mapValues { it.value.int() } ?: emptyMap()
 
+/** Last chart shown, for the life of the app: coming back to the dashboard never shows the skeleton again. */
+private object DashChartMemory {
+    var user: String = ""
+    var calendar: Map<String, Int>? = null
+    var monthly: Map<String, Int>? = null
+
+    fun forUser(name: String) {
+        if (name != user) {
+            user = name
+            calendar = null
+            monthly = null
+        }
+    }
+}
+
+/**
+ * Daily and monthly counts of the last [days] from the history on the device, or null when that history
+ * does not cover the range yet (first download still running, years missing).
+ */
+private suspend fun localChart(days: Int, tz: TimeZone): Pair<Map<String, Int>, Map<String, Int>>? =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val store = com.sanobld.laststats.data.local.ScrobblesStore
+        if (store.getMeta() == null) return@withContext null
+        val nowSec = Clock.System.now().epochSeconds
+        val since = nowSec - (days - 1) * 86_400L
+        val fromYear = Instant.fromEpochSeconds(since).toLocalDateTime(tz).year
+        val toYear = Instant.fromEpochSeconds(nowSec).toLocalDateTime(tz).year
+        val reg = com.sanobld.laststats.data.repository.ScrobblesRepository.registrationYear()
+        for (y in maxOf(fromYear, reg)..toYear) if (!store.isYearCached(y)) return@withContext null
+        val cal = HashMap<String, Int>()
+        val mon = HashMap<String, Int>()
+        for (r in store.recordsBetween(since, nowSec + 1)) {
+            val (d, m) = dayKeyOf(r.ts, tz)
+            cal[d] = (cal[d] ?: 0) + 1
+            mon[m] = (mon[m] ?: 0) + 1
+        }
+        cal to mon
+    }
+
 /** The chart chosen in the settings: the last weeks as a calendar, or the months as a line. */
 @Composable
 internal fun DashChartSection(service: LastFmService) {
@@ -353,19 +392,36 @@ internal fun DashChartSection(service: LastFmService) {
         // Enough weeks to fill the card: 10 px cells with 3 px gaps
         val weeks = ((maxWidth.value - 32f - 28f - 30f) / 13f).toInt().coerceIn(20, 53)
         val days = weeks * 7
-        var calendar by remember(days) { mutableStateOf<Map<String, Int>?>(null) }
-        var monthly by remember(days) { mutableStateOf<Map<String, Int>?>(null) }
-        var loading by remember(days) { mutableStateOf(true) }
+        // Kept across width changes: a new number of weeks redraws the same data, no skeleton
+        DashChartMemory.forUser(service.username)
+        var calendar by remember { mutableStateOf<Map<String, Int>?>(DashChartMemory.calendar) }
+        var monthly by remember { mutableStateOf<Map<String, Int>?>(DashChartMemory.monthly) }
+        var loading by remember { mutableStateOf(DashChartMemory.calendar == null) }
+        val revision by com.sanobld.laststats.data.local.ScrobblesStore.revision.collectFlowAsState()
 
-        LaunchedEffect(days, service.username) {
+        LaunchedEffect(days, service.username, revision) {
             val cacheKey = "dashchart_${days}d"
-            val cached = DataCache.getSync(cacheKey)
-            if (cached != null) {
-                calendar = readMap(cached.path("calendar"))
-                monthly = readMap(cached.path("monthly"))
-                WidgetService.pushHeatmap(calendar.orEmpty())
+            if (calendar == null) {
+                val cached = DataCache.getSync(cacheKey) ?: DataCache.getSync("dashchart_last")
+                if (cached != null) {
+                    calendar = readMap(cached.path("calendar"))
+                    monthly = readMap(cached.path("monthly"))
+                    WidgetService.pushHeatmap(calendar.orEmpty())
+                }
             }
-            loading = true
+            // The history saved on the device covers the whole range: count from it (instant, no network).
+            // New scrobbles arrive by the background sync, which bumps the revision and redraws this.
+            val local = localChart(days, tz)
+            if (local != null) {
+                calendar = local.first
+                monthly = local.second
+                DashChartMemory.calendar = local.first
+                DashChartMemory.monthly = local.second
+                loading = false
+                WidgetService.pushHeatmap(local.first)
+                return@LaunchedEffect
+            }
+            loading = calendar == null
             try {
                 val nowSec = Clock.System.now().epochSeconds
                 val since = nowSec - (days - 1) * 86_400L
@@ -399,8 +455,11 @@ internal fun DashChartSection(service: LastFmService) {
                 }
                 calendar = cal
                 monthly = mon
+                DashChartMemory.calendar = cal
+                DashChartMemory.monthly = mon
                 WidgetService.pushHeatmap(cal)
                 DataCache.set(cacheKey, toJson(cal, mon))
+                DataCache.set("dashchart_last", toJson(cal, mon))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
