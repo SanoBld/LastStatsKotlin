@@ -15,10 +15,10 @@
     <string name="widget_recap_total">total</string>
     <string name="widget_recap_week">esta semana</string>
     <string name="widget_recap_loved">favoritas</string>
-    <string name="widget_desc_scrobbles">Tu total de scrobbles</string>
+    <string name="widget_desc_scrobbles">Su total de scrobbles</string>
     <string name="widget_desc_now_playing">La canción actual con su portada</string>
-    <string name="widget_desc_loved">Cuántas canciones te gustan</string>
-    <string name="widget_desc_weekly">Tus scrobbles de los últimos 7 días</string>
+    <string name="widget_desc_loved">Cuántas canciones le gustan</string>
+    <string name="widget_desc_weekly">Sus scrobbles de los últimos 7 días</string>
     <string name="widget_desc_recap">Total, semana y favoritas de un vistazo</string>
     <string name="widget_preview_scrobbles">scrobbles</string>
     <string name="widget_preview_track">Canción</string>
@@ -55,7 +55,7 @@
     <string name="widget_label_top_card">Artista de la semana · tarjeta</string>
     <string name="widget_desc_counters">Total, semana, favoritas y hoy en cuatro tarjetas Material</string>
     <string name="widget_desc_now_card">La canción que suena, su portada en una forma Material</string>
-    <string name="widget_desc_today_card">Las escuchas de hoy con tus últimos siete días</string>
-    <string name="widget_desc_heatmap">Tu calendario de escucha, un cuadro por día</string>
-    <string name="widget_desc_overview">Escuchas del año, top artistas y tu calendario de escucha</string>
+    <string name="widget_desc_today_card">Las escuchas de hoy con sus últimos siete días</string>
+    <string name="widget_desc_heatmap">Su calendario de escucha, un cuadro por día</string>
+    <string name="widget_desc_overview">Escuchas del año, top artistas y su calendario de escucha</string>
 </resources>

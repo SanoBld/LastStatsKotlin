@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -697,16 +699,24 @@ fun SettingsPageFrame(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     com.sanobld.laststats.ui.components.PageScaffold(title = title, onBack = { nav.pop() }, actions = actions) { pad ->
-        Column(
+        // Whole width scrolls (mouse wheel anywhere), content stays at a readable width on big screens
+        androidx.compose.foundation.layout.Box(
             Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(pad)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            content = content,
-        )
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+        ) {
+            Column(
+                Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .padding(20.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                content = content,
+            )
+        }
     }
 }
 

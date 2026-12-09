@@ -194,8 +194,8 @@ private fun buildCards(localeCode: String): List<CardData> = buildList {
     add(CardData("api", Icons.Rounded.Hub, { lerp(it.secondaryContainer, it.primaryContainer, 0.5f) }, { it.onSecondaryContainer }, { L.apiTitle }, { L.apiCardSub }, SettingsKeywords.api))
     add(CardData("backup", Icons.Rounded.Backup, { it.secondaryContainer }, { it.onSecondaryContainer }, { L.settingsBackup }, { L.settingsCardBackupSub }, SettingsKeywords.backup))
     add(CardData("updates", Icons.Rounded.SystemUpdate, { it.tertiaryContainer }, { it.onTertiaryContainer }, { L.settingsUpdates }, { L.settingsCardUpdatesSub }, SettingsKeywords.updates, updateBadge = true))
-    add(CardData("about", Icons.Rounded.Info, { lerp(it.tertiaryContainer, it.surface, 0.4f) }, { it.onTertiaryContainer }, { L.settingsAbout }, { L.settingsCardAboutSub }, SettingsKeywords.about))
     add(CardData("faq", Icons.Rounded.HelpOutline, { lerp(it.secondaryContainer, it.tertiaryContainer, 0.5f) }, { it.onSecondaryContainer }, { L.settingsFaq }, { L.settingsCardFaqSub }, SettingsKeywords.faq))
+    add(CardData("about", Icons.Rounded.Info, { lerp(it.tertiaryContainer, it.surface, 0.4f) }, { it.onTertiaryContainer }, { L.settingsAbout }, { L.settingsCardAboutSub }, SettingsKeywords.about))
 }
 
 /** The settings tab. */
@@ -271,7 +271,7 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(if (wide) gap else 2.dp),
         ) {
@@ -283,10 +283,10 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
                                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tx("svc_back"))
                             }
                             Spacer(Modifier.width(12.dp))
-                            Text(L.settingsTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                            Text(L.settingsTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = scheme.primary)
                         }
                     } else {
-                        Text(L.settingsTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                        Text(L.settingsTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = scheme.primary)
                     }
                     Spacer(Modifier.height(16.dp))
                     M3PressCard(color = scheme.primaryContainer, radius = 28.dp, padding = 16.dp, onClick = {

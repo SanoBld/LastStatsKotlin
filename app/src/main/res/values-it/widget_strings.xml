@@ -15,10 +15,10 @@
     <string name="widget_recap_total">totale</string>
     <string name="widget_recap_week">questa settimana</string>
     <string name="widget_recap_loved">preferiti</string>
-    <string name="widget_desc_scrobbles">Il totale dei tuoi scrobble</string>
+    <string name="widget_desc_scrobbles">Il totale dei suoi scrobble</string>
     <string name="widget_desc_now_playing">Il brano in riproduzione con la copertina</string>
-    <string name="widget_desc_loved">Quanti brani ti piacciono</string>
-    <string name="widget_desc_weekly">I tuoi scrobble degli ultimi 7 giorni</string>
+    <string name="widget_desc_loved">Quanti brani le piacciono</string>
+    <string name="widget_desc_weekly">I suoi scrobble degli ultimi 7 giorni</string>
     <string name="widget_desc_recap">Totale, settimana e brani preferiti a colpo d’occhio</string>
     <string name="widget_preview_scrobbles">scrobbles</string>
     <string name="widget_preview_track">Titolo</string>
@@ -56,6 +56,6 @@
     <string name="widget_desc_counters">Totale, settimana, preferiti e oggi in quattro schede Material</string>
     <string name="widget_desc_now_card">Il brano in riproduzione, la copertina in una forma Material</string>
     <string name="widget_desc_today_card">Gli ascolti di oggi con gli ultimi sette giorni</string>
-    <string name="widget_desc_heatmap">Il tuo calendario di ascolto, un quadrato al giorno</string>
+    <string name="widget_desc_heatmap">Il suo calendario di ascolto, un quadrato al giorno</string>
     <string name="widget_desc_overview">Ascolti dell\'anno, top artisti e calendario di ascolto</string>
 </resources>

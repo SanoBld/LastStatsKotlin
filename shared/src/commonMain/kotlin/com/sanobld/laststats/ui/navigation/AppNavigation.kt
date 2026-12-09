@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -261,10 +264,23 @@ internal fun TabContent(tab: AppTab) {
     when (tab) {
         AppTab.Dashboard -> com.sanobld.laststats.ui.screens.dashboard.DashboardPage()
         AppTab.Charts -> com.sanobld.laststats.ui.screens.charts.ChartsPage()
-        AppTab.Rankings -> com.sanobld.laststats.ui.screens.rankings.RankingsPage()
-        AppTab.Search -> com.sanobld.laststats.ui.screens.search.SearchPage()
-        AppTab.History -> com.sanobld.laststats.ui.screens.history.HistoryPage()
+        AppTab.Rankings -> ReadableWidth { com.sanobld.laststats.ui.screens.rankings.RankingsPage() }
+        AppTab.Search -> ReadableWidth { com.sanobld.laststats.ui.screens.search.SearchPage() }
+        AppTab.History -> ReadableWidth { com.sanobld.laststats.ui.screens.history.HistoryPage() }
         AppTab.Settings -> com.sanobld.laststats.ui.screens.settings.SettingsPage()
+    }
+}
+
+/** Keeps list tabs at a readable width on tablets and computers (centred), full width on phones. */
+@Composable
+private fun ReadableWidth(content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxSize(),
+        contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxHeight().widthIn(max = 960.dp).fillMaxWidth(),
+        ) { content() }
     }
 }
 
