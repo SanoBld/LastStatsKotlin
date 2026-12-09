@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.sanobld.laststats.core.decodeImageBitmap
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.resources.Res
@@ -60,32 +61,66 @@ fun AppIconSection() {
     // the dark "Nothing" icon is now the main one
     var current by remember { mutableStateOf(AppIconService.current().let { if (it == "nothing_black") "default" else it }) }
 
+    val all = remember { IconGroups.flatMap { it.second } }
+    val starts = remember { IconGroups.runningFold(0) { acc, g -> acc + g.second.size }.dropLast(1) }
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = (all.indexOf(current) - 1).coerceAtLeast(0))
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val haptic = com.sanobld.laststats.core.rememberHaptics()
+    // Group of the first fully visible icon, to light its chip
+    val shownGroup by androidx.compose.runtime.remember {
+        androidx.compose.runtime.derivedStateOf {
+            val first = state.firstVisibleItemIndex + if (state.firstVisibleItemScrollOffset > 0) 1 else 0
+            starts.indexOfLast { it <= first }.coerceAtLeast(0)
+        }
+    }
+
     SettingsSection(tx("ic_title")) {
         row {
             Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp)) {
-                for ((titleKey, keys) in IconGroups) {
-                    Text(
-                        tx(titleKey),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, bottom = 6.dp),
-                    )
-                    val state = rememberLazyListState(initialFirstVisibleItemIndex = (keys.indexOf(current) - 1).coerceAtLeast(0))
-                    LazyRow(
-                        state = state,
-                        flingBehavior = rememberSnapFlingBehavior(state),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(keys, key = { it }) { k ->
+                // Groups: chips that jump to the group in the single row below
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(IconGroups.size) { g ->
+                        androidx.compose.material3.FilterChip(
+                            selected = g == shownGroup,
+                            onClick = {
+                                haptic(com.sanobld.laststats.core.M3Haptic.Selection)
+                                scope.launch { state.animateScrollToItem(starts[g]) }
+                            },
+                            label = { Text(tx(IconGroups[g].first)) },
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                LazyRow(
+                    state = state,
+                    flingBehavior = rememberSnapFlingBehavior(state),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    all.forEachIndexed { i, k ->
+                        if (i > 0 && i in starts) {
+                            item(key = "sep$i") {
+                                androidx.compose.foundation.layout.Box(
+                                    Modifier.padding(top = 20.dp, start = 4.dp, end = 4.dp).width(1.dp).height(40.dp)
+                                        .background(scheme.outlineVariant),
+                                )
+                            }
+                        }
+                        item(key = k) {
                             IconTile(k, k == current) {
-                                if (k != current && AppIconService.set(k)) current = k
+                                if (k != current && AppIconService.set(k)) {
+                                    haptic(com.sanobld.laststats.core.M3Haptic.Medium)
+                                    current = k
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
                 }
+                Spacer(Modifier.height(10.dp))
                 Text(
                     tx("ic_note"),
                     style = MaterialTheme.typography.bodySmall,
@@ -110,7 +145,7 @@ private fun IconTile(key: String, selected: Boolean, onClick: () -> Unit) {
     val border by animateColorAsState(if (selected) scheme.primary else Color.Transparent, label = "icBorder")
     val fill by animateColorAsState(if (selected) scheme.primaryContainer else Color.Transparent, label = "icFill")
     Column(
-        Modifier.width(88.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
+        Modifier.width(76.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -122,16 +157,16 @@ private fun IconTile(key: String, selected: Boolean, onClick: () -> Unit) {
         ) {
             val bmp = bitmap
             if (bmp != null) {
-                Image(bmp, null, Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)))
+                Image(bmp, null, Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)))
             } else {
-                Spacer(Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainerHighest))
+                Spacer(Modifier.size(56.dp).clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainerHighest))
             }
         }
         Spacer(Modifier.height(6.dp))
         Text(
             tx("ic_$key"),
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,

@@ -111,7 +111,7 @@ object BackupService {
         "ls_use_daynight_accent", "ls_accent_dark", "ls_daynight_use_hours", "ls_daynight_day_start_hour",
         "ls_daynight_night_start_hour",
         // Also part of the look: font (custom one included), floating bar, moving covers on the dashboard
-        "ls_app_font", "ls_custom_font_b64", "ls_custom_font_name", "ls_nav_floating", "ls_dash_motion",
+        "ls_app_font", "ls_custom_font_b64", "ls_custom_font_name", "ls_nav_floating", "ls_nav_style", "ls_dash_motion",
         "ls_motion_yt_dash", "ls_last_artwork_color",
     )
 
@@ -148,6 +148,9 @@ object BackupService {
         "ls_section_order", "ls_stat_cards", "ls_discover_sources", "ls_discover_solo", "ls_fav_profiles",
         "ls_fav_friends", "ls_friend_links", "ls_friend_links_no", "ls_recent_items", "ls_recent_searches", "ls_news_seen",
     )
+
+    /** Settings read as decimals (DoublePref). */
+    private val doubleKeys = setOf("ls_text_scale", "ls_header_blur")
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -444,6 +447,11 @@ object BackupService {
                     return
                 }
                 val text = v.content
+                // A key keeps one type: a whole number in a decimal setting stays a decimal, or reading it would fail.
+                if (key in doubleKeys) {
+                    text.toDoubleOrNull()?.let { m[doublePreferencesKey(key)] = it }
+                    return
+                }
                 val asLong = text.toLongOrNull()
                 if (asLong != null) {
                     m[longPreferencesKey(key)] = asLong

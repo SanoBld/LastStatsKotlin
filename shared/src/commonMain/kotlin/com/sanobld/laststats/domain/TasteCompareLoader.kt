@@ -26,6 +26,9 @@ data class TasteCompareResult(
     val analysis: TasteAnalysis,
     /** True for a real comparison between two people (counts for the "comparisons" achievement). */
     val countsAsComparison: Boolean,
+    /** Names the people chose on their profile (the user name when they have none). */
+    val myName: String = "",
+    val theirName: String = "",
 )
 
 /**
@@ -42,12 +45,12 @@ object TasteCompareLoader {
     private const val SELF_ARTISTS = 16
     private const val GENRE_ARTISTS = 12
 
-    private suspend fun avatarOf(block: suspend () -> UserProfile?): String = try {
-        block()?.image?.real.orEmpty()
+    private suspend fun profileOf(block: suspend () -> UserProfile?): UserProfile? = try {
+        block()
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        ""
+        null
     }
 
     /**
@@ -60,13 +63,20 @@ object TasteCompareLoader {
         friends: FriendsLibraryStore,
         history: Map<Int, List<Scrobble>>,
         backgroundScope: CoroutineScope,
+    ): TasteCompareResult = withContext(Dispatchers.Default) { loadOffMain(service, targetUser, friends, history, backgroundScope) }
+
+    // Everything runs off the main thread: a full history weighs tens of thousands of entries.
+    private suspend fun loadOffMain(
+        service: LastFmService,
+        targetUser: String,
+        friends: FriendsLibraryStore,
+        history: Map<Int, List<Scrobble>>,
+        backgroundScope: CoroutineScope,
     ): TasteCompareResult = coroutineScope {
         val me = service.username
         val isSelf = targetUser.equals(me, ignoreCase = true)
 
-        val counts = withContext(Dispatchers.Default) {
-            if (history.isEmpty()) TasteCounts.Empty else TasteCompat.countsFromHistory(history, LibraryMerge.knownSync(me))
-        }
+        val counts = if (history.isEmpty()) TasteCounts.Empty else TasteCompat.countsFromHistory(history, LibraryMerge.knownSync(me))
         val artistCounts = HashMap(counts.artists)
         val trackCounts = HashMap(counts.tracks)
         val albumCounts = HashMap(counts.albums)
@@ -90,8 +100,8 @@ object TasteCompareLoader {
             }
         }
 
-        val myInfo = async { avatarOf { service.getUserInfo(me) } }
-        val theirInfo = async { if (isSelf) "" else avatarOf { service.getUserInfo(targetUser) } }
+        val myInfo = async { profileOf { service.getUserInfo(me) } }
+        val theirInfo = async { if (isSelf) null else profileOf { service.getUserInfo(targetUser) } }
 
         val needTheirLists = !isSelf && theirLib == null
         val theirArtistsJob = async {
@@ -123,8 +133,12 @@ object TasteCompareLoader {
             if (needSelfLists) service.getTopTracks(Period.Overall, 1) else null
         }
 
-        val myAvatar = myInfo.await()
-        val theirAvatar = if (isSelf) myAvatar else theirInfo.await()
+        val myProfile = myInfo.await()
+        val theirProfile = if (isSelf) myProfile else theirInfo.await()
+        val myAvatar = myProfile?.image?.real.orEmpty()
+        val theirAvatar = theirProfile?.image?.real.orEmpty()
+        val myName = myProfile?.realName?.trim().orEmpty().ifEmpty { me }
+        val theirName = theirProfile?.realName?.trim().orEmpty().ifEmpty { targetUser }
 
         // ── Own profile ──────────────────────────────────────────────────────
         if (isSelf) {
@@ -153,6 +167,8 @@ object TasteCompareLoader {
                     dataLabel = tx("ui_this_is_your_own_profi"),
                 ),
                 countsAsComparison = false,
+                myName = myName,
+                theirName = theirName,
             )
         }
 
@@ -244,6 +260,8 @@ object TasteCompareLoader {
             theirAvatar = theirAvatar,
             analysis = analysis,
             countsAsComparison = true,
+            myName = myName,
+            theirName = theirName,
         )
     }
 }

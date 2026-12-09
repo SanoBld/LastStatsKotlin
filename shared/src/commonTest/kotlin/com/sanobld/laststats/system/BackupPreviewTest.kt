@@ -59,4 +59,23 @@ class BackupPreviewTest {
         assertTrue(p.hasApiKey)
         assertNull(p.exportedAt)
     }
+
+    @Test
+    fun flutterAppFileIsRead() {
+        // As written by the Flutter app: local date without a zone, lists as real arrays, ints and doubles.
+        val raw = """
+            {"app":"LastStats","version":"4","exported_at":"2025-11-03T21:14:05.123456","source":"lb",
+             "username":"noham","api_key":"",
+             "prefs":{"ls_lb_token":"tok","ls_text_scale":1.0,"ls_section_order":["now","stats"],
+                      "ls_daynight_day_start_hour":7,"ls_nav_labels":true},
+             "scrobbles":{"year_2024":"{\"v\":2,\"ts\":1,\"ok\":true,\"data\":[]}"}}
+        """.trimIndent()
+        val p = BackupService.previewBackup(raw)
+        assertNotNull(p)
+        assertEquals("noham", p.username)
+        assertTrue(p.hasApiKey)
+        assertTrue(p.isListenBrainz)
+        assertTrue(p.hasScrobbles)
+        assertNotNull(p.exportedAt)
+    }
 }

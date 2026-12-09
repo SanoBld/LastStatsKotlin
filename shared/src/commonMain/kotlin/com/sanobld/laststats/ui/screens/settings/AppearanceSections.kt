@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -304,6 +306,8 @@ internal fun AppearanceInterfaceSections() {
 
     val labels by settings.collectAsState(Prefs.navLabels)
     val floating by settings.collectAsState(Prefs.navFloating)
+    val savedStyle by settings.collectAsState(Prefs.navStyle)
+    val style = com.sanobld.laststats.ui.navigation.NavStyle.resolve(savedStyle, floating)
     val layout by settings.collectAsState(Prefs.navLayout)
     val haptic by settings.collectAsState(Prefs.hapticFeedback)
     val blur by settings.collectAsState(Prefs.motionBlur)
@@ -316,13 +320,7 @@ internal fun AppearanceInterfaceSections() {
                 subtitle = L.apShowTabLabelsSub,
             )
         }
-        row {
-            SettingSwitchRow(
-                Icons.Rounded.CallToAction, tx("ap_nav_floating"), floating,
-                { settings.put(Prefs.navFloating, it) },
-                subtitle = tx("ap_nav_floating_sub"),
-            )
-        }
+        row { NavStylePicker(style) { v -> buzz(M3Haptic.Selection); settings.put(Prefs.navStyle, v) } }
     }
 
     SettingsSection(L.pcModeLayout) {
@@ -381,6 +379,45 @@ private fun ChipBlock(title: String, icon: ImageVector, chips: @Composable () ->
         Spacer(Modifier.height(12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             chips()
+        }
+    }
+}
+
+/** Tab bar style: one small drawing per style, in a row that scrolls sideways. */
+@Composable
+private fun NavStylePicker(value: String, onPick: (String) -> Unit) {
+    val s = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.CallToAction, null, tint = s.onSurfaceVariant)
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(tx("ap_nav_style"), style = MaterialTheme.typography.bodyLarge, color = s.onSurface)
+                Text(tx("ap_nav_style_sub"), style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            for (id in com.sanobld.laststats.ui.navigation.NavStyle.all) {
+                val on = id == value
+                Column(
+                    Modifier.width(96.dp).clip(RoundedCornerShape(18.dp)).clickable { onPick(id) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    com.sanobld.laststats.ui.navigation.NavStylePreview(id, on, Modifier.fillMaxWidth().height(112.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        tx("ap_nav_style_$id"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                        color = if (on) s.primary else s.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

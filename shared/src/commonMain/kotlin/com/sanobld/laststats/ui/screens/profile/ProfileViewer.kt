@@ -56,6 +56,7 @@ import com.sanobld.laststats.core.DataSource
 import com.sanobld.laststats.core.encodePng
 import com.sanobld.laststats.core.fmtCompact
 import com.sanobld.laststats.core.tx
+import com.sanobld.laststats.core.L
 import com.sanobld.laststats.data.remote.QrLinkService
 import com.sanobld.laststats.system.AppShare
 import com.sanobld.laststats.ui.components.M3Corners
@@ -133,16 +134,38 @@ fun ProfileViewerPage(username: String, displayName: String, image: String, scro
         AlertDialog(
             onDismissRequest = { askQr = false },
             title = { Text(tx("ui_qr_code")) },
-            text = { Text(tx("ui_add_a_qr_code_to_the_s")) },
-            confirmButton = {
-                Row {
-                    TextButton({ askQr = false; share = "" }) { Text(tx("ui_no_qr")) }
-                    TextButton({ askQr = false; share = QrLinkService.appLink(username) }) { Text(tx("ui_to_the_app")) }
-                    TextButton({ askQr = false; share = QrLinkService.webLink(username) }) {
-                        Text(if (DataSource.lb) tx("ui_to_last_fm").replace("Last.fm", "ListenBrainz") else tx("ui_to_last_fm"))
+            text = {
+                // One choice per line: the app, the Last.fm page or the ListenBrainz page (both services), or no code
+                Column {
+                    Text(tx("ui_add_a_qr_code_to_the_s"), Modifier.padding(bottom = 12.dp))
+                    val options = listOf(
+                        Triple(tx("ui_to_the_app"), "laststats", QrLinkService.appLink(username)),
+                        Triple("Last.fm", "lastfm", QrLinkService.lastfmLink(username)),
+                        Triple("ListenBrainz", "listenbrainz", QrLinkService.listenBrainzLink(username)),
+                        Triple(tx("ui_no_qr"), "", ""),
+                    )
+                    options.forEachIndexed { i, (label, brand, link) ->
+                        val shape = RoundedCornerShape(
+                            topStart = if (i == 0) 20.dp else 6.dp, topEnd = if (i == 0) 20.dp else 6.dp,
+                            bottomStart = if (i == options.lastIndex) 20.dp else 6.dp, bottomEnd = if (i == options.lastIndex) 20.dp else 6.dp,
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 3.dp).clip(shape).background(s.surfaceContainerHigh)
+                                .clickable { askQr = false; share = link }.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            when {
+                                brand == "laststats" -> com.sanobld.laststats.ui.components.AppMark(22.dp)
+                                brand.isNotEmpty() -> com.sanobld.laststats.ui.components.BrandIcon(brand, Icons.Rounded.Share, size = 22.dp, color = s.primary)
+                                else -> Icon(Icons.Rounded.Close, null, tint = s.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                            }
+                            Spacer(Modifier.size(14.dp))
+                            Text(label, fontWeight = FontWeight.SemiBold, color = s.onSurface)
+                        }
                     }
                 }
             },
+            confirmButton = { TextButton({ askQr = false }) { Text(L.commonCancel) } },
         )
     }
     share?.let { qr -> ProfileShare(username, displayName, image, scrobbles, source, qr) { share = null } }
@@ -172,10 +195,11 @@ private fun ProfileShare(username: String, displayName: String, image: String, s
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     com.sanobld.laststats.ui.components.ShareStat("scrobbles", fmtCompact(scrobbles), Modifier.weight(1f).height(96.dp))
                     if (qr.isNotEmpty()) {
+                        // Discreet, in the card colours (like on the back of the profile card), still easy to scan
                         Box(
-                            Modifier.size(96.dp).clip(RoundedCornerShape(18.dp)).background(Color.White).padding(10.dp),
+                            Modifier.size(96.dp).clip(RoundedCornerShape(18.dp)).background(s.primaryContainer.copy(alpha = 0.55f)).padding(12.dp),
                             contentAlignment = Alignment.Center,
-                        ) { QrCode(qr, Color(0xFF111111), Modifier.fillMaxSize()) }
+                        ) { QrCode(qr, s.onPrimaryContainer, Modifier.fillMaxSize()) }
                     }
                 }
             }

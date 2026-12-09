@@ -119,6 +119,8 @@ fun AdaptiveScaffold(
     val layoutMode by settings.collectAsState(Prefs.navLayout)
     val showLabels by settings.collectAsState(Prefs.navLabels)
     val floatingBar by settings.collectAsState(Prefs.navFloating)
+    val savedStyle by settings.collectAsState(Prefs.navStyle)
+    val barStyle = NavStyle.resolve(savedStyle, floatingBar)
     val collapsed by settings.collectAsState(Prefs.railCollapsed)
     val haptic = rememberHaptics()
     val focusManager = LocalFocusManager.current
@@ -151,7 +153,7 @@ fun AdaptiveScaffold(
             NarrowLayout(
                 selectedIndex = selectedIndex.coerceIn(0, AppTab.NARROW_COUNT - 1),
                 showLabels = showLabels,
-                floating = floatingBar,
+                style = barStyle,
                 onSelect = select,
                 pageContent = pageContent,
             )
@@ -166,7 +168,7 @@ fun AdaptiveScaffold(
 private fun NarrowLayout(
     selectedIndex: Int,
     showLabels: Boolean,
-    floating: Boolean,
+    style: String,
     onSelect: (Int) -> Unit,
     pageContent: @Composable (Int) -> Unit,
 ) {
@@ -174,17 +176,20 @@ private fun NarrowLayout(
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            // Classic navigation bar by default; the floating toolbar is an option (Appearance settings).
-            if (floating) {
-                ExpressiveTabToolbar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
-            } else {
-                ClassicTabBar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
+            // Style chosen in the Appearance settings (NavStyle)
+            when (style) {
+                NavStyle.FLOATING -> ExpressiveTabToolbar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
+                NavStyle.DOCKED -> DockedTabBar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
+                NavStyle.PILL -> PillTabBar(selectedIndex = selectedIndex, onSelect = onSelect)
+                NavStyle.MINIMAL -> MinimalTabBar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
+                else -> ClassicTabBar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
             }
         },
     ) { inner: PaddingValues ->
         // Floating bar: the page goes on under the whole bar and fades out behind it; the pages add
         // the bar's height as space at their end (LocalBottomBarSpace), so nothing stays hidden
         val barSpace = inner.calculateBottomPadding()
+        val floating = NavStyle.floats(style)
         Box(Modifier.fillMaxSize().padding(bottom = if (floating) 0.dp else barSpace)) {
             androidx.compose.runtime.CompositionLocalProvider(LocalBottomBarSpace provides if (floating) barSpace + 8.dp else 0.dp) {
             TabsStatusBar(selectedIndex) {

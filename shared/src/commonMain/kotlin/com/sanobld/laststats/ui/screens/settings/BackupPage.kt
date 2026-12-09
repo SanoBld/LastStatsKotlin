@@ -203,14 +203,21 @@ fun BackupPage(nav: NavController) {
                     }
                 }
 
-                val result = BackupService.applyBackupJson(
-                    preview.raw,
-                    restoreApiKey = restoreApi,
-                    restoreSecretKey = restoreSecret,
-                    restoreScrobbles = restoreScrobbles,
-                    scrobbleMode = mode,
-                )
+                // Once started, the restore goes to the end even if the page is left: never half a restore.
+                val result = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    BackupService.applyBackupJson(
+                        preview.raw,
+                        restoreApiKey = restoreApi,
+                        restoreSecretKey = restoreSecret,
+                        restoreScrobbles = restoreScrobbles,
+                        scrobbleMode = mode,
+                    )
+                }
                 M3Overlay.toast(if (result.success) L.importSuccess else L.importInvalidFormat)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                M3Overlay.toast(L.importInvalidFormat)
             } finally {
                 importing = false
                 restoreAsk = null

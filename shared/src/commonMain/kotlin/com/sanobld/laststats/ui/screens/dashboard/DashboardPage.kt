@@ -393,7 +393,7 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
         GreetingEngine.choose(
             name = bigName, now = now, registeredUnix = registered, registeredAt = registeredDate,
             total = state.total, avgPerDay = state.avgPerDay, nowPlaying = state.nowPlaying != null,
-            friends = state.friends.map { GreetingEngine.FriendCount(it.username, it.playCount) },
+            friends = state.friends.map { GreetingEngine.FriendCount(it.shownName, it.playCount) },
             countryCode = "", seed = state.greetSeed,
         )
     }
@@ -702,7 +702,7 @@ private fun FriendsRow(friends: List<FriendEntry>) {
                 fallback = {
                     Box(Modifier.fillMaxSize().background(scheme.primary.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
                         Text(
-                            f.username.take(1).uppercase().ifEmpty { "?" },
+                            f.shownName.take(1).uppercase().ifEmpty { "?" },
                             style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = scheme.primary,
                         )
                     }
@@ -719,7 +719,7 @@ private fun FriendsRow(friends: List<FriendEntry>) {
             )
             CarouselCaption {
                 Column {
-                    Text(f.username, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(f.shownName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         track, style = MaterialTheme.typography.bodySmall,
                         color = if (listening) scheme.primary else scheme.onSurfaceVariant,

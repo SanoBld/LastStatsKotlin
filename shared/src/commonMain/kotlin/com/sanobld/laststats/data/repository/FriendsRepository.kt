@@ -27,7 +27,12 @@ data class FriendEntry(
     val source: String = "",
     /** The same person's name on the second service, when linked. */
     val alsoAs: String = "",
-)
+    /** When they last listened (epoch seconds), [Long.MAX_VALUE] while they listen now, 0 when unknown. */
+    val lastSeen: Long = 0,
+) {
+    /** The name they chose on their profile, or their user name when they chose none. */
+    val shownName: String get() = realName.trim().ifEmpty { username }
+}
 
 /** Two friends with the same name on both services, not yet confirmed as the same person. */
 data class FriendPair(val main: String, val other: String)
@@ -92,14 +97,16 @@ object FriendsRepository {
 
     fun isFavorite(name: String): Boolean = favFriends().contains(name) || favProfiles().contains(name)
 
-    /** Online and starred first, then online, then starred, then A to Z. */
+    /**
+     * Who listened last comes first: listening now, then the most recent listen. Starred friends win a tie;
+     * friends never seen are last, A to Z.
+     */
     fun sort(list: List<FriendEntry>, favFriends: Set<String>, favProfiles: Set<String>): List<FriendEntry> {
-        fun score(f: FriendEntry): Int {
-            val fav = favFriends.contains(f.username) || favProfiles.contains(f.username)
-            return (if (f.isOnline) 2 else 0) + (if (fav) 1 else 0)
-        }
+        fun fav(f: FriendEntry) = favFriends.contains(f.username) || favProfiles.contains(f.username)
         return list.sortedWith(
-            compareByDescending<FriendEntry> { score(it) }.thenBy { it.username.lowercase() },
+            compareByDescending<FriendEntry> { if (it.isOnline) Long.MAX_VALUE else it.lastSeen }
+                .thenByDescending { fav(it) }
+                .thenBy { it.shownName.lowercase() },
         )
     }
 
@@ -139,6 +146,7 @@ object FriendsRepository {
         var npArtist = ""
         var lastTrack = ""
         var lastArtist = ""
+        var seen = 0L
         try {
             val t = service.getRecentTracks(limit = 1, user = username).tracks.firstOrNull()
             if (t != null) {
@@ -149,6 +157,7 @@ object FriendsRepository {
                 } else {
                     lastTrack = t.name
                     lastArtist = t.artist
+                    seen = t.playedAt
                 }
             }
         } catch (e: CancellationException) {
@@ -156,7 +165,7 @@ object FriendsRepository {
         } catch (_: Exception) {
             // No recent track: the friend is shown without one.
         }
-        return FriendEntry(username, realName, avatar, online, npTrack, npArtist, lastTrack, lastArtist, playCount)
+        return FriendEntry(username, realName, avatar, online, npTrack, npArtist, lastTrack, lastArtist, playCount, lastSeen = if (online) Long.MAX_VALUE else seen)
     }
 
     /**

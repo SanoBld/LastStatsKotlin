@@ -10,6 +10,10 @@ object QrLinkService {
 
     fun appLink(username: String): String = "laststats://profile/${ApiHttp.encode(username)}"
 
+    fun lastfmLink(username: String): String = "https://www.last.fm/user/${ApiHttp.encode(username)}"
+
+    fun listenBrainzLink(username: String): String = "https://listenbrainz.org/user/${ApiHttp.encode(username)}/"
+
     fun webLink(username: String): String =
         if (DataSource.lb) "https://listenbrainz.org/user/${ApiHttp.encode(username)}/"
         else "https://www.last.fm/user/${ApiHttp.encode(username)}"

@@ -84,7 +84,10 @@ object AutoBackupService {
             if (last > 0 && now < nextDue(last, settings.get(Prefs.autoBackupFreq))) return false // not due yet
 
             // No point saving an app that has no account.
-            if (settings.get(Prefs.username).isEmpty() || settings.get(Prefs.apiKey).isEmpty()) return false
+            // ListenBrainz accounts have a token and no Last.fm key: they count too.
+            val lfm = settings.get(Prefs.username).isNotEmpty() && settings.get(Prefs.apiKey).isNotEmpty()
+            val lb = settings.get(Prefs.lbToken).isNotEmpty()
+            if (!lfm && !lb) return false
 
             val payload = BackupService.buildBackupJson(
                 BackupOptions(includeScrobbles = settings.get(Prefs.autoBackupIncludeScrobbles)),
