@@ -309,7 +309,7 @@ private fun SignedOutHost() {
             com.sanobld.laststats.ui.screens.dashboard.NewsPage(
                 items = news,
                 update = null,
-                seen = settings.get(Prefs.newsSeen).toSet(),
+                seen = settings.collectAsState(Prefs.newsSeen).value.toSet(),
                 onSeen = { ids -> settings.put(Prefs.newsSeen, (settings.get(Prefs.newsSeen) + ids).distinct()) },
                 onBack = { n.pop() },
                 onOpen = { d ->

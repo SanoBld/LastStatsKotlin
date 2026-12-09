@@ -48,7 +48,7 @@
     <string name="widget_label_top_artist">Top artista</string>
     <string name="widget_label_week_chart">Ultimi 7 giorni</string>
     <string name="widget_label_counters">Contatori · schede</string>
-    <string name="widget_label_now_card">In riproduzione · scheda</string>
+    <string name="widget_label_now_card">In riproduzione</string>
     <string name="widget_label_today_card">Oggi · scheda</string>
     <string name="widget_label_streak_card">Serie · scheda</string>
     <string name="widget_label_calendar_card">Calendario · scheda</string>

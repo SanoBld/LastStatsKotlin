@@ -201,7 +201,8 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
     val solo by settings.collectAsState(Prefs.discoverSolo)
     val savedSources by settings.collectAsState(Prefs.discoverSources)
     val discoverSources = remember(savedSources) { loadDiscoverSources() }
-    val favoritesEnabled = DataSource.lb || settings.get(Prefs.sessionKey).isNotEmpty()
+    val sessionKey by settings.collectAsState(Prefs.sessionKey)
+    val favoritesEnabled = DataSource.lb || sessionKey.isNotEmpty()
     val savedOrder by settings.collectAsState(Prefs.sectionOrder)
     val order = remember(savedOrder) { SettingsLogic.migrateSectionOrder(savedOrder) }
     var showMenu by remember { mutableStateOf(false) }
@@ -224,7 +225,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                         NewsPage(
                             items = state.news,
                             update = update,
-                            seen = AppContainer.instance.settings.get(Prefs.newsSeen).toSet(),
+                            seen = AppContainer.instance.settings.collectAsState(Prefs.newsSeen).value.toSet(),
                             onSeen = { ids -> onNewsSeen(ids) },
                             onBack = { n.pop() },
                             onOpen = { d -> n.push("notification_detail") { n2 -> NotificationDetailPage(d, onBack = { n2.pop() }, onOpenRecap = { period -> com.sanobld.laststats.ui.screens.recap.openRecapStory(n2, period) }) } },
@@ -348,7 +349,7 @@ private fun DashboardContent(state: DashboardState, service: LastFmService, onRe
                             NewsPage(
                                 items = state.news,
                                 update = update,
-                                seen = AppContainer.instance.settings.get(Prefs.newsSeen).toSet(),
+                                seen = AppContainer.instance.settings.collectAsState(Prefs.newsSeen).value.toSet(),
                             onSeen = { ids -> onNewsSeen(ids) },
                                 onBack = { n.pop() },
                                 onOpen = { d -> n.push("notification_detail") { n2 -> NotificationDetailPage(d, onBack = { n2.pop() }, onOpenRecap = { period -> openRecapStory(n2, period) }) } },

@@ -293,7 +293,7 @@ object WidgetService {
                     "is_playing" to playing,
                 ),
             )
-            host.update(listOf(WidgetNames.NOW_PLAYING, WidgetNames.RECAP, WidgetNames.CARD_NOW))
+            host.update(listOf(WidgetNames.RECAP, WidgetNames.CARD_NOW))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -335,7 +335,7 @@ object WidgetService {
             host.update(
                 listOf(
                     WidgetNames.HEATMAP, WidgetNames.OVERVIEW, WidgetNames.TODAY, WidgetNames.STREAK, WidgetNames.WEEK_CHART,
-                    WidgetNames.OV_PLAYS, WidgetNames.OV_TOP, WidgetNames.CARD_CALENDAR, WidgetNames.CARD_COUNTERS,
+                    WidgetNames.OV_PLAYS, WidgetNames.OV_TOP, WidgetNames.CARD_COUNTERS,
                 ),
             )
         } catch (_: Exception) {

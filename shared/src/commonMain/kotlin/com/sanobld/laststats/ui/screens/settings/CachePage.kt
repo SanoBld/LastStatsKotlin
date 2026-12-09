@@ -44,6 +44,7 @@ import com.sanobld.laststats.AppContainer
 import com.sanobld.laststats.core.L
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.local.StorageManager
+import com.sanobld.laststats.data.local.collectAsState
 import com.sanobld.laststats.data.local.StorageStats
 import com.sanobld.laststats.data.remote.ImageService
 import com.sanobld.laststats.data.remote.MotionArtworkService
@@ -94,6 +95,12 @@ fun CachePage(nav: NavController) {
     var clearing by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<PendingClear?>(null) }
 
+    // The limits are read as state: the chosen value shows at once, not only after leaving the page
+    val cfg = AppContainer.instance.settings
+    val imgMax by cfg.collectAsState(com.sanobld.laststats.data.local.Prefs.maxImageBytes)
+    val vidMax by cfg.collectAsState(com.sanobld.laststats.data.local.Prefs.maxVideoBytes)
+    val apiMax by cfg.collectAsState(com.sanobld.laststats.data.local.Prefs.maxApiBytes)
+
     suspend fun reload() {
         stats = StorageManager.getStats()
     }
@@ -122,7 +129,7 @@ fun CachePage(nav: NavController) {
                     icon = Icons.Rounded.PhotoLibrary,
                     title = tx("cache_img_limit_t"),
                     options = imageLimits.map { ChoiceOption("${it.second}", it.first) },
-                    value = "${StorageManager.maxBytes}",
+                    value = "$imgMax",
                     description = tx("cache_img_limit_s"),
                     onChanged = { v ->
                         scope.launch {
@@ -138,7 +145,7 @@ fun CachePage(nav: NavController) {
                     icon = Icons.Rounded.MovieFilter,
                     title = tx("cache_vid_limit_t"),
                     options = videoLimits.map { ChoiceOption("${it.second}", if (it.second < 0) tx("cache_video_off") else it.first) },
-                    value = "${StorageManager.videoMaxBytes}",
+                    value = "$vidMax",
                     description = tx("cache_vid_limit_s"),
                     onChanged = { v -> scope.launch { StorageManager.setVideoMaxBytes(v.toLong()); reload() } },
                 )
@@ -148,7 +155,7 @@ fun CachePage(nav: NavController) {
                     icon = Icons.Rounded.Api,
                     title = tx("cache_api_limit_t"),
                     options = apiLimits.map { ChoiceOption("${it.second}", it.first) },
-                    value = "${StorageManager.apiMaxBytes}",
+                    value = "$apiMax",
                     description = tx("cache_api_limit_s"),
                     onChanged = { v -> scope.launch { StorageManager.setApiMaxBytes(v.toLong()); reload() } },
                 )

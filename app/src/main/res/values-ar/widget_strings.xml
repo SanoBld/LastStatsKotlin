@@ -48,7 +48,7 @@
     <string name="widget_label_top_artist">أفضل فنان</string>
     <string name="widget_label_week_chart">آخر 7 أيام</string>
     <string name="widget_label_counters">العدادات · بطاقات</string>
-    <string name="widget_label_now_card">يُشغَّل الآن · بطاقة</string>
+    <string name="widget_label_now_card">يُشغَّل الآن</string>
     <string name="widget_label_today_card">اليوم · بطاقة</string>
     <string name="widget_label_streak_card">سلسلة · بطاقة</string>
     <string name="widget_label_calendar_card">التقويم · بطاقة</string>

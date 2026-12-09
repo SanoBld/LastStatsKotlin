@@ -64,7 +64,7 @@
     <string name="widget_label_top_artist">Top artist</string>
     <string name="widget_label_week_chart">Last 7 days</string>
     <string name="widget_label_counters">Counters · cards</string>
-    <string name="widget_label_now_card">Now playing · card</string>
+    <string name="widget_label_now_card">Now playing</string>
     <string name="widget_label_today_card">Today · card</string>
     <string name="widget_label_streak_card">Streak · card</string>
     <string name="widget_label_calendar_card">Calendar · card</string>

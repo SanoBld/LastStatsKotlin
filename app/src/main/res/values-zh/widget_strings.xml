@@ -48,7 +48,7 @@
     <string name="widget_label_top_artist">热门艺人</string>
     <string name="widget_label_week_chart">最近 7 天</string>
     <string name="widget_label_counters">计数 · 卡片</string>
-    <string name="widget_label_now_card">正在播放 · 卡片</string>
+    <string name="widget_label_now_card">正在播放</string>
     <string name="widget_label_today_card">今天 · 卡片</string>
     <string name="widget_label_streak_card">连续 · 卡片</string>
     <string name="widget_label_calendar_card">日历 · 卡片</string>

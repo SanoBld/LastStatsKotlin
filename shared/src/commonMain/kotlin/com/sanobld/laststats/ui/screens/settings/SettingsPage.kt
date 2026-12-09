@@ -27,6 +27,7 @@ import com.sanobld.laststats.ui.components.observePress
 import com.sanobld.laststats.ui.components.settingsRowContainerColor
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
@@ -259,6 +260,8 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
     val filtered = if (q.isEmpty()) cards else cards.filter { c ->
         SettingsLogic.matches(q, listOf(c.title(), c.subtitle()) + c.keywords)
     }
+    // Every text of every settings page (index built at compile time), so a new setting is found too
+    val deep = remember(q, localeCode) { deepSearch(q) }
 
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding()) {
         val wide = maxWidth >= 720.dp
@@ -351,6 +354,10 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
                             onOpen = { page -> haptic(M3Haptic.Light); SettingsPages.open(nav, page, username) },
                         )
                     }
+                    if (deep.isNotEmpty()) {
+                        DeepResults(deep, cards) { page -> haptic(M3Haptic.Light); SettingsPages.open(nav, page, username) }
+                        Spacer(Modifier.height(12.dp))
+                    }
                     val info = updateInfo
                     if (info != null) {
                         UpdateBanner(info.version) { haptic(M3Haptic.Light); SettingsPages.open(nav, "updates", username) }
@@ -360,7 +367,7 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
                     Spacer(Modifier.height(4.dp))
                 }
             }
-            if (filtered.isEmpty()) {
+            if (filtered.isEmpty() && deep.isEmpty()) {
                 item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         tx("ui_no_settings_found"),
@@ -632,5 +639,56 @@ private fun RestartNotice() {
         Icon(Icons.Rounded.RestartAlt, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(10.dp))
         Text(L.settingsRestartNotice, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+    }
+}
+
+/** One hit of the full search: the page it is on and the text found there. */
+private class DeepHit(val route: String, val text: String)
+
+private fun deepSearch(q: String): List<DeepHit> {
+    if (q.length < 2) return emptyList()
+    val out = ArrayList<DeepHit>()
+    val seen = HashSet<String>()
+    for ((route, keys) in settingsSearchIndex) {
+        for (k in keys.split(' ')) {
+            val raw = com.sanobld.laststats.core.StringTable.getOrNull(k) ?: continue
+            val text = SettingsLogic.cleanLabel(raw)
+            if (text.length < 3 || !SettingsLogic.matchesText(q, text)) continue
+            if (seen.add(route + "|" + text.lowercase())) out.add(DeepHit(route, text))
+        }
+    }
+    // Short texts first: they are titles of settings, long ones are explanations
+    return out.sortedBy { it.text.length }.take(20)
+}
+
+/** Settings found inside the pages, grouped under the name of their page. */
+@Composable
+private fun DeepResults(hits: List<DeepHit>, cards: List<CardData>, onOpen: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainer),
+    ) {
+        for ((route, group) in hits.groupBy { it.route }) {
+            val card = cards.firstOrNull { it.id == route }
+            val pageName = card?.title?.invoke() ?: if (route == "connections") tx("conn_btn_t") else route
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(card?.icon ?: Icons.Rounded.Link, null, tint = scheme.primary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(pageName, style = MaterialTheme.typography.labelLarge, color = scheme.primary, fontWeight = FontWeight.Bold)
+            }
+            for (h in group.take(5)) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(route) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        h.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(Icons.Rounded.ChevronRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
     }
 }

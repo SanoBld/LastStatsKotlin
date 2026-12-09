@@ -73,4 +73,11 @@ class SettingsLogicTest {
         assertTrue(SettingsLogic.releaseVisible("all", false, "5.0.0", "Fixed the Charts page", "charts"))
         assertFalse(SettingsLogic.releaseVisible("all", false, "5.0.0", "x", "zzz"))
     }
+
+    @Test
+    fun keywordInsideAWordIsNoMatch() {
+        assertFalse(SettingsLogic.matches("rapide", listOf("api")))
+        assertTrue(SettingsLogic.matchesText("barre onglets", "Style de la barre d'onglets"))
+        assertFalse(SettingsLogic.matchesText("x", "Style"))
+    }
 }

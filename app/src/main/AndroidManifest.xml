@@ -370,17 +370,6 @@
                 android:resource="@xml/scrobble_count_widget_info" />
         </receiver>
         <receiver
-            android:name=".system.widgets.NowPlayingWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_label_now_playing">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/now_playing_widget_info" />
-        </receiver>
-        <receiver
             android:name=".system.widgets.LovedCountWidgetProvider"
             android:exported="true"
             android:label="@string/widget_label_loved">
@@ -523,17 +512,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/card_now_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".system.widgets.CardCalendarWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_label_calendar_card">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/card_calendar_widget_info" />
         </receiver>
 
         <receiver

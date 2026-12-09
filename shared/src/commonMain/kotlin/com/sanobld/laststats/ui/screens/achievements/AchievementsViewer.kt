@@ -317,6 +317,23 @@ private fun ShareBadgeArt(a: AchievementProgress, icon: ImageVector) {
         ) {
             Icon(icon, null, tint = tierOnColor(a.def.tier), modifier = Modifier.size(80.dp))
         }
+        // Whose badge it is, on top
+        val user = AchvOwner.username
+        if (user.isNotEmpty()) {
+            Row(
+                Modifier.align(Alignment.TopStart).padding(18.dp)
+                    .clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.28f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val shown = AchvOwner.displayName.ifEmpty { user }
+                Text(shown, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                if (shown != user) {
+                    Spacer(Modifier.width(6.dp))
+                    Text("@$user", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = 24.dp, bottom = 22.dp)) {
             Text(categoryLabel(a.def.category), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(2.dp))

@@ -87,7 +87,6 @@ interface NotificationHost {
 
 object WidgetNames {
     const val SCROBBLES = "ScrobbleCountWidgetProvider"
-    const val NOW_PLAYING = "NowPlayingWidgetProvider"
     const val LOVED = "LovedCountWidgetProvider"
     const val WEEKLY = "WeeklyScrobblesWidgetProvider"
     const val RECAP = "RecapWidgetProvider"
@@ -100,10 +99,9 @@ object WidgetNames {
     const val TOP_ARTIST = "TopArtistWidgetProvider"
     const val WEEK_CHART = "WeekChartWidgetProvider"
     const val CARD_NOW = "CardNowPlayingWidgetProvider"
-    const val CARD_CALENDAR = "CardCalendarWidgetProvider"
     const val CARD_COUNTERS = "CardCountersWidgetProvider"
-    val cards = listOf(CARD_NOW, CARD_CALENDAR, CARD_COUNTERS)
-    val all = listOf(SCROBBLES, NOW_PLAYING, LOVED, WEEKLY, RECAP, HEATMAP, OVERVIEW, OV_PLAYS, OV_TOP, TODAY, STREAK, TOP_ARTIST, WEEK_CHART) + cards
+    val cards = listOf(CARD_NOW, CARD_COUNTERS)
+    val all = listOf(SCROBBLES, LOVED, WEEKLY, RECAP, HEATMAP, OVERVIEW, OV_PLAYS, OV_TOP, TODAY, STREAK, TOP_ARTIST, WEEK_CHART) + cards
 }
 
 /** One widget of the in-app gallery: its provider name, its title and what it shows. */

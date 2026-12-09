@@ -188,7 +188,7 @@ object WidgetRefresher {
         try {
             val manager = AppWidgetManager.getInstance(context)
             for (cls in (listOf(
-                NowPlayingWidgetProvider::class.java, ScrobbleCountWidgetProvider::class.java,
+                ScrobbleCountWidgetProvider::class.java,
                 LovedCountWidgetProvider::class.java, WeeklyScrobblesWidgetProvider::class.java,
                 RecapWidgetProvider::class.java, HeatmapWidgetProvider::class.java,
                 TodayWidgetProvider::class.java, StreakWidgetProvider::class.java, TopArtistWidgetProvider::class.java,

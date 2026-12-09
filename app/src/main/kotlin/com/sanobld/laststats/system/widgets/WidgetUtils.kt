@@ -54,7 +54,6 @@ object WidgetUtils {
     /** Provider classes by the names the shared code uses. */
     fun providerClass(name: String): Class<*>? = when (name) {
         WidgetNames.SCROBBLES -> ScrobbleCountWidgetProvider::class.java
-        WidgetNames.NOW_PLAYING -> NowPlayingWidgetProvider::class.java
         WidgetNames.LOVED -> LovedCountWidgetProvider::class.java
         WidgetNames.WEEKLY -> WeeklyScrobblesWidgetProvider::class.java
         WidgetNames.RECAP -> RecapWidgetProvider::class.java
@@ -67,7 +66,6 @@ object WidgetUtils {
         WidgetNames.TOP_ARTIST -> TopArtistWidgetProvider::class.java
         WidgetNames.WEEK_CHART -> WeekChartWidgetProvider::class.java
         WidgetNames.CARD_NOW -> CardNowPlayingWidgetProvider::class.java
-        WidgetNames.CARD_CALENDAR -> CardCalendarWidgetProvider::class.java
         WidgetNames.CARD_COUNTERS -> CardCountersWidgetProvider::class.java
         else -> null
     }
@@ -142,7 +140,6 @@ class AndroidWidgets(private val context: Context) : WidgetHost {
             WidgetInfo(WidgetNames.CARD_NOW, s(R.string.widget_label_now_card), s(R.string.widget_desc_now_card), 260, 110, count(WidgetNames.CARD_NOW)),
             WidgetInfo(WidgetNames.TODAY, s(R.string.widget_label_today), s(R.string.widget_desc_today_card), 160, 160, count(WidgetNames.TODAY)),
             WidgetInfo(WidgetNames.STREAK, s(R.string.widget_label_streak), s(R.string.widget_desc_streak), 180, 120, count(WidgetNames.STREAK)),
-            WidgetInfo(WidgetNames.CARD_CALENDAR, s(R.string.widget_label_calendar_card), s(R.string.widget_desc_heatmap), 260, 120, count(WidgetNames.CARD_CALENDAR)),
             WidgetInfo(WidgetNames.TOP_ARTIST, s(R.string.widget_label_top_artist), s(R.string.widget_desc_top_artist), 220, 110, count(WidgetNames.TOP_ARTIST)),
             WidgetInfo(WidgetNames.SCROBBLES, s(R.string.widget_label_scrobbles), s(R.string.widget_desc_scrobbles), 140, 140, count(WidgetNames.SCROBBLES)),
             WidgetInfo(WidgetNames.WEEKLY, s(R.string.widget_label_weekly), s(R.string.widget_desc_weekly), 140, 140, count(WidgetNames.WEEKLY)),

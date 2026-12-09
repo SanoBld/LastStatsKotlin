@@ -173,6 +173,13 @@ fun AchievementsPage(username: String, nav: NavController) {
     var loading by remember(username, reload) { mutableStateOf(true) }
     var data by remember(username, reload) { mutableStateOf<AchvData?>(null) }
 
+    // Whose badges these are, for the name on the share picture (the pages opened from here read it)
+    val chosenName by settings.collectAsState(Prefs.displayName)
+    androidx.compose.runtime.SideEffect {
+        AchvOwner.username = username
+        AchvOwner.displayName = if (username.equals(me, ignoreCase = true)) chosenName.trim() else ""
+    }
+
     LaunchedEffect(username, service, reload) {
         loading = true
         data = loadAchievements(service, username, me)
@@ -200,6 +207,12 @@ fun AchievementsPage(username: String, nav: NavController) {
             }
         }
     }
+}
+
+/** Owner of the achievements on screen. */
+internal object AchvOwner {
+    var username by androidx.compose.runtime.mutableStateOf("")
+    var displayName by androidx.compose.runtime.mutableStateOf("")
 }
 
 @Composable

@@ -48,7 +48,7 @@
     <string name="widget_label_top_artist">Топ артист</string>
     <string name="widget_label_week_chart">Последние 7 дней</string>
     <string name="widget_label_counters">Счётчики · карточки</string>
-    <string name="widget_label_now_card">Сейчас играет · карточка</string>
+    <string name="widget_label_now_card">Сейчас играет</string>
     <string name="widget_label_today_card">Сегодня · карточка</string>
     <string name="widget_label_streak_card">Серия · карточка</string>
     <string name="widget_label_calendar_card">Календарь · карточка</string>

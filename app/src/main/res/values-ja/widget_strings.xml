@@ -48,7 +48,7 @@
     <string name="widget_label_top_artist">トップアーティスト</string>
     <string name="widget_label_week_chart">過去7日間</string>
     <string name="widget_label_counters">カウンター · カード</string>
-    <string name="widget_label_now_card">再生中 · カード</string>
+    <string name="widget_label_now_card">再生中</string>
     <string name="widget_label_today_card">今日 · カード</string>
     <string name="widget_label_streak_card">連続記録 · カード</string>
     <string name="widget_label_calendar_card">カレンダー · カード</string>

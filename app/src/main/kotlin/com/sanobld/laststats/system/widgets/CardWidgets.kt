@@ -534,56 +534,6 @@ internal object ArtMemory {
     @Volatile var bitmap: Bitmap? = null
 }
 
-// ── Calendar ─────────────────────────────────────────────────────────────────
-
-/** The listening calendar card of the overview, alone: one rounded square per day. */
-class CardCalendarWidgetProvider : CardWidgetProvider() {
-    override val previewDp = 260 to 120
-
-    override fun refresh(context: Context, done: (Boolean) -> Unit) =
-        WidgetRefresher.refresh(context, this::class.java, today = true, done = done)
-
-    override fun paint(context: Context, c: Canvas, w: Float, h: Float, f: Float, data: SharedPreferences, p: WidgetPalette) {
-        val bg = CardKit.secondaryBg(p)
-        val fg = CardKit.onColor(bg)
-        CardKit.card(c, RectF(0f, 0f, w, h), bg, 28 * f)
-        val bold = CardKit.font(context, true)
-        val medium = CardKit.font(context, false)
-        val pad = 14 * f
-        val days = CardKit.heatmap(data)
-        val label = context.getString(R.string.widget_card_calendar)
-        CardKit.text(c, label, pad, pad + 12 * f, 13 * f, fg, bold, w * 0.6f)
-        val today = CardKit.today(data)
-        CardKit.text(c, context.getString(R.string.widget_card_today_short, CardKit.fmt(today.toLong())), w - pad, pad + 12 * f, 11 * f, CardKit.alpha(fg, 0.75f), medium, w * 0.35f, Paint.Align.RIGHT)
-
-        val gridTop = pad + 24 * f
-        val gridH = h - pad - gridTop
-        if (gridH < 8 * f) return
-        val rows = 7
-        val g = 3 * f
-        val cell = ((gridH - g * (rows - 1)) / rows).coerceAtMost(16 * f).coerceAtLeast(3 * f)
-        val cols = ((w - 2 * pad + g) / (cell + g)).toInt().coerceIn(1, 53)
-        val left = pad + (w - 2 * pad - (cols * (cell + g) - g)) / 2f
-        val max = days.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-        val dot = p.secondary
-        val cal = Calendar.getInstance()
-        // Columns are weeks (Monday on top), the current week is the last column
-        val dow = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 // 0 = Monday
-        val cp = Paint(Paint.ANTI_ALIAS_FLAG)
-        for (col in 0 until cols) for (row in 0 until rows) {
-            val back = (cols - 1 - col) * 7 + (dow - row)
-            if (back < 0) continue // later this week
-            val d = Calendar.getInstance()
-            d.add(Calendar.DAY_OF_YEAR, -back)
-            val v = (days[CardKit.dayKey(d)] ?: 0).toFloat() / max
-            cp.color = if (back == 0 && v > 0f) p.accent else CardKit.alpha(dot, if (v <= 0f) 0.15f else 0.35f + 0.65f * v)
-            val x = left + col * (cell + g)
-            val y = gridTop + row * (cell + g)
-            c.drawRoundRect(RectF(x, y, x + cell, y + cell), cell / 3f, cell / 3f, cp)
-        }
-    }
-}
-
 // ── Top artist of the week ───────────────────────────────────────────────────
 
 /** Most played artist of the last seven days: their initial in a Material clover, name and plays. */
@@ -720,7 +670,6 @@ internal object CardWidgets {
         StreakWidgetProvider::class.java,
         TopArtistWidgetProvider::class.java,
         CardNowPlayingWidgetProvider::class.java,
-        CardCalendarWidgetProvider::class.java,
         CardCountersWidgetProvider::class.java,
     )
 

@@ -1,4 +1,5 @@
 package com.sanobld.laststats.ui.screens.settings
+// settings-search: appearance
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi

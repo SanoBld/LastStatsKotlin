@@ -33,8 +33,22 @@ object SettingsLogic {
         val hay = haystack.map { fold(it) }
         val joined = hay.joinToString(" | ")
         if (q.split(Regex("\\s+")).all { joined.contains(it) }) return true
-        return hay.any { it.length >= 3 && q.contains(it) }
+        // A keyword typed inside a longer query ("theme sombre"): whole words only, so "rapide" never finds "api"
+        val padded = " $q "
+        return hay.any { it.length >= 3 && padded.contains(" $it ") }
     }
+
+    /** True when every word of [query] is in [text] (accents and case ignored). */
+    fun matchesText(query: String, text: String): Boolean {
+        val q = fold(query.trim())
+        if (q.length < 2) return false
+        val t = fold(text)
+        return q.split(Regex("\\s+")).all { t.contains(it) }
+    }
+
+    /** A string of the app as shown in a search result: placeholders and line breaks out. */
+    fun cleanLabel(s: String): String =
+        s.replace(Regex("\\{[^}]*}"), "").replace(Regex("\\s+"), " ").trim().trim(':', '·', '-', ' ')
 
     /** Drops unknown ids and adds the missing ones at the end. */
     fun migrateSectionOrder(saved: List<String>?): List<String> {

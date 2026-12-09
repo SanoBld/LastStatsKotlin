@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -121,7 +123,17 @@ fun UpdatesPage(nav: NavController) {
         check()
     }
 
+    val lastCheck by settings.collectAsState(Prefs.lastUpdateCheck)
+
     SettingsPageFrame(nav, L.settingsUpdates) {
+        VersionHero(
+            beta = beta,
+            checking = checking,
+            error = error,
+            available = info?.version,
+            lastCheck = lastCheck,
+            onCheck = { scope.launch { check() } },
+        )
         val u = info
         if (u != null) {
             // The banner pops in with a bounce; its badge turns slowly
@@ -231,28 +243,6 @@ fun UpdatesPage(nav: NavController) {
             }
         }
 
-        SettingsSection(L.updatesCurrentVersion) {
-            row {
-                SettingTile(
-                    title = L.settingsVersion,
-                    icon = Icons.Rounded.Info,
-                    trailing = {
-                        Text(
-                            UpdateService.displayVersion ?: "dev",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontFamily = FontFamily.Monospace,
-                            color = scheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(scheme.surfaceContainerHighest)
-                                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    },
-                )
-            }
-        }
-
         SettingsSection(L.settingsUpdates) {
             row {
                 SettingSwitchRow(
@@ -278,34 +268,6 @@ fun UpdatesPage(nav: NavController) {
                 )
             }
             row {
-                val sub = when {
-                    error != null -> error.orEmpty()
-                    info == null -> L.settingsUpToDate
-                    else -> L.settingsUpdateAvailable(info?.version.orEmpty())
-                }
-                val subColor = when {
-                    error != null -> scheme.error
-                    info == null -> Color(0xFF43A047)
-                    else -> scheme.tertiary
-                }
-                SettingTile(
-                    title = L.settingsCheckNow,
-                    leading = {
-                        if (checking) {
-                            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { M3Spinner(Modifier.size(22.dp)) }
-                        } else {
-                            M3CookieBadge(color = scheme.secondaryContainer, size = 40.dp) {
-                                Icon(Icons.Rounded.Refresh, null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                    },
-                    subtitleContent = { Text(sub, style = MaterialTheme.typography.bodySmall, color = subColor, fontWeight = FontWeight.SemiBold) },
-                    trailing = { Icon(Icons.Rounded.ChevronRight, null, tint = scheme.onSurfaceVariant) },
-                    enabled = !checking,
-                    onClick = { scope.launch { check() } },
-                )
-            }
-            row {
                 SettingTile(
                     title = tx("ui_version_history"),
                     subtitle = tx("ui_all_past_releases_chan"),
@@ -314,6 +276,79 @@ fun UpdatesPage(nav: NavController) {
                     onClick = { nav.push("settings_update_history") { UpdateHistoryPage(it) } },
                 )
             }
+        }
+    }
+}
+
+/** The installed version, its channel and where the check stands, with the check button. */
+@Composable
+private fun VersionHero(
+    beta: Boolean,
+    checking: Boolean,
+    error: String?,
+    available: String?,
+    lastCheck: Long,
+    onCheck: () -> Unit,
+) {
+    val s = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(s.primaryContainer).padding(20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            com.sanobld.laststats.ui.components.AppMark(56.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("LastStats", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = s.onPrimaryContainer)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        UpdateService.displayVersion ?: "dev",
+                        style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace,
+                        color = s.onPrimaryContainer,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (beta) "BETA" else "STABLE",
+                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                        color = if (beta) s.onTertiary else s.onPrimary,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (beta) s.tertiary else s.primary)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        // Where the check stands: never claims "up to date" without a check
+        val (icon, line, tint) = when {
+            checking -> Triple(Icons.Rounded.Refresh, L.settingsCheckingUpdates, s.onPrimaryContainer)
+            error != null -> Triple(Icons.Rounded.ErrorOutline, error, s.error)
+            available != null -> Triple(Icons.Rounded.SystemUpdate, L.settingsUpdateAvailable(available), s.tertiary)
+            lastCheck > 0 -> Triple(Icons.Rounded.CheckCircle, L.settingsUpToDate, s.primary)
+            else -> Triple(Icons.Rounded.Info, tx("upd_never_checked"), s.onPrimaryContainer)
+        }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.surface.copy(alpha = 0.6f)).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (checking) M3Spinner(Modifier.size(20.dp)) else Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(line, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (error != null) s.error else s.onSurface)
+                if (lastCheck > 0) {
+                    Text(
+                        tx("upd_last_check", mapOf("d" to fmtReleaseDate(lastCheck))),
+                        style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        androidx.compose.material3.Button(
+            onClick = onCheck, enabled = !checking,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(L.settingsCheckNow, style = MaterialTheme.typography.titleSmall)
         }
     }
 }

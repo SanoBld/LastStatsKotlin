@@ -58,7 +58,7 @@
     <string name="widget_label_top_artist">Top artiste</string>
     <string name="widget_label_week_chart">7 derniers jours</string>
     <string name="widget_label_counters">Compteurs · cartes</string>
-    <string name="widget_label_now_card">Écoute en cours · carte</string>
+    <string name="widget_label_now_card">Écoute en cours</string>
     <string name="widget_label_today_card">Aujourd\'hui · carte</string>
     <string name="widget_label_streak_card">Série · carte</string>
     <string name="widget_label_calendar_card">Calendrier · carte</string>
