@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.recap
 
 import com.sanobld.laststats.ui.components.SegmentedToggle
+import com.sanobld.laststats.ui.theme.m3Clickable
 import com.sanobld.laststats.data.local.CustomFontStore
 import androidx.compose.runtime.collectAsState as collectFlowAsState
 import androidx.compose.material3.TextButton
@@ -221,7 +222,7 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
                     Box(
                         Modifier.size(40.dp).clip(CircleShape).background(c)
                             .border(BorderStroke(3.dp, if (on) sc.onSurface else Color.Transparent), CircleShape)
-                            .clickable {
+                            .m3Clickable(onClick = {
                                 backup.save()
                                 settings.put(Prefs.useDynamicColor, false)
                                 settings.put(Prefs.useNowPlayingColor, false)
@@ -229,7 +230,7 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
                                 settings.put(Prefs.useDayNightAccent, false)
                                 settings.put(Prefs.yearCoverColours, false)
                                 settings.put(Prefs.accent, hex)
-                            },
+                            }),
                         contentAlignment = Alignment.Center,
                     ) { if (on) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = Color.White) }
                 }
@@ -259,7 +260,7 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
                     Box(
                         Modifier.size(48.dp).clip(if (m == "mix") CircleShape else resolveImageShape(m, 0))
                             .background(if (on) sc.primary else sc.secondaryContainer)
-                            .clickable { backup.save(); settings.put(Prefs.imageShape, m) },
+                            .m3Clickable(onClick = { backup.save(); settings.put(Prefs.imageShape, m) }),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (m == "mix") Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(22.dp), tint = if (on) sc.onPrimary else sc.onSecondaryContainer)
@@ -276,7 +277,7 @@ internal fun YearRecapStyleSheet(backup: YrStyleBackup, onDismiss: () -> Unit) {
                     Box(
                         Modifier.clip(RoundedCornerShape(16.dp))
                             .background(if (on) sc.primaryContainer else sc.surfaceContainerHighest)
-                            .clickable { backup.save(); settings.put(Prefs.appFont, o.key) }
+                            .m3Clickable(onClick = { backup.save(); settings.put(Prefs.appFont, o.key) })
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
                         Text(

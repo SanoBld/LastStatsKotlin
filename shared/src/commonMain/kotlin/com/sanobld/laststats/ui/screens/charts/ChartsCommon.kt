@@ -132,7 +132,7 @@ fun DrawScope.paintText(
     m: TextMeasurer, text: String, o: Offset, color: Color,
     size: Float = 10f, weight: FontWeight = FontWeight.SemiBold, align: Int = 1,
 ) {
-    val r = m.measure(text, TextStyle(color = color, fontSize = size.sp, fontWeight = weight))
+    val r = m.measure(text, TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = com.sanobld.laststats.ui.theme.CanvasFont.family))
     val dx = when (align) {
         0 -> 0f
         1 -> -r.size.width / 2f

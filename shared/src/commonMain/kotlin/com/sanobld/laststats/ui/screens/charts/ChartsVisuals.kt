@@ -164,12 +164,12 @@ fun ClockChart(data: Map<Int, Int>) {
             // Hour and caption stacked from their real measured heights, centred together, kept inside the inner ring
             val inner = (r0 - 6.dp.toPx()) * 2f
             var big = 24f
-            var bigM = m.measure("${hh(cur)}h", TextStyle(fontSize = big.sp, fontWeight = FontWeight.Black))
+            var bigM = m.measure("${hh(cur)}h", TextStyle(fontSize = big.sp, fontWeight = FontWeight.Black, fontFamily = com.sanobld.laststats.ui.theme.CanvasFont.family))
             while (bigM.size.width > inner * 0.8f && big > 12f) {
                 big -= 1f
-                bigM = m.measure("${hh(cur)}h", TextStyle(fontSize = big.sp, fontWeight = FontWeight.Black))
+                bigM = m.measure("${hh(cur)}h", TextStyle(fontSize = big.sp, fontWeight = FontWeight.Black, fontFamily = com.sanobld.laststats.ui.theme.CanvasFont.family))
             }
-            val subM = m.measure(sub, TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold), constraints = androidx.compose.ui.unit.Constraints(maxWidth = inner.toInt().coerceAtLeast(1)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            val subM = m.measure(sub, TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, fontFamily = com.sanobld.laststats.ui.theme.CanvasFont.family), constraints = androidx.compose.ui.unit.Constraints(maxWidth = inner.toInt().coerceAtLeast(1)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             val gapY = 2.dp.toPx()
             val totalH = bigM.size.height + gapY + subM.size.height
             val top = c.y - totalH / 2f
@@ -247,12 +247,15 @@ fun <T> ShareDonut(items: List<T>, label: (T) -> String, plays: (T) -> Long, onT
     val vals = top.map { plays(it) }
     val rest = total - vals.sum()
     val pal = palette()
+    // Text on the card's own container colour, so it reads on any scheme (theme, cover, shared picture)
+    val ink = s.onSurface
+    val soft = s.onSurfaceVariant
     val segs = vals + (if (rest > 0) listOf(rest) else emptyList())
     val p = rememberReveal(1000)
     fun pct(v: Long): String = if (total > 0) "${(v * 100.0 / total).roundToInt()}%" else ""
     Row(Modifier.fillMaxWidth().chartCard(s, s.primaryContainer).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
-            val bg = s.surfaceContainerHighest
+            val bg = s.onSurface.copy(alpha = 0.1f)
             Canvas(Modifier.size(150.dp)) {
                 val stroke = 30.dp.toPx()
                 val tl = Offset(stroke / 2f, stroke / 2f)
@@ -270,8 +273,8 @@ fun <T> ShareDonut(items: List<T>, label: (T) -> String, plays: (T) -> Long, onT
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(fmtCompact(total), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-                Text(L.commonPlays, style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant)
+                Text(fmtCompact(total), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = ink)
+                Text(L.commonPlays, style = MaterialTheme.typography.labelSmall, color = soft)
             }
         }
         Spacer(Modifier.width(16.dp))
@@ -285,17 +288,17 @@ fun <T> ShareDonut(items: List<T>, label: (T) -> String, plays: (T) -> Long, onT
                 ) {
                     Box(Modifier.size(12.dp).background(pal[i], CircleShape))
                     Spacer(Modifier.width(8.dp))
-                    Text(label(e), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                    Text(label(e), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = ink)
                     Spacer(Modifier.width(6.dp))
-                    Text(pct(vals[i]), style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant)
+                    Text(pct(vals[i]), style = MaterialTheme.typography.labelSmall, color = soft)
                 }
             }
             if (rest > 0) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(12.dp).background(pal[5], CircleShape))
                     Spacer(Modifier.width(8.dp))
-                    Text(tx("cx_others"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
-                    Text(pct(rest), style = MaterialTheme.typography.labelSmall, color = s.onSurfaceVariant)
+                    Text(tx("cx_others"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = soft, fontWeight = FontWeight.SemiBold)
+                    Text(pct(rest), style = MaterialTheme.typography.labelSmall, color = soft)
                 }
             }
         }

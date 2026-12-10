@@ -488,7 +488,7 @@ private fun DiscoverGroup(
             ) { phase ->
                 when (phase) {
                     // Loading: one rounded card the size of a cover, the official indicator in the middle.
-                    0 -> Box(Modifier.padding(start = 16.dp, top = 12.dp).clickable { scope.launch { select(source) } }) {
+                    0 -> Box(Modifier.padding(start = 16.dp, top = 12.dp).m3Clickable(onClick = { scope.launch { select(source) } })) {
                         Box(
                             Modifier.size(imgSize).clip(RoundedCornerShape(28.dp)).background(scheme.surfaceContainerHigh),
                             contentAlignment = Alignment.Center,
@@ -522,7 +522,7 @@ private fun CarouselRow(items: List<DiscoverItem>, itemWidth: Dp, infinite: Bool
     androidx.compose.runtime.key(source) {
         M3BrowseCarousel(items, itemWidth, Modifier.padding(top = 12.dp), infinite = infinite) { it, _ ->
             val url = rememberDiscoverUrl(it)
-            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().clickable { onTap(it) }) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().m3Clickable(onClick = { onTap(it) })) {
                 CarouselCover(url) {
                     if (it.playCount > 0) {
                         Row(
@@ -605,7 +605,7 @@ private fun ArrowButton(icon: ImageVector, modifier: Modifier, onClick: () -> Un
 private fun DiscoverCard(it: DiscoverItem, imgSize: Dp, onTap: (DiscoverItem) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val url = rememberDiscoverUrl(it)
-    Column(Modifier.padding(end = 12.dp, top = 12.dp).width(imgSize).clickable { onTap(it) }) {
+    Column(Modifier.padding(end = 12.dp, top = 12.dp).width(imgSize).m3Clickable(onClick = { onTap(it) })) {
         Box {
             M3NetImage(url = url, size = imgSize, seed = it.name + it.sub)
             if (it.playCount > 0) {

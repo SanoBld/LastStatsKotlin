@@ -56,9 +56,7 @@ fun PageScaffold(
                         )
                     },
                     navigationIcon = {
-                        FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tx("svc_back"))
-                        }
+                        M3BackButton(onBack)
                     },
                     actions = actions,
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -83,9 +81,7 @@ fun PageScaffold(
                         )
                     },
                     navigationIcon = {
-                        FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tx("svc_back"))
-                        }
+                        M3BackButton(onBack)
                     },
                     actions = actions,
                     colors = TopAppBarDefaults.topAppBarColors(

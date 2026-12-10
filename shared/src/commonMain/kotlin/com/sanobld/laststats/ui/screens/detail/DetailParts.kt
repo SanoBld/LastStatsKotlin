@@ -333,9 +333,9 @@ private fun TagChip(tag: String, onOpen: () -> Unit, onMenu: (androidx.compose.u
     val haptic = rememberHaptics()
     val anchor = remember { M3MenuAnchor() }
     Box(Modifier.m3MenuAnchor(anchor)) {
-        M3Chip(label = tag, selected = true, compact = true, onSelected = {})
+        M3Chip(label = tag, selected = false, compact = true, onSelected = null)
         Box(
-            Modifier.matchParentSize().clip(RoundedCornerShape(50)).combinedClickable(
+            Modifier.matchParentSize().clip(RoundedCornerShape(10.dp)).combinedClickable(
                 onClick = onOpen,
                 onLongClick = {
                     haptic(M3Haptic.Medium)

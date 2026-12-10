@@ -88,9 +88,7 @@ fun SpotifyLoginPage(nav: NavController, onDone: (Boolean) -> Unit) {
                     Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, end = 16.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
-                    androidx.compose.material3.FilledTonalIconButton(onClick = { nav.pop() }) {
-                        androidx.compose.material3.Icon(Icons.AutoMirrored.Rounded.ArrowBack, tx("svc_back"))
-                    }
+                    com.sanobld.laststats.ui.components.M3BackButton({ nav.pop() })
                     androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 8.dp))
                     Text(tx("sp_login_t"), style = MaterialTheme.typography.titleLarge)
                 }

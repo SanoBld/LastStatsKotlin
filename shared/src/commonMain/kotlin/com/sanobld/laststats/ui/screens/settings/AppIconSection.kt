@@ -85,14 +85,10 @@ fun AppIconSection() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(IconGroups.size) { g ->
-                        androidx.compose.material3.FilterChip(
+                        com.sanobld.laststats.ui.components.M3Chip(
+                            label = tx(IconGroups[g].first),
                             selected = g == shownGroup,
-                            onClick = {
-                                haptic(com.sanobld.laststats.core.M3Haptic.Selection)
-                                scope.launch { state.animateScrollToItem(starts[g]) }
-                            },
-                            label = { Text(tx(IconGroups[g].first)) },
-                            shape = androidx.compose.foundation.shape.CircleShape,
+                            onSelected = { scope.launch { state.animateScrollToItem(starts[g]) } },
                         )
                     }
                 }

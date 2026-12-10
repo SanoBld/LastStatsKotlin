@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.recap
 
 import androidx.compose.material.icons.rounded.Today
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Mic
@@ -465,7 +466,7 @@ private fun PodiumRow(e: RankedEntry, type: String) {
     val sub = if (type == "artists") "" else e.artist
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainerHigh)
-            .clickable { open(type, e) }.padding(12.dp),
+            .m3Clickable(onClick = { open(type, e) }).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         M3ShapedBox(seed = e.name, size = 44.dp) { ItemImg(e, type, 44.dp) }

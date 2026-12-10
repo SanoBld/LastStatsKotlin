@@ -130,6 +130,8 @@ fun LastStatsTheme(content: @Composable () -> Unit) {
             if (fontKey == FontCatalog.DEFAULT_KEY) expressiveFonts else null,
         )
     }
+    // Text drawn on canvases (charts, rings) is measured outside the theme: it reads the app font here
+    androidx.compose.runtime.SideEffect { CanvasFont.family = typography.labelMedium.fontFamily }
     val reduced = systemAnimsOff || eco || animLevel >= 1
     val blurOn = blurSetting && !eco && animLevel == 0
 
@@ -199,4 +201,10 @@ object AppComponentColors {
             dividerColor = Color.Transparent,
         )
     }
+}
+
+
+/** The app font for text drawn straight on a canvas, where no TextStyle of the theme reaches. */
+object CanvasFont {
+    var family: androidx.compose.ui.text.font.FontFamily? = null
 }

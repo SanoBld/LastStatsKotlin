@@ -68,9 +68,7 @@ fun M3AppBar(
             .padding(start = 12.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilledTonalIconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tx("svc_back"))
-        }
+        M3BackButton(onBack)
         Spacer(Modifier.width(12.dp))
         if (leading != null) {
             leading()
@@ -115,9 +113,7 @@ fun M3PageHeader(
             .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilledTonalIconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tx("svc_back"))
-        }
+        M3BackButton(onBack)
         Spacer(Modifier.width(12.dp))
         if (leading != null) {
             leading()
@@ -207,5 +203,23 @@ fun M3EmptyState(
             Spacer(Modifier.height(16.dp))
             Text(message, textAlign = TextAlign.Center, color = scheme.onSurfaceVariant)
         }
+    }
+}
+
+
+/**
+ * The app's one back button: a tonal round button that squares off when pressed (Material 3
+ * Expressive shapes) with a light tick, used by every page header so "go back" always looks the same.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun M3BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val haptic = com.sanobld.laststats.core.rememberHaptics()
+    FilledTonalIconButton(
+        onClick = { haptic(com.sanobld.laststats.core.M3Haptic.Light); onClick() },
+        modifier = modifier,
+        shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+    ) {
+        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tx("svc_back"))
     }
 }

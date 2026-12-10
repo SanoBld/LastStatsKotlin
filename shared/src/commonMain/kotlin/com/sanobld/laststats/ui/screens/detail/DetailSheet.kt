@@ -651,7 +651,7 @@ private fun ViewerPlayButton(model: DetailModel) {
                 }
                 .clip(cookie)
                 .background(bg)
-                .clickable { if (!model.previewLoading) model.togglePreview() },
+                .m3Clickable(onClick = { if (!model.previewLoading) model.togglePreview() }),
         )
         if (model.previewLoading || model.previewBuffering) {
             com.sanobld.laststats.ui.components.M3Spinner(Modifier.size(26.dp), color = fg)

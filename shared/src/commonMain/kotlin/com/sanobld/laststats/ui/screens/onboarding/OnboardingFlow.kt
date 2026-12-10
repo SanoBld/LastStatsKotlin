@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.onboarding
 
 import com.sanobld.laststats.ui.components.ExpressiveSwitch
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -511,10 +512,10 @@ private fun OnbChoice(
             .padding(bottom = 2.dp)
             .clip(RoundedCornerShape(if (selected) 28.dp else 20.dp))
             .background(if (selected) scheme.primary else scheme.surfaceContainerLow)
-            .clickable {
+            .m3Clickable(onClick = {
                 haptic(M3Haptic.Selection)
                 onClick()
-            }
+            })
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -544,10 +545,10 @@ private fun Segmented(options: List<Triple<String, ImageVector, String>>, select
                 Modifier
                     .weight(1f)
                     .background(if (on) scheme.secondaryContainer else Color.Transparent)
-                    .clickable {
+                    .m3Clickable(onClick = {
                         haptic(M3Haptic.Selection)
                         onSelect(value)
-                    }
+                    })
                     .padding(vertical = 12.dp, horizontal = 6.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -806,13 +807,13 @@ private fun StyleStep() {
                             .clip(CircleShape)
                             .background(color)
                             .border(if (selected) 3.dp else 0.dp, scheme.onSurface, CircleShape)
-                            .clickable {
+                            .m3Clickable(onClick = {
                                 haptic(M3Haptic.Selection)
                                 settings.putAll {
                                     Prefs.accent.write(it, key)
                                     Prefs.useDynamicColor.write(it, false)
                                 }
-                            },
+                            }),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (selected) Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -846,10 +847,10 @@ private fun StyleStep() {
                     .size(if (isMix) 56.dp else 48.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(if (isMix) scheme.primary else scheme.secondaryContainer)
-                    .clickable {
+                    .m3Clickable(onClick = {
                         haptic(M3Haptic.Selection)
                         settings.put(Prefs.imageShape, "mix")
-                    },
+                    }),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -864,10 +865,10 @@ private fun StyleStep() {
                         .size(if (selected) 56.dp else 48.dp)
                         .clip(ImageShape(i))
                         .background(if (selected) scheme.primary else scheme.secondaryContainer)
-                        .clickable {
+                        .m3Clickable(onClick = {
                             haptic(M3Haptic.Selection)
                             settings.put(Prefs.imageShape, "shape:$i")
-                        },
+                        }),
                 )
             }
         }
@@ -1341,7 +1342,7 @@ private fun FavoritesStep() {
                         Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .border(1.dp, scheme.outlineVariant, RoundedCornerShape(16.dp))
-                            .clickable { toggle(name) }
+                            .m3Clickable(onClick = { toggle(name) })
                             .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1409,10 +1410,10 @@ private fun UserTile(user: Friend, selected: Boolean, service: LastFmService?, o
             .padding(bottom = 6.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerLow)
-            .clickable {
+            .m3Clickable(onClick = {
                 haptic(M3Haptic.Selection)
                 onToggle()
-            }
+            })
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

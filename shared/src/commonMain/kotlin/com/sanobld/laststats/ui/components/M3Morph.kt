@@ -1,6 +1,12 @@
 package com.sanobld.laststats.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import com.sanobld.laststats.ui.theme.m3Clickable
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -282,7 +288,11 @@ fun M3SegmentTile(
 
 // ── Chip ─────────────────────────────────────────────────────────────────────
 
-/** Filter chip: Metrolist's ExpressiveFilterChip (a Material 3 Expressive toggle button). */
+/**
+ * The app's one selection chip, the style of the search filters: a pill of a fixed height whose
+ * colour, corner radius and width morph when it is picked, the icon (or a check) sliding in.
+ * Every filter, year picker and option chip uses it, so the same role always looks and moves the same.
+ */
 @Composable
 fun M3Chip(
     label: String,
@@ -293,24 +303,67 @@ fun M3Chip(
     compact: Boolean = false,
 ) {
     val haptic = rememberHaptics()
-    ExpressiveFilterChip(
+    M3FilterPill(
+        label = label,
         selected = selected,
-        onClick = { haptic(M3Haptic.Selection); onSelected?.invoke(!selected) },
-        enabled = onSelected != null,
+        onClick = onSelected?.let { cb -> { haptic(M3Haptic.Selection); cb(!selected) } },
         modifier = modifier,
-        label = {
-            if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
+        icon = icon,
+        iconOnlyWhenSelected = false,
+        compact = compact,
     )
+}
+
+/** The pill behind [M3Chip] and the search filters. [iconOnlyWhenSelected] hides [icon] until picked. */
+@Composable
+fun M3FilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    iconOnlyWhenSelected: Boolean = true,
+    compact: Boolean = false,
+) {
+    val s = MaterialTheme.colorScheme
+    val bg by animateColorAsState(if (selected) s.primary else s.secondaryContainer, tween(240), label = "chipBg")
+    val fg by animateColorAsState(if (selected) s.onPrimary else s.onSecondaryContainer, tween(240), label = "chipFg")
+    val radius by animateDpAsState(
+        if (selected) (if (compact) 16.dp else 20.dp) else (if (compact) 10.dp else 12.dp), tween(260), label = "chipR",
+    )
+    val shape = RoundedCornerShape(radius)
+    val lead = icon ?: Icons.Rounded.Check
+    val showAlways = icon != null && !iconOnlyWhenSelected
+    Row(
+        modifier
+            .height(if (compact) 32.dp else 40.dp)
+            .clip(shape)
+            .background(bg)
+            .then(if (onClick != null) Modifier.m3Clickable(onClick = onClick, shape = shape) else Modifier)
+            .padding(horizontal = if (compact) 12.dp else 16.dp)
+            .animateContentSize(tween(260)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (showAlways) {
+            Icon(lead, null, Modifier.size(if (compact) 16.dp else 18.dp), tint = fg)
+            Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
+        } else {
+            AnimatedVisibility(selected) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(lead, null, Modifier.size(if (compact) 16.dp else 18.dp), tint = fg)
+                    Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
+                }
+            }
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 // ── Segmented button ─────────────────────────────────────────────────────────

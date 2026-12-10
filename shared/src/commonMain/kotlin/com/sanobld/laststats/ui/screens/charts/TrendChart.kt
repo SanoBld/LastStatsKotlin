@@ -264,7 +264,7 @@ fun DrawScope.drawTrend(
         drawCircle(surface, 8f, p)
         drawCircle(accent, 5.5f, p)
         val label = "${labels[sel]} · ${ChartLabels.fmtExact(kotlin.math.round(v[sel]).toInt())}"
-        val r = m.measure(label, TextStyle(color = surface, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold))
+        val r = m.measure(label, TextStyle(color = surface, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, fontFamily = com.sanobld.laststats.ui.theme.CanvasFont.family))
         val bw = r.size.width + 18f
         val bh = r.size.height + 10f
         val bx = (p.x - bw / 2f).coerceIn(0f, max(0f, size.width - bw))

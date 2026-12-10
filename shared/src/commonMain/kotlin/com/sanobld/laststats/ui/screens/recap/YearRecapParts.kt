@@ -93,6 +93,8 @@ import com.sanobld.laststats.ui.theme.M3BlurText
 import com.sanobld.laststats.ui.theme.LocalReducedMotion
 import com.sanobld.laststats.ui.theme.softBlur
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState as collectFlowAsState
 
@@ -253,7 +255,7 @@ internal fun YrCountUp(
         }
     }
     val shown = (value * EaseOutCubic.transform(p.value)).toInt().let { if (p.value >= 1f) value else it }
-    Text(fmt(shown), modifier = modifier, textAlign = TextAlign.Center, style = style)
+    Text(fmt(shown), modifier = modifier, textAlign = TextAlign.Center, style = androidx.compose.material3.LocalTextStyle.current.merge(style))
 }
 
 // ── Slide frames ─────────────────────────────────────────────────────────────
@@ -571,15 +573,82 @@ internal fun YrShareCard(
     slide: (@Composable () -> Unit)?,
     /** Which card: "summary", "artists", "tracks", "albums" or "profile". */
     kind: String = "summary",
+    /** What fills the band of a card of the last slide: "cover" (the #1), "profile" (the photo) or "none". */
+    backdrop: String = "none",
+) {
+    // "Colours of the cover": a card takes the colours of its own picture, not of the song playing.
+    // A single slide already wears the colours of its slide.
+    if (slide == null) {
+        YrCardTheme(cover ?: yrTopOf(kind, data), photo) { YrShareCardBody(year, username, data, hours, photo, photoDark, cover, heroCover, null, kind, backdrop) }
+    } else {
+        YrShareCardBody(year, username, data, hours, photo, photoDark, cover, heroCover, slide, kind, "none")
+    }
+}
+
+/** Scheme of a card built from its picture ([cover] first, else [photo]) when the story follows the covers. */
+@Composable
+private fun YrCardTheme(cover: PvReq?, photo: ImageBitmap?, content: @Composable () -> Unit) {
+    val settings = AppContainer.instance.settings
+    val follow by settings.collectAsState(Prefs.yearCoverColours)
+    val harmony by settings.collectAsState(Prefs.colorHarmony)
+    val oled by settings.collectAsState(Prefs.oledMode)
+    val themeMode by settings.collectAsState(Prefs.theme)
+    val dark = com.sanobld.laststats.ui.theme.isDarkFor(themeMode, androidx.compose.foundation.isSystemInDarkTheme())
+    val wait = com.sanobld.laststats.ui.components.LocalShareWait.current
+    var seed by remember(cover, photo) { mutableStateOf<Color?>(null) }
+    LaunchedEffect(follow, cover, photo) {
+        if (!follow) return@LaunchedEffect
+        wait?.begin()
+        try {
+            seed = when {
+                cover != null -> com.sanobld.laststats.ui.theme.ArtworkColor.seedOf(yrResolveUrl(cover.type, cover.name, cover.artist))
+                photo != null -> withContext(Dispatchers.Default) { com.sanobld.laststats.ui.theme.ArtworkColor.seedOf(photo) }
+                else -> null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        } finally {
+            wait?.end()
+        }
+    }
+    val sd = seed
+    if (!follow || sd == null) {
+        content()
+        return
+    }
+    val sc = remember(sd, dark, harmony, oled) {
+        val b = com.sanobld.laststats.ui.theme.buildAppScheme(sd, dark, harmony)
+        if (dark && oled) com.sanobld.laststats.ui.theme.applyOled(b, harmony) else b
+    }
+    MaterialTheme(colorScheme = sc, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides sc.onSurface) { content() }
+    }
+}
+
+@Composable
+private fun YrShareCardBody(
+    year: Int,
+    username: String,
+    data: YearRecapData,
+    hours: Int,
+    photo: ImageBitmap?,
+    photoDark: Boolean,
+    cover: PvReq?,
+    heroCover: Boolean,
+    slide: (@Composable () -> Unit)?,
+    kind: String,
+    backdrop: String,
 ) {
     val scheme = MaterialTheme.colorScheme
     val settings = AppContainer.instance.settings
     val displayName = settings.get(Prefs.displayName).trim().ifEmpty { username }
     val single = slide != null
-    // A picture band at the top (the #1 cover, or the photo on a single slide); profile shows its photo in the body
+    // A picture band at the top: the #1 cover, or the photo. The body then never shows that same
+    // picture again (it shows the other one, or none), so no card has its picture twice.
     val band = 230.dp
     val coverBand = cover != null && !heroCover
-    val photoBand = photo != null && single && !heroCover
+    val photoBand = photo != null && !heroCover && !coverBand && (single || (backdrop == "profile" && kind != "profile"))
     val onImage = heroCover || coverBand || (photoBand && photoDark)
     val c1 = if (onImage) Color.White.copy(alpha = 0.85f) else yrSoft(scheme)
     val c2 = if (onImage) Color.White else scheme.onSurface
@@ -615,9 +684,18 @@ internal fun YrShareCard(
             Column(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     single -> com.sanobld.laststats.ui.components.ShareFit(Modifier.fillMaxSize(), fill = true) { slide?.invoke() }
-                    kind == "artists" || kind == "tracks" || kind == "albums" -> ShareTopBody(kind, data)
-                    kind == "profile" -> ShareProfileBody(displayName, username, data, hours, photo)
-                    else -> ShareSummaryBody(username, data, hours, photo, cover == null)
+                    kind == "artists" || kind == "tracks" || kind == "albums" -> ShareTopBody(kind, data, firstPicture = !coverBand)
+                    kind == "profile" -> ShareProfileBody(displayName, username, data, hours, photo, artistPicture = !coverBand)
+                    else -> ShareSummaryBody(
+                        username, data, hours,
+                        hero = when {
+                            photoBand -> SumHero.Artist
+                            photo != null -> SumHero.Photo
+                            coverBand -> SumHero.None
+                            else -> SumHero.Artist
+                        },
+                        photo = photo,
+                    )
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -665,17 +743,20 @@ private fun shareTile(): Color = MaterialTheme.colorScheme.primaryContainer.copy
 
 /** Summary: the picture and the two big numbers, top artists and tracks side by side, three small facts. */
 @Composable
-private fun ColumnScope.ShareSummaryBody(username: String, data: YearRecapData, hours: Int, photo: ImageBitmap?, ownPicture: Boolean) {
+private fun ColumnScope.ShareSummaryBody(username: String, data: YearRecapData, hours: Int, hero: SumHero, photo: ImageBitmap?) {
     Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val top = data.artists.firstOrNull()
-        Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
-            if (photo != null && ownPicture) {
+        when {
+            hero == SumHero.Photo && photo != null -> Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
                 com.sanobld.laststats.ui.components.M3ShapedBox(seed = username, size = 150.dp) {
                     Image(photo, null, Modifier.size(150.dp), contentScale = ContentScale.Crop)
                 }
-            } else if (top != null) {
+            }
+            hero == SumHero.Artist && top != null -> Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
                 YrImg(top.name, "", "artists", 150.dp)
             }
+            // The picture is already the band above: the two numbers take the whole row
+            else -> Unit
         }
         Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ShareStatTile(tx("yr_scrobbles"), yrFmt(data.total), Modifier.fillMaxWidth().weight(1f), big = true)
@@ -695,9 +776,19 @@ private fun ColumnScope.ShareSummaryBody(username: String, data: YearRecapData, 
     }
 }
 
-/** Top artists, tracks or albums: the #1 big, #2 to #5 in rows that share the room left. */
+/** Picture next to the two big numbers of the summary. */
+private enum class SumHero { Photo, Artist, None }
+
+/** The #1 of the card [kind], whose cover can fill the band. */
+internal fun yrTopOf(kind: String, d: YearRecapData): PvReq? = when (kind) {
+    "tracks" -> d.tracks.firstOrNull()?.let { PvReq.of("tracks", it) }
+    "albums" -> d.albums.firstOrNull()?.let { PvReq.of("albums", it) }
+    else -> d.artists.firstOrNull()?.let { PvReq.of("artists", it) }
+}
+
+/** Top artists, tracks or albums: the #1 big, #2 to #5 in rows that share the room left. [firstPicture] off when the band shows it. */
 @Composable
-private fun ColumnScope.ShareTopBody(kind: String, data: YearRecapData) {
+private fun ColumnScope.ShareTopBody(kind: String, data: YearRecapData, firstPicture: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val list = when (kind) {
         "tracks" -> data.tracks
@@ -709,14 +800,18 @@ private fun ColumnScope.ShareTopBody(kind: String, data: YearRecapData) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(scheme.primaryContainer).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        YrImg(first.name, first.artist, kind, 124.dp, shapeIndex = 0)
-        Spacer(Modifier.width(14.dp))
+        if (firstPicture) {
+            YrImg(first.name, first.artist, kind, 124.dp, shapeIndex = 0)
+            Spacer(Modifier.width(14.dp))
+        } else {
+            Spacer(Modifier.width(6.dp))
+        }
         Column(Modifier.weight(1f)) {
             Box(Modifier.clip(RoundedCornerShape(10.dp)).background(scheme.primary).padding(horizontal = 10.dp, vertical = 3.dp)) {
                 Text("#1", color = scheme.onPrimary, fontSize = 14.sp, fontWeight = FontWeight.Black)
             }
             Spacer(Modifier.height(6.dp))
-            Text(first.name, color = scheme.onPrimaryContainer, fontSize = 21.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 24.sp)
+            Text(first.name, color = scheme.onPrimaryContainer, fontSize = if (firstPicture) 21.sp else 26.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 24.sp)
             if (kind != "artists" && first.artist.isNotEmpty()) {
                 Text(first.artist, color = scheme.onPrimaryContainer.copy(alpha = 0.75f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -756,19 +851,22 @@ private fun ShareRankRow(rank: Int, e: RankedEntry, kind: String, modifier: Modi
 
 /** The person: big photo with the name on it, six numbers, then the #1 artist and song. */
 @Composable
-private fun ColumnScope.ShareProfileBody(displayName: String, username: String, data: YearRecapData, hours: Int, photo: ImageBitmap?) {
+private fun ColumnScope.ShareProfileBody(displayName: String, username: String, data: YearRecapData, hours: Int, photo: ImageBitmap?, artistPicture: Boolean) {
     val scheme = MaterialTheme.colorScheme
+    val pictured = photo != null || (artistPicture && data.artists.isNotEmpty())
+    val nameInk = if (pictured) Color.White else scheme.onPrimaryContainer
     Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 150.dp).clip(RoundedCornerShape(30.dp)).background(scheme.primaryContainer)) {
         if (photo != null) {
             Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } else {
+        } else if (artistPicture) {
+            // No photo: the #1 artist, unless the band above already shows it
             data.artists.firstOrNull()?.let { YrImg(it.name, "", "artists", 320.dp, Modifier.fillMaxSize(), shapeIndex = 0) }
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xB3000000))))
+        if (pictured) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xB3000000))))
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-            Text(displayName, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 28.sp)
+            Text(displayName, color = nameInk, fontSize = 26.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 28.sp)
             if (!displayName.equals(username, ignoreCase = true)) {
-                Text("@$username", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("@$username", color = nameInk.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
     }

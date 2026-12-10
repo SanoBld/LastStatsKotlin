@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -374,7 +375,7 @@ private fun DaysGrid(
                         Modifier
                             .weight(1f)
                             .aspectRatio(1f)
-                            .clickable(enabled = enabled) { onTap(day) },
+                            .m3Clickable(onClick = { onTap(day) }, enabled = enabled),
                     ) {
                         if (inRange || (hasRange && (isStart || isEnd))) {
                             // Continuous band behind the range, cut in half under the end days.

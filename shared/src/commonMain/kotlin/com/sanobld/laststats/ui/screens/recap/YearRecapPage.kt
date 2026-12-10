@@ -160,10 +160,34 @@ private const val DEFAULT_AVATAR = "2a96cbd8b46e442fc41c2b86b821562f"
 /** Colours of the slide texts when a full screen cover sits behind them. */
 private fun onImageScheme(b: ColorScheme): ColorScheme = b.copy(
     primary = lerp(b.primary, Color.White, 0.55f),
+    onPrimary = Color.Black,
     onPrimaryContainer = Color.White,
     primaryContainer = Color(0x61000000),
+    secondaryContainer = Color(0x52000000),
+    onSecondaryContainer = Color.White,
+    tertiaryContainer = Color(0x52000000),
+    onTertiaryContainer = Color.White,
+    surfaceContainerHighest = Color(0x40FFFFFF),
+    surfaceContainerLow = Color(0x59000000),
+    surfaceContainer = Color(0x59000000),
+    surfaceContainerHigh = Color(0x66000000),
     onSurface = Color.White,
+    onSurfaceVariant = Color.White.copy(alpha = 0.78f),
+    outlineVariant = Color.White.copy(alpha = 0.3f),
 )
+
+/**
+ * Gives a slide the colours of what is really behind it: text for a picture when it is shown on its
+ * cover ([onImage]), the plain theme otherwise. Parts that read MaterialTheme (charts, packs, chips)
+ * then always contrast with their background, on screen and in the shared picture alike.
+ */
+@Composable
+internal fun YrSlideScheme(base: ColorScheme, onImage: Boolean, content: @Composable () -> Unit) {
+    val sc = if (onImage) onImageScheme(base) else base
+    MaterialTheme(colorScheme = sc, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides sc.onSurface) { content() }
+    }
+}
 
 /** Story style recap of a whole year: totals, tops, months, hours, streaks, discoveries, friends and a card to share. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -448,7 +472,7 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
             }
         }
         val blendSlide: @Composable () -> Unit = {
-            YrBlendSlide(s, blendState, year, friends?.myImage?.ifEmpty { null } ?: photoUrl, candidates, service) { yearRecords }
+            YrBlendSlide(base, blendState, year, friends?.myImage?.ifEmpty { null } ?: photoUrl, candidates, service) { yearRecords }
         }
         val slides = if (ready && d != null) buildYearSlides(d, year, s, heroFg, friends, twinTrack, summary, blendSlide, blendReady = { blendState.result != null }) else emptyList()
         val count = slides.size
@@ -768,8 +792,10 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                                                 val playHere: (PvReq?) -> Unit = { req ->
                                                     if (pagerState.currentPage == i) scope.launch { preview.playFor(req) }
                                                 }
+                                                val sd = slides.getOrNull(i)
+                                                val onImg = sd?.bg != null && (if (sd.hero) heroBg else bgMode) == YrBg.Full
                                                 CompositionLocalProvider(LocalYrIndex provides i, LocalYrPlay provides playHere) {
-                                                    slides.getOrNull(i)?.content?.invoke()
+                                                    YrSlideScheme(base, onImg) { sd?.content?.invoke() }
                                                 }
                                             }
                                         }
@@ -817,12 +843,16 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
             YrShareDialog(
                 single = j is ShareJob.Slide,
                 year = year, username = me, d = d,
-                photo = if (j is ShareJob.Summary) yrSumPhoto(kind, kindBg, photo) else null,
+                photo = if (j is ShareJob.Summary) photo else null,
+                backdrop = kindBg,
                 photoDark = photoDark,
-                cover = if (j is ShareJob.Summary) yrSumCover(kind, kindBg, photo, d) else cover,
+                cover = if (j is ShareJob.Summary) yrSumCover(kind, kindBg, d) else cover,
                 kind = kind,
                 heroCover = j is ShareJob.Slide && cover != null && slideMode == YrBg.Full,
-                slideContent = if (j is ShareJob.Slide) def?.content else null,
+                slideContent = if (j is ShareJob.Slide) def?.content?.let { c ->
+                    val onImg = cover != null && slideMode == YrBg.Full
+                    @Composable { YrSlideScheme(base, onImg) { c() } }
+                } else null,
                 fileName = if (j is ShareJob.Slide) "laststats_year_${me}_${year}_${idx + 1}.png" else "laststats_year_${me}_${year}_$kind.png",
                 onDone = { job = null },
             )
@@ -860,34 +890,21 @@ private fun parseSumBg(raw: String): Map<String, String> {
 private fun encodeSumBg(m: Map<String, String>): String = m.entries.joinToString(";") { "${it.key}=${it.value}" }
 
 /**
- * What is behind the card [kind]: "cover" (the #1), "profile" (the photo) or "none".
- * The profile card has no #1 picture: its "cover" is the photo. Without a photo, "profile" falls back to "cover".
+ * What fills the band of the card [kind]: "cover" (the #1 of the card), "profile" (the photo) or "none".
+ * The profile card already shows the photo in its body: it only offers the #1 cover or nothing.
+ * Without a photo, "profile" falls back to the cover.
  */
 private fun effectiveSumBg(m: Map<String, String>, kind: String, hasPhoto: Boolean): String {
-    val v = m[kind] ?: m["*"] ?: "cover"
+    val v = m[kind] ?: m["*"] ?: if (kind == "profile") "none" else "cover"
     return when {
-        kind == "profile" && v == "cover" -> "profile"
-        v == "profile" && !hasPhoto && kind != "profile" -> "cover"
+        v == "profile" && (kind == "profile" || !hasPhoto) -> if (kind == "profile") "none" else "cover"
         else -> v
     }
 }
 
-/** Picture used by a share card for the background choice [bg] ("cover" = the #1, "profile", "none"). */
-private fun yrSumPhoto(kind: String, bg: String, photo: ImageBitmap?): ImageBitmap? = when {
-    kind == "profile" -> if (bg != "none") photo else null
-    bg == "profile" -> photo
-    else -> null
-}
-
-private fun yrSumCover(kind: String, bg: String, photo: ImageBitmap?, d: YearRecapData): PvReq? {
-    if (kind == "profile" || bg == "none") return null
-    if (bg == "profile" && photo != null) return null
-    return when (kind) {
-        "tracks" -> d.tracks.firstOrNull()?.let { PvReq.of("tracks", it) }
-        "albums" -> d.albums.firstOrNull()?.let { PvReq.of("albums", it) }
-        else -> d.artists.firstOrNull()?.let { PvReq.of("artists", it) }
-    }
-}
+/** The cover in the band of a card of the last slide, for its background choice [bg]. */
+private fun yrSumCover(kind: String, bg: String, d: YearRecapData): PvReq? =
+    if (bg == "cover") yrTopOf(if (kind == "profile" || kind == "summary") "artists" else kind, d) else null
 
 /**
  * The last slide: several 9:16 cards to swipe (summary, profile, top artists, tracks, albums),
@@ -952,8 +969,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.SummaryBlock(
             YrScaledCard {
                 YrShareCard(
                     year = year, username = username, data = d, hours = yrHours(d.total),
-                    photo = yrSumPhoto(k, kBg, photo), photoDark = photoDark,
-                    cover = yrSumCover(k, kBg, photo, d), heroCover = false, slide = null, kind = k,
+                    photo = photo, photoDark = photoDark,
+                    cover = yrSumCover(k, kBg, d), heroCover = false, slide = null, kind = k, backdrop = kBg,
                 )
             }
         }
@@ -969,8 +986,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.SummaryBlock(
     }
     // What goes behind the card on screen: one connected button group
     val options = buildList {
-        if (kind != "profile") add("cover" to tx("yr_bg_top1"))
-        if (photo != null) add("profile" to tx("yr_bg_photo"))
+        add("cover" to tx("yr_bg_top1"))
+        if (photo != null && kind != "profile") add("profile" to tx("yr_bg_photo"))
         add("none" to tx("yr_sum_none"))
     }
     Row(
@@ -1026,6 +1043,7 @@ private fun YrShareDialog(
     slideContent: (@Composable () -> Unit)?,
     fileName: String,
     kind: String = "summary",
+    backdrop: String = "none",
     onDone: () -> Unit,
 ) {
     val shareWait = remember { com.sanobld.laststats.ui.components.ShareWait() }
@@ -1061,7 +1079,7 @@ private fun YrShareDialog(
  com.sanobld.laststats.ui.components.ShareContent(shareWait) {
                     YrShareCard(
                         year = year, username = username, data = d, hours = yrHours(d.total),
-                        photo = photo, photoDark = photoDark, cover = cover, heroCover = heroCover, slide = slideContent, kind = kind,
+                        photo = photo, photoDark = photoDark, cover = cover, heroCover = heroCover, slide = slideContent, kind = kind, backdrop = backdrop,
                     )
                 }
 }
@@ -1166,7 +1184,7 @@ private fun YrYearPicker(s: ColorScheme, years: List<Int>, onPick: (Int) -> Unit
                         val clip = remember(i) { shapes[i % shapes.size].toShape() }
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(bgs[i % 3])
-                                .clickable { haptic(com.sanobld.laststats.core.M3Haptic.Light); onPick(y) }
+                                .m3Clickable(onClick = { haptic(com.sanobld.laststats.core.M3Haptic.Light); onPick(y) })
                                 .padding(vertical = 18.dp, horizontal = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {

@@ -279,9 +279,7 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
                 Column {
                     if (onBack != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.FilledTonalIconButton(onClick = onBack) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tx("svc_back"))
-                            }
+                            com.sanobld.laststats.ui.components.M3BackButton(onBack)
                             Spacer(Modifier.width(12.dp))
                             Text(L.settingsTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = scheme.primary)
                         }
@@ -678,7 +676,7 @@ private fun DeepResults(hits: List<DeepHit>, cards: List<CardData>, onOpen: (Str
             }
             for (h in group.take(5)) {
                 Row(
-                    Modifier.fillMaxWidth().clickable { onOpen(route) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().m3Clickable(onClick = { onOpen(route) }).padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(

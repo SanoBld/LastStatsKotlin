@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.qr
 
 import androidx.compose.foundation.background
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -153,7 +154,7 @@ private fun CameraScanner(nav: NavController, onProfile: (String) -> Unit) {
                 .size(36.dp)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.55f))
-                .clickable { nav.pop() },
+                .m3Clickable(onClick = { nav.pop() }),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))

@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.profile
 
 import androidx.compose.foundation.clickable
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -66,7 +67,7 @@ fun FriendLinkDialog(username: String, onDone: () -> Unit) {
                         Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
                             for (n in names) {
                                 Text(
-                                    "@$n", Modifier.fillMaxWidth().clickable { typed = n }.padding(vertical = 8.dp),
+                                    "@$n", Modifier.fillMaxWidth().m3Clickable(onClick = { typed = n }).padding(vertical = 8.dp),
                                     color = if (n == typed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 )
                             }

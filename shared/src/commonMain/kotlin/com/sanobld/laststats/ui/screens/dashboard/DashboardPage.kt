@@ -697,7 +697,7 @@ private fun FriendsRow(friends: List<FriendEntry>) {
         val listening = f.isOnline
         val track = if (listening) f.nowPlayingTrack.ifEmpty { tx("friend_listening") } else f.lastTrack.ifEmpty { tx("friend_offline") }
         val artist = if (listening) f.nowPlayingArtist else f.lastArtist
-        Column(Modifier.clickable { com.sanobld.laststats.ui.navigation.ProfileLauncher.open(f.username) }) {
+        Column(Modifier.m3Clickable(onClick = { com.sanobld.laststats.ui.navigation.ProfileLauncher.open(f.username) })) {
             CarouselCover(
                 url = f.avatarUrl,
                 fallback = {

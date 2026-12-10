@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
@@ -267,7 +268,7 @@ internal fun AppearanceCoverSections() {
                                     .size(size)
                                     .clip(resolveImageShape("shape:$i", i))
                                     .background(if (on) scheme.primary else scheme.secondaryContainer)
-                                    .clickable { settings.put(Prefs.imageShape, "shape:$i") },
+                                    .m3Clickable(onClick = { settings.put(Prefs.imageShape, "shape:$i") }),
                             )
                         }
                     }
@@ -404,7 +405,7 @@ private fun NavStylePicker(value: String, onPick: (String) -> Unit) {
             for (id in com.sanobld.laststats.ui.navigation.NavStyle.all) {
                 val on = id == value
                 Column(
-                    Modifier.width(96.dp).clip(RoundedCornerShape(18.dp)).clickable { onPick(id) },
+                    Modifier.width(96.dp).clip(RoundedCornerShape(18.dp)).m3Clickable(onClick = { onPick(id) }),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     com.sanobld.laststats.ui.navigation.NavStylePreview(id, on, Modifier.fillMaxWidth().height(112.dp))

@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.settings
 
 import androidx.compose.animation.animateColorAsState
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -297,7 +298,7 @@ fun AppearancePage(nav: NavController) {
                                     .clip(CircleShape)
                                     .background(opt.color)
                                     .border(2.5.dp, ringColor, CircleShape)
-                                    .clickable(enabled = !autoAccent) { settings.put(Prefs.accent, opt.key) },
+                                    .m3Clickable(onClick = { settings.put(Prefs.accent, opt.key) }, enabled = !autoAccent),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (sel) Icon(Icons.Rounded.Check, tx(opt.labelKey), tint = onColor(opt.color), modifier = Modifier.size(18.dp))
@@ -313,7 +314,7 @@ fun AppearancePage(nav: NavController) {
                                     if (isCustomAccent) scheme.onSurface else scheme.outlineVariant,
                                     CircleShape,
                                 )
-                                .clickable(enabled = !autoAccent) { dialog = "accent" },
+                                .m3Clickable(onClick = { dialog = "accent" }, enabled = !autoAccent),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -354,7 +355,7 @@ fun AppearancePage(nav: NavController) {
                                     .clip(CircleShape)
                                     .background(darkAccentColor)
                                     .border(1.dp, scheme.outlineVariant, CircleShape)
-                                    .clickable(enabled = !autoAccent) { dialog = "dark" },
+                                    .m3Clickable(onClick = { dialog = "dark" }, enabled = !autoAccent),
                             )
                         }
                         Spacer(Modifier.height(4.dp))

@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.profile
 
 import androidx.compose.foundation.background
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -151,7 +152,7 @@ fun ProfileViewerPage(username: String, displayName: String, image: String, scro
                         )
                         Row(
                             Modifier.fillMaxWidth().padding(bottom = 3.dp).clip(shape).background(s.surfaceContainerHigh)
-                                .clickable { askQr = false; share = link }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                .m3Clickable(onClick = { askQr = false; share = link }).padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             when {

@@ -89,6 +89,7 @@ import com.sanobld.laststats.domain.RecentItem
 import com.sanobld.laststats.domain.SearchEngine
 import com.sanobld.laststats.domain.SearchHit
 import com.sanobld.laststats.domain.SearchTab
+import com.sanobld.laststats.ui.components.M3FilterPill
 import com.sanobld.laststats.ui.components.M3CookieBadge
 import com.sanobld.laststats.ui.components.M3EmptyState
 import com.sanobld.laststats.ui.components.M3LabelButton
@@ -210,26 +211,7 @@ private fun Rail(tab: Int, onSelect: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items(tabs, key = { it.first }) { (id, label, icon) ->
-            val sel = id == tab
-            val bg by animateColorAsState(if (sel) s.primary else s.secondaryContainer, tween(240), label = "chipBg")
-            val fg by animateColorAsState(if (sel) s.onPrimary else s.onSecondaryContainer, tween(240), label = "chipFg")
-            val radius by androidx.compose.animation.core.animateDpAsState(if (sel) 20.dp else 12.dp, tween(260), label = "chipR")
-            val shape = RoundedCornerShape(radius)
-            Row(
-                Modifier.height(40.dp).clip(shape).background(bg)
-                    .m3Clickable(onClick = { onSelect(id) }, shape = shape)
-                    .padding(horizontal = 16.dp)
-                    .animateContentSize(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                androidx.compose.animation.AnimatedVisibility(sel) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(icon, null, Modifier.size(18.dp), tint = fg)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                }
-                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
-            }
+            M3FilterPill(label, selected = id == tab, onClick = { onSelect(id) }, icon = icon)
         }
     }
 }

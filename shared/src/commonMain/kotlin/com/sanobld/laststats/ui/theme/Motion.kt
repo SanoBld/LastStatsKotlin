@@ -560,6 +560,8 @@ fun M3BlurText(
     style: TextStyle = LocalTextStyle.current,
     align: TextAlign = TextAlign.Center,
 ) {
+    // A bare TextStyle(...) would drop the app font: it is laid over the theme's text style
+    @Suppress("NAME_SHADOWING") val style = LocalTextStyle.current.merge(style)
     val reduced = LocalReducedMotion.current
     if (reduced) {
         Text(text, modifier = modifier, style = style, textAlign = align)

@@ -544,7 +544,7 @@ internal fun ProfileMenu(state: DashboardState, username: String, unread: Int, o
                 .verticalScroll(rememberScrollState()).padding(18.dp),
         ) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).clickable { onPick("my_profile") }.padding(8.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).m3Clickable(onClick = { onPick("my_profile") }).padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Picture in its Material You shape only (no circle, no ring)
@@ -590,7 +590,7 @@ internal fun ProfileMenu(state: DashboardState, username: String, unread: Int, o
                         }
                     }
                 }
-                Box(Modifier.clip(CircleShape).clickable { onPick("profile") }.padding(8.dp)) {
+                Box(Modifier.clip(CircleShape).m3Clickable(onClick = { onPick("profile") }).padding(8.dp)) {
                     Icon(Icons.Rounded.ChevronRight, null, tint = sc.onSurfaceVariant)
                 }
             }

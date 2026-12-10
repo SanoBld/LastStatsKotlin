@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.compare
 
 import androidx.compose.material.icons.rounded.Mic
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -236,7 +237,7 @@ private fun ResultBody(r: TasteCompareResult, target: String) {
                     Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    for (g in a.sharedGenres) M3Chip(label = g, selected = true, onSelected = null, compact = true)
+                    for (g in a.sharedGenres) M3Chip(label = g, selected = false, onSelected = null, compact = true)
                 }
             }
         }
@@ -565,7 +566,7 @@ private fun TopMatchCard(m: SharedMatch, me: String, them: String) {
     val shape = RoundedCornerShape(28.dp)
     Row(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(shape).background(s.primaryContainer)
-            .clickable { open = true }.padding(14.dp),
+            .m3Clickable(onClick = { open = true }).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         M3ShapedBox(Modifier.size(96.dp), seed = m.name) { M3NetImage(pic, 96.dp, seed = m.name) }

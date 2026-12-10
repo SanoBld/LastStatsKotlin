@@ -325,7 +325,7 @@ internal fun buildYearSlides(
                         Text(
                             tx("yr_first_s", mapOf("d" to dayLabel(key), "t" to hm)),
                             color = heroFg, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
-                            style = TextStyle(shadow = hardShadow(heroFg)),
+                            style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(shadow = hardShadow(heroFg))),
                         )
                     }
                 }
@@ -928,7 +928,7 @@ private fun listShape(type: String, i: Int): Int {
 private fun HeroLabel(t: String, fg: Color) {
     Text(
         t.uppercase(), textAlign = TextAlign.Center, color = fg.copy(alpha = 0.88f), fontSize = 14.sp,
-        fontWeight = FontWeight.ExtraBold, letterSpacing = 2.2.sp, style = TextStyle(shadow = hardShadow(fg)),
+        fontWeight = FontWeight.ExtraBold, letterSpacing = 2.2.sp, style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(shadow = hardShadow(fg))),
     )
 }
 
@@ -939,7 +939,7 @@ private fun HeroName(t: String, fg: Color) {
         Text(
             t, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis, color = fg,
             fontSize = size.sp, fontWeight = FontWeight.Black, lineHeight = (size * 1.05f).sp,
-            style = TextStyle(shadow = hardShadow(fg)),
+            style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(shadow = hardShadow(fg))),
         )
     }
 }
@@ -951,7 +951,7 @@ private fun HeroArtist(t: String, fg: Color) {
     YrReveal(650) {
         Text(
             t, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, color = fg.copy(alpha = 0.92f),
-            fontSize = 20.sp, fontWeight = FontWeight.Bold, style = TextStyle(shadow = hardShadow(fg)),
+            fontSize = 20.sp, fontWeight = FontWeight.Bold, style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(shadow = hardShadow(fg))),
         )
     }
 }
@@ -970,13 +970,13 @@ private fun TrackSlide(label: String, r: RankedEntry, bigN: Int, sub: String, fg
                     bigN, TextStyle(color = fg, fontSize = 56.sp, fontWeight = FontWeight.Black, lineHeight = 56.sp, shadow = hardShadow(fg)),
                     delayMs = 300, durationMs = 1400,
                 )
-                Text("×", color = fg, fontSize = 56.sp, fontWeight = FontWeight.Black, lineHeight = 56.sp, style = TextStyle(shadow = hardShadow(fg)))
+                Text("×", color = fg, fontSize = 56.sp, fontWeight = FontWeight.Black, lineHeight = 56.sp, style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(shadow = hardShadow(fg))))
             }
             Spacer(Modifier.height(8.dp))
             YrReveal(900) {
                 Text(
                     sub, textAlign = TextAlign.Center, color = fg.copy(alpha = 0.9f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                    style = TextStyle(shadow = hardShadow(fg)),
+                    style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(shadow = hardShadow(fg))),
                 )
             }
         },

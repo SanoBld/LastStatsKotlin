@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.components
 
 import androidx.compose.foundation.Image
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -196,7 +197,7 @@ private fun MarkdownImage(url: String) {
                     .fillMaxWidth()
                     .aspectRatio(ratio)
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable { open = true },
+                    .m3Clickable(onClick = { open = true }),
             )
             if (open) FullscreenImage(bmp) { open = false }
         }
