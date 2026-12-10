@@ -133,7 +133,8 @@ fun CarouselItemScope.CarouselCover(
  */
 @Composable
 fun CarouselItemScope.CarouselCaption(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier.padding(top = 8.dp).followMask(carouselItemDrawInfo)) { content() }
+    // Side and bottom margins: the item's rounded corners no longer cut the first letters of the last line
+    Box(modifier.padding(top = 8.dp).followMask(carouselItemDrawInfo).padding(start = 6.dp, end = 6.dp, bottom = 8.dp)) { content() }
 }
 
 /** Places the content under the item's visible part (its mask), at least half the item wide, fading when narrow. */

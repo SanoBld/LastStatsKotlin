@@ -710,12 +710,7 @@ private fun FriendsRow(friends: List<FriendEntry>) {
                 },
                 overlay = {
                     if (listening) {
-                        // Listening now: an accent frame, a glow from the bottom and a live pill, seen at a glance
-                        Box(
-                            Modifier.matchParentSize()
-                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to scheme.primary.copy(alpha = 0.55f)))
-                                .border(3.dp, scheme.primary, RoundedCornerShape(com.sanobld.laststats.ui.components.CarouselCorner)),
-                        )
+                        // Listening now: a live pill on the picture, and the name highlighted below
                         Row(
                             Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(12.dp))
                                 .background(scheme.primary).padding(horizontal = 8.dp, vertical = 4.dp),

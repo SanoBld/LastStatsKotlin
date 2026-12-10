@@ -184,10 +184,11 @@ fun neutralizeIfGraySchemeItself(scheme: ColorScheme): ColorScheme =
 private class OneHue(val primary: Double, val secondary: Double, val tertiary: Double, val neutral: Double, val neutralVariant: Double)
 
 private val OneHueStyles = mapOf(
-    "soft" to OneHue(primary = 24.0, secondary = 10.0, tertiary = 16.0, neutral = 2.0, neutralVariant = 5.0),
-    "mono" to OneHue(primary = 44.0, secondary = 16.0, tertiary = 28.0, neutral = 4.0, neutralVariant = 8.0),
-    "tinted" to OneHue(primary = 48.0, secondary = 22.0, tertiary = 32.0, neutral = 12.0, neutralVariant = 18.0),
-    "vivid" to OneHue(primary = 90.0, secondary = 40.0, tertiary = 60.0, neutral = 6.0, neutralVariant = 10.0),
+    // Neutrals keep a visible share of the hue: texts and backgrounds are tints of the accent, never plain black or white
+    "soft" to OneHue(primary = 24.0, secondary = 12.0, tertiary = 18.0, neutral = 8.0, neutralVariant = 12.0),
+    "mono" to OneHue(primary = 44.0, secondary = 18.0, tertiary = 28.0, neutral = 10.0, neutralVariant = 16.0),
+    "tinted" to OneHue(primary = 48.0, secondary = 24.0, tertiary = 32.0, neutral = 16.0, neutralVariant = 24.0),
+    "vivid" to OneHue(primary = 90.0, secondary = 40.0, tertiary = 60.0, neutral = 12.0, neutralVariant = 18.0),
 )
 
 /** Every key of the colour styles, in the order of the settings menu (one-hue family first). */
@@ -232,6 +233,13 @@ fun buildAppScheme(seed: Color, dark: Boolean, harmony: String): ColorScheme {
                 neutral = keyColor(h, one.neutral),
                 neutralVariant = keyColor(h, one.neutralVariant),
                 style = com.materialkolor.PaletteStyle.TonalSpot,
+                specVersion = com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.SPEC_2025,
+            )
+        } else if (harmony == "dynamic" && !neutralSeed && hct.chroma >= 16.0) {
+            // Automatic: texts and backgrounds lean towards the accent too (tints, not plain grey)
+            com.materialkolor.dynamicColorScheme(
+                seedColor = seed, isDark = dark, style = style,
+                neutral = keyColor(hct.hue, 8.0), neutralVariant = keyColor(hct.hue, 12.0),
                 specVersion = com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.SPEC_2025,
             )
         } else {
@@ -343,11 +351,14 @@ fun podiumColors(s: ColorScheme): List<Pair<Color, Color>> {
     val dark = isDarkColor(s.surface)
     val p = Hct.fromInt(s.primary.toArgb())
     val chroma = if (p.chroma < 8.0) 0.0 else p.chroma
+    // Text = a deep or a pale tint of the same hue (never plain black or white), 50+ tones away from its bar
+    val textChroma = if (chroma == 0.0) 0.0 else maxOf(chroma * 0.5, 24.0)
     fun step(tone: Double, k: Double): Pair<Color, Color> {
         val c = Color(Hct.from(p.hue, chroma * k, tone).toInt())
-        return c to (if (tone >= 60.0) Color(Hct.from(p.hue, chroma * 0.4, 10.0).toInt()) else Color(Hct.from(p.hue, chroma * 0.2, 98.0).toInt()))
+        val on = if (tone >= 60.0) Hct.from(p.hue, textChroma, minOf(20.0, tone - 50.0)) else Hct.from(p.hue, textChroma * 0.6, 95.0)
+        return c to Color(on.toInt())
     }
-    return if (dark) listOf(s.primary to s.onPrimary, step(52.0, 0.85), step(32.0, 0.6))
+    return if (dark) listOf(s.primary to s.onPrimary, step(44.0, 0.85), step(30.0, 0.6))
     else listOf(s.primary to s.onPrimary, step(68.0, 0.8), step(88.0, 0.5))
 }
 

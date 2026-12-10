@@ -8,8 +8,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 TMP="$(mktemp -d)"
 cd "$ROOT"
 ./gradlew -q :shared:compileKotlinDesktop
+SEP=":"; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) SEP=";"; TMP="$(cygpath -m "$TMP")"; ROOT="$(cygpath -m "$ROOT")";; esac
 ./gradlew -q -I tools/site-palette/cp.gradle :shared:printCp -DcpOut="$TMP/cp.txt"
-SEP=":"; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) SEP=";";; esac
 CP="$(cat "$TMP/cp.txt")${SEP}$ROOT/shared/build/classes/kotlin/desktop/main"
 javac -nowarn -d "$TMP" -cp "$CP" tools/site-palette/Gen.java tools/site-palette/Check.java
 java -cp "$CP${SEP}$TMP" Gen "$ROOT/site/js/palette-data.js"
