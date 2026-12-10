@@ -103,7 +103,7 @@ fun rememberPressIndication(): PressIndication {
  * Use it instead of clickable everywhere.
  * - no round ripple, the pressed state fills the exact shape
  * - a rounded shape is used when none is given (never a sharp square)
- * - small bounce (scale down while the finger is down)
+ * - small bounce (scale down while the finger is down), on by default so every tappable answers the same way
  * - [captureOrigin] remembers where the item is, so the next page can grow out of it
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -112,7 +112,7 @@ fun Modifier.m3Clickable(
     onLongClick: (() -> Unit)? = null,
     shape: Shape = RoundedCornerShape(PressRadius),
     enabled: Boolean = true,
-    bounce: Boolean = false,
+    bounce: Boolean = true,
     bounceScale: Float = BOUNCE_SCALE,
     captureOrigin: Boolean = false,
     role: Role? = null,

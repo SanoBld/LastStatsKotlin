@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.dashboard
 
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -595,7 +596,7 @@ private fun DesktopStrip(items: List<DiscoverItem>, imgSize: Dp, infinite: Boole
 @Composable
 private fun ArrowButton(icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Box(modifier.size(36.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.92f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(modifier.size(36.dp).clip(CircleShape).background(scheme.surfaceContainerHighest.copy(alpha = 0.92f)).m3Clickable(onClick = onClick, shape = CircleShape), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = scheme.onSurface, modifier = Modifier.size(22.dp))
     }
 }

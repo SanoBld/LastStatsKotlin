@@ -2,6 +2,7 @@ package com.sanobld.laststats.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SearchEngineTest {
     private fun h(cat: Int, name: String) = SearchHit(cat, name)
@@ -65,5 +66,20 @@ class SearchEngineTest {
     fun mergeUniqueDropsRepeats() {
         val m = SearchEngine.mergeUnique(listOf(h(1, "a")), listOf(h(1, "a"), h(1, "b")))
         assertEquals(listOf("a", "b"), m.map { it.name })
+    }
+
+    @Test
+    fun matchIgnoresAccentsAndAllowsOneTypo() {
+        assertEquals(100, SearchEngine.match("Beyoncé", "beyonce"))
+        assertTrue(SearchEngine.match("Daft Punk", "punk daft") >= 40)
+        assertTrue(SearchEngine.match("Radiohead", "radiohed") > 0)
+        assertEquals(0, SearchEngine.match("Muse", "zzz"))
+    }
+
+    @Test
+    fun rerankPutsWhatTheUserListensToFirst() {
+        val a = SearchHit(SearchTab.TRACKS, "Halo", "Someone", listeners = 1000)
+        val b = SearchHit(SearchTab.TRACKS, "Halo", "Beyoncé", listeners = 1000, mine = 40)
+        assertEquals(listOf(b, a), SearchEngine.rerank(listOf(a, b), "halo"))
     }
 }

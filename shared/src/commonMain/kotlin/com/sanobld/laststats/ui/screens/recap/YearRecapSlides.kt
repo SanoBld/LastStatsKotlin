@@ -713,7 +713,11 @@ internal fun buildYearSlides(
 
     // 10. Compare with a friend (Blend style): pick someone, their whole year is downloaded and compared.
     // Played with (buttons, list, text field): taps do not change the slide.
-    if (blend != null) add(interactive = true, noBg = true, shareable = blendReady) { blend() }
+    if (blend != null) {
+        // Its own song while choosing a friend (it played nothing before)
+        cur = uniqT(d.tracks.getOrNull(1))
+        add(interactive = true, noBg = true, shareable = blendReady) { blend() }
+    }
 
     // 11. Summary and share
     if (d.tracks.isNotEmpty()) cur = PvReq.of("tracks", d.tracks.first())

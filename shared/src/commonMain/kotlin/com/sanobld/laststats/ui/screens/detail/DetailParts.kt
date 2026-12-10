@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.detail
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -405,14 +406,33 @@ fun AccentCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 @Composable
 fun SmallPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     val s = MaterialTheme.colorScheme
-    Row(
-        Modifier.clip(RoundedCornerShape(24.dp)).background(s.primary).m3Clickable(onClick, shape = RoundedCornerShape(24.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val haptic = com.sanobld.laststats.core.rememberHaptics()
+    // Same press as every button of the app: the pill squares up under the finger,
+    // and a new label slides in (Lire la suite ⇄ Réduire) instead of swapping at once.
+    com.sanobld.laststats.ui.components.M3TonalButton(
+        onClick = { haptic(com.sanobld.laststats.core.M3Haptic.Light); onClick() },
+        color = s.primary, height = 36.dp,
+        radius = M3Corners.all(18.dp), pressedRadius = M3Corners.all(8.dp),
+        padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
     ) {
-        androidx.compose.material3.Icon(icon, null, tint = s.onPrimary, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = s.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        androidx.compose.animation.AnimatedContent(
+            targetState = label to icon,
+            modifier = Modifier.align(Alignment.Center),
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
+                    androidx.compose.animation.slideInVertically { it / 2 }) togetherWith
+                    (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)) +
+                        androidx.compose.animation.slideOutVertically { -it / 2 }) using
+                    androidx.compose.animation.SizeTransform(clip = false)
+            },
+            label = "pill",
+        ) { (l, ic) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(ic, null, tint = s.onPrimary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(l, color = s.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 

@@ -34,6 +34,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.rounded.Pause
@@ -128,6 +131,69 @@ internal fun FillImage(url: String, maxPx: Int, modifier: Modifier, fallback: @C
     }
 }
 
+/**
+ * Big picture at the top of a detail page. While it is looked up, a loading indicator; then the
+ * picture comes in with a fade and a blur that clears (no sudden pop). No picture at all: the
+ * type icon in a Material shape instead of an empty gradient.
+ */
+@Composable
+internal fun HeroPicture(url: String, resolved: Boolean, type: String, modifier: Modifier, iconArea: Modifier) {
+    val reduced = com.sanobld.laststats.ui.theme.LocalReducedMotion.current
+    val state = if (url.isNotEmpty()) rememberNetImage(url, 1600) else NetImageState.Failed
+    var shown by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    (state as? NetImageState.Ready)?.let { shown = it.bitmap }
+    val bitmap = shown
+    val k by androidx.compose.animation.core.animateFloatAsState(
+        if (bitmap != null) 1f else 0f,
+        androidx.compose.animation.core.tween(if (reduced) 150 else 750, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "hero",
+    )
+    val loading = bitmap == null && (!resolved || state is NetImageState.Loading)
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val s = MaterialTheme.colorScheme
+    Box(modifier) {
+        GradientFallback(Modifier.fillMaxSize())
+        Box(iconArea, contentAlignment = Alignment.Center) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = loading,
+                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(250, delayMillis = 250)),
+                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)),
+            ) { com.sanobld.laststats.ui.components.M3LoadingIndicator(size = 56.dp) }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !loading && bitmap == null,
+                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.8f),
+                exit = androidx.compose.animation.fadeOut(),
+            ) {
+                com.sanobld.laststats.ui.components.M3CookieBadge(color = s.primary.copy(alpha = 0.16f), size = 120.dp) {
+                    Icon(
+                        when (type) {
+                            "artists" -> androidx.compose.material.icons.Icons.Rounded.Person
+                            "albums" -> androidx.compose.material.icons.Icons.Rounded.Album
+                            else -> androidx.compose.material.icons.Icons.Rounded.MusicNote
+                        },
+                        null, tint = s.primary, modifier = Modifier.size(52.dp),
+                    )
+                }
+            }
+        }
+        if (bitmap != null) {
+            Image(
+                bitmap, null,
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = k
+                    if (!reduced) {
+                        val sc = 1.06f - 0.06f * k
+                        scaleX = sc
+                        scaleY = sc
+                        softBlur(32f * density * (1f - k))
+                    }
+                },
+                contentScale = ContentScale.Crop,
+            )
+        }
+    }
+}
+
 @Composable
 internal fun GradientFallback(modifier: Modifier = Modifier) {
     val s = MaterialTheme.colorScheme
@@ -163,7 +229,8 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
         val shown = (pageActive || model.viewerOpen) && appVisible
         if (!shown && model.previewPlaying) model.togglePreview()
     }
-    val image by rememberResolvedImage(type, name, model.artist, model.infoImage)
+    val imageStatus by com.sanobld.laststats.ui.components.rememberResolvedImageStatus(type, name, model.artist, model.infoImage)
+    val image = imageStatus.first
     // Colours taken from the cover when "Colours from the artwork" is on
     com.sanobld.laststats.ui.theme.ArtworkThemed(image) {
     val s = MaterialTheme.colorScheme
@@ -187,8 +254,7 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
                     )
                 },
         ) {
-            if (hasImage) FillImage(image, 1600, Modifier.fillMaxSize()) { GradientFallback(Modifier.fillMaxSize()) }
-            else GradientFallback(Modifier.fillMaxSize())
+            HeroPicture(image, imageStatus.second, type, Modifier.fillMaxSize(), Modifier.fillMaxWidth().height(imgH))
             val motion = model.motionUrl
             if (hasImage && model.showMotion && motion != null) {
                 MotionArtworkVideo(motion, Modifier.fillMaxSize(), onFailed = { model.motionUrl = null })

@@ -1,6 +1,7 @@
 package com.sanobld.laststats.ui.screens.settings
 // settings-search: appearance
 
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -146,7 +147,7 @@ private fun IconTile(key: String, selected: Boolean, onClick: () -> Unit) {
     val border by animateColorAsState(if (selected) scheme.primary else Color.Transparent, label = "icBorder")
     val fill by animateColorAsState(if (selected) scheme.primaryContainer else Color.Transparent, label = "icFill")
     Column(
-        Modifier.width(76.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
+        Modifier.width(76.dp).clip(RoundedCornerShape(24.dp)).m3Clickable(onClick = onClick, shape = RoundedCornerShape(24.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(

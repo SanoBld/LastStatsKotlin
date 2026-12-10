@@ -491,7 +491,7 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
                     }
                     .shadow(6.dp, RoundedCornerShape(50))
                     .clip(RoundedCornerShape(50))
-                    .background(scheme.primary).clickable(onClick = onYearRecap).padding(horizontal = 14.dp, vertical = 8.dp),
+                    .background(scheme.primary).m3Clickable(onClick = onYearRecap, shape = RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.Celebration, null, tint = scheme.onPrimary, modifier = Modifier.size(18.dp))
@@ -504,7 +504,7 @@ private fun Header(state: DashboardState, bigName: String, realName: String, sho
             // Bell with a real M3 badge sitting on its corner
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp).size(44.dp).clip(CircleShape)
-                    .background(scheme.primaryContainer.copy(alpha = 0.85f)).clickable(onClick = onBell),
+                    .background(scheme.primaryContainer.copy(alpha = 0.85f)).m3Clickable(onClick = onBell, shape = CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.material3.BadgedBox(

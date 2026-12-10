@@ -1,6 +1,10 @@
 package com.sanobld.laststats.ui.screens.recap
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -271,68 +275,200 @@ internal fun YrBlendSlide(
         else -> 0
     }
     AnimatedContent(phase, transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(160)) }, label = "blend") { ph ->
-        YrSlide {
-            when (ph) {
-                0 -> BlendPicker(s, year, candidates, state.failed) { name, img ->
-                    state.start(scope, service, year, name, img, mine())
+        if (ph == 0) {
+            // Own full-height layout: as many friends as the screen holds, search pinned at the bottom,
+            // nothing scrolls (a scroll here fought with the gesture navigation).
+            BlendPicker(s, year, candidates, state.failed) { name, img ->
+                state.start(scope, service, year, name, img, mine())
+            }
+        } else {
+            YrSlide {
+                when (ph) {
+                    1 -> BlendLoading(s, state.friend.orEmpty(), state.progress) { state.reset() }
+                    else -> state.result?.let { BlendResult(s, it, myImage) { state.reset() } }
                 }
-                1 -> BlendLoading(s, state.friend.orEmpty(), state.progress) { state.reset() }
-                else -> state.result?.let { BlendResult(s, it, myImage) { state.reset() } }
             }
         }
     }
 }
 
-@Composable
-private fun ColumnScope.BlendPicker(s: ColorScheme, year: Int, candidates: List<Pair<String, String>>, failed: Boolean, onPick: (String, String) -> Unit) {
-    PulseBlob(96.dp, s.primaryContainer, MaterialShapes.Clover4) {
-        Icon(Icons.Rounded.PeopleAlt, null, Modifier.size(40.dp), tint = s.onPrimaryContainer)
-    }
-    Spacer(Modifier.height(18.dp))
-    YrBlurTitle(
-        tx("yr_blend_h"),
-        TextStyle(color = s.primary, fontSize = 28.sp, fontWeight = FontWeight.Black, lineHeight = 32.sp, textAlign = TextAlign.Center),
+/** Letters only, no accents, lower case: "Éloïse" finds "eloise". */
+private fun blendKey(v: String): String = buildString {
+    for (c in v.lowercase()) append(
+        when (c) {
+            'à', 'á', 'â', 'ä', 'ã', 'å' -> 'a'; 'ç' -> 'c'; 'è', 'é', 'ê', 'ë' -> 'e'
+            'ì', 'í', 'î', 'ï' -> 'i'; 'ñ' -> 'n'; 'ò', 'ó', 'ô', 'ö', 'õ' -> 'o'; 'ù', 'ú', 'û', 'ü' -> 'u'
+            '_', '-', '.', ' ' -> ' '
+            else -> c
+        },
     )
-    Spacer(Modifier.height(6.dp))
-    Text(tx("yr_blend_s", mapOf("year" to "$year")), textAlign = TextAlign.Center, color = yrSoft(s), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    if (failed) {
-        Spacer(Modifier.height(10.dp))
-        Text(tx("yr_blend_fail"), textAlign = TextAlign.Center, color = s.error, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+}.replace(" ", "")
+
+/**
+ * Friends as Material-shaped bubbles that gently float; tap one to compare. The search sits at the
+ * bottom: typing keeps only the matching friends (the others fade and shrink away, the rest slide
+ * into place) and offers the typed name as a new bubble.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BlendPicker(s: ColorScheme, year: Int, candidates: List<Pair<String, String>>, failed: Boolean, onPick: (String, String) -> Unit) {
+    val haptic = com.sanobld.laststats.core.rememberHaptics()
+    var typed by remember { mutableStateOf("") }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val q = blendKey(typed.trim())
+    val matches = remember(q, candidates) {
+        if (q.isEmpty()) candidates
+        else candidates.filter { blendKey(it.first).contains(q) }
+            .sortedBy { if (blendKey(it.first).startsWith(q)) 0 else 1 }
     }
-    Spacer(Modifier.height(18.dp))
-    candidates.take(8).forEachIndexed { i, (name, img) ->
-        YrReveal(200 + i * 70, modifier = Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(24.dp))
-                    .background(s.surfaceContainerHigh.copy(alpha = 0.85f))
-                    .m3Clickable(onClick = { onPick(name, img) }, shape = RoundedCornerShape(24.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    val exact = matches.any { blendKey(it.first) == q }
+    val pick: (String, String) -> Unit = { n, i ->
+        haptic(com.sanobld.laststats.core.M3Haptic.Medium)
+        focus.clearFocus()
+        onPick(n, i)
+    }
+    Column(
+        Modifier.fillMaxSize().imePadding().padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        PulseBlob(72.dp, s.primaryContainer, MaterialShapes.Clover4) {
+            Icon(Icons.Rounded.PeopleAlt, null, Modifier.size(32.dp), tint = s.onPrimaryContainer)
+        }
+        Spacer(Modifier.height(12.dp))
+        YrBlurTitle(
+            tx("yr_blend_h"),
+            TextStyle(color = s.primary, fontSize = 26.sp, fontWeight = FontWeight.Black, lineHeight = 30.sp, textAlign = TextAlign.Center),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(tx("yr_blend_s", mapOf("year" to "$year")), textAlign = TextAlign.Center, color = yrSoft(s), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        androidx.compose.animation.AnimatedVisibility(failed) {
+            Text(
+                tx("yr_blend_fail"), Modifier.padding(top = 8.dp), textAlign = TextAlign.Center,
+                color = s.error, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val cellW = 100.dp
+            val cellH = 118.dp
+            val cols = (maxWidth / cellW).toInt().coerceIn(2, 5)
+            val rows = (maxHeight / cellH).toInt().coerceAtLeast(1)
+            val newBubble = q.isNotEmpty() && !exact
+            val room = (cols * rows - if (newBubble) 1 else 0).coerceAtLeast(0)
+            val shown = matches.take(room)
+            val loop = com.sanobld.laststats.ui.theme.rememberLoop(4200)
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols),
+                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = false,
+                verticalArrangement = Arrangement.Center,
             ) {
-                YrAvatar(img, name, 40.dp)
-                Spacer(Modifier.width(12.dp))
-                Text(name, Modifier.weight(1f), color = s.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(Icons.Rounded.ArrowForward, null, tint = s.primary)
+                if (newBubble) {
+                    item(key = "typed") {
+                        BlendBubble(
+                            s, typed.trim(), "", shapeIndex = 7, phase = 0, loop = { loop.value }, fresh = true,
+                            modifier = Modifier.animateItem(),
+                        ) { pick(typed.trim(), "") }
+                    }
+                }
+                shown.forEachIndexed { i, (name, img) ->
+                    item(key = "f:" + name.lowercase()) {
+                        BlendBubble(
+                            s, name, img, shapeIndex = i, phase = i, loop = { loop.value },
+                            modifier = Modifier.animateItem(),
+                        ) { pick(name, img) }
+                    }
+                }
             }
         }
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = it },
+            singleLine = true,
+            placeholder = { Text(tx("yr_blend_type")) },
+            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            shape = RoundedCornerShape(28.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = {
+                val first = matches.firstOrNull()
+                when {
+                    exact && first != null -> pick(first.first, first.second)
+                    typed.isNotBlank() -> pick(typed.trim(), "")
+                }
+            }),
+            trailingIcon = {
+                androidx.compose.animation.AnimatedVisibility(
+                    typed.isNotEmpty(),
+                    enter = fadeIn() + androidx.compose.animation.scaleIn(),
+                    exit = fadeOut() + androidx.compose.animation.scaleOut(),
+                ) {
+                    IconButton(onClick = { haptic(com.sanobld.laststats.core.M3Haptic.Light); typed = "" }) {
+                        Icon(Icons.Rounded.Close, null)
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
-    Spacer(Modifier.height(10.dp))
-    var typed by remember { mutableStateOf("") }
-    OutlinedTextField(
-        value = typed,
-        onValueChange = { typed = it.trim() },
-        singleLine = true,
-        label = { Text(tx("yr_blend_type")) },
-        shape = RoundedCornerShape(20.dp),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-        keyboardActions = KeyboardActions(onGo = { if (typed.isNotEmpty()) onPick(typed, "") }),
-        trailingIcon = {
-            IconButton(onClick = { if (typed.isNotEmpty()) onPick(typed, "") }, enabled = typed.isNotEmpty()) {
-                Icon(Icons.Rounded.ArrowForward, null)
+}
+
+/** One friend: picture in a Material shape that floats a little, name under it. */
+@Composable
+private fun BlendBubble(
+    s: ColorScheme,
+    name: String,
+    image: String,
+    shapeIndex: Int,
+    phase: Int,
+    loop: () -> Float,
+    modifier: Modifier = Modifier,
+    fresh: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val size = 72.dp
+        Box(
+            Modifier
+                .graphicsLayer {
+                    val a = (loop() + phase * 0.17f) * 2f * kotlin.math.PI.toFloat()
+                    translationY = kotlin.math.sin(a) * 3.dp.toPx()
+                    rotationZ = kotlin.math.sin(a + 1f) * 2f
+                }
+                .size(size)
+                .m3Clickable(onClick = onClick, shape = RoundedCornerShape(36.dp), bounceScale = 0.9f),
+            contentAlignment = Alignment.Center,
+        ) {
+            com.sanobld.laststats.ui.components.M3ShapedBox(shapeIndex = shapeIndex, size = size) {
+                if (fresh) {
+                    Box(Modifier.size(size).background(s.tertiaryContainer), contentAlignment = Alignment.Center) {
+                        Text(
+                            name.take(1).uppercase().ifEmpty { "?" },
+                            color = s.onTertiaryContainer, fontSize = 30.sp, fontWeight = FontWeight.Black,
+                        )
+                    }
+                } else {
+                    com.sanobld.laststats.ui.screens.detail.FillImage(image, 216, Modifier.size(size)) {
+                        Box(Modifier.size(size).background(s.primaryContainer), contentAlignment = Alignment.Center) {
+                            Text(
+                                name.take(1).uppercase().ifEmpty { "?" },
+                                color = s.onPrimaryContainer, fontSize = 30.sp, fontWeight = FontWeight.Black,
+                            )
+                        }
+                    }
+                }
             }
-        },
-        modifier = Modifier.fillMaxWidth(),
-    )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            name, color = if (fresh) s.tertiary else s.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

@@ -75,6 +75,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -894,7 +895,7 @@ private fun yrSumCover(kind: String, bg: String, photo: ImageBitmap?, d: YearRec
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SummaryBlock(
+private fun androidx.compose.foundation.layout.ColumnScope.SummaryBlock(
     cardW: Dp,
     year: Int,
     username: String,
@@ -922,55 +923,89 @@ private fun SummaryBlock(
     val kind = kinds.getOrElse(pager.currentPage) { "summary" }
     val bg = effectiveSumBg(sumBg, kind, photo != null)
     val cardH = cardW * 16f / 9f
-    val scale = cardW.value / 360f
-    // Same text size as the shared picture (font scale 1): with a bigger system font the card no longer fits
-    val dens = LocalDensity.current
+    val haptic = com.sanobld.laststats.core.rememberHaptics()
+    LaunchedEffect(pager) {
+        androidx.compose.runtime.snapshotFlow { pager.currentPage }.collect { haptic(com.sanobld.laststats.core.M3Haptic.Selection) }
+    }
+    // Carousel: the card in front at full size, its neighbours peek smaller and dimmed.
+    // Every card is the real 360 x 640 card scaled into its slot (same drawing as the shared picture).
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // Height of the card that really fits the page width: no empty band above or below it
+    val pageH = if (cardH < (maxWidth - 88.dp) * 16f / 9f) cardH else (maxWidth - 88.dp) * 16f / 9f
     androidx.compose.foundation.pager.HorizontalPager(
-        pager, Modifier.fillMaxWidth().height(cardH),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp),
-        pageSpacing = 12.dp,
+        pager, Modifier.fillMaxWidth().height(pageH),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 44.dp),
+        pageSpacing = 4.dp,
     ) { i ->
         val k = kinds[i]
-        BoxWithConstraints(Modifier.fillMaxWidth().height(cardH), contentAlignment = Alignment.Center) {
-            // Fits the page (never wider than the room the pager gives)
-            val fit = min(scale, min(maxWidth.value / 360f, maxHeight.value / 640f))
-            Box(Modifier.requiredSize(360.dp, 640.dp).graphicsLayer { scaleX = fit; scaleY = fit }) {
-                CompositionLocalProvider(LocalDensity provides Density(dens.density, 1f)) {
-                    YrShareCard(
-                        year = year, username = username, data = d, hours = yrHours(d.total),
-                        photo = yrSumPhoto(k, effectiveSumBg(sumBg, k, photo != null), photo), photoDark = photoDark,
-                        cover = yrSumCover(k, effectiveSumBg(sumBg, k, photo != null), photo, d), heroCover = false, slide = null, kind = k,
-                    )
-                }
+        val kBg = effectiveSumBg(sumBg, k, photo != null)
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                val off = kotlin.math.abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                val sc = 1f - 0.1f * off
+                scaleX = sc
+                scaleY = sc
+                alpha = 1f - 0.45f * off
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            YrScaledCard {
+                YrShareCard(
+                    year = year, username = username, data = d, hours = yrHours(d.total),
+                    photo = yrSumPhoto(k, kBg, photo), photoDark = photoDark,
+                    cover = yrSumCover(k, kBg, photo, d), heroCover = false, slide = null, kind = k,
+                )
             }
         }
     }
-    // Page dots and the name of the card
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+    }
+    // Page dots
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         kinds.forEachIndexed { i, _ ->
             val on = i == pager.currentPage
-            val w by androidx.compose.animation.core.animateDpAsState(if (on) 18.dp else 6.dp, label = "dot")
+            val w by androidx.compose.animation.core.animateDpAsState(if (on) 20.dp else 6.dp, label = "dot")
             Box(Modifier.padding(horizontal = 3.dp).size(w, 6.dp).clip(RoundedCornerShape(3.dp)).background(if (on) base.primary else base.primary.copy(alpha = 0.3f)))
         }
     }
-    // What goes behind the card, worded for the card on screen
-    androidx.compose.foundation.layout.FlowRow(
-        Modifier.fillMaxWidth().padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
-        if (kind != "profile") M3Chip(tx("yr_bg_top1"), bg == "cover", { onSumBg(kind, "cover") })
-        if (photo != null) M3Chip(tx("yr_bg_photo"), bg == "profile", { onSumBg(kind, "profile") })
-        M3Chip(tx("yr_sum_none"), bg == "none", { onSumBg(kind, "none") })
+    // What goes behind the card on screen: one connected button group
+    val options = buildList {
+        if (kind != "profile") add("cover" to tx("yr_bg_top1"))
+        if (photo != null) add("profile" to tx("yr_bg_photo"))
+        add("none" to tx("yr_sum_none"))
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = { onShare(kind) }, enabled = !sharing) {
+    Row(
+        Modifier.padding(top = 12.dp).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(24.dp)),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEachIndexed { i, (v, label) ->
+            val on = v == bg
+            val c by androidx.compose.animation.animateColorAsState(if (on) base.primary else base.secondaryContainer, label = "bgOpt")
+            val fc by androidx.compose.animation.animateColorAsState(if (on) base.onPrimary else base.onSecondaryContainer, label = "bgOptFg")
+            val outer = 24.dp
+            val inner by androidx.compose.animation.core.animateDpAsState(if (on) 24.dp else 6.dp, label = "bgOptR")
+            val shape = RoundedCornerShape(
+                topStart = if (i == 0) outer else inner, bottomStart = if (i == 0) outer else inner,
+                topEnd = if (i == options.lastIndex) outer else inner, bottomEnd = if (i == options.lastIndex) outer else inner,
+            )
+            Box(
+                Modifier.height(44.dp).clip(shape).background(c)
+                    .m3Clickable(onClick = { haptic(com.sanobld.laststats.core.M3Haptic.Selection); onSumBg(kind, v) }, shape = shape)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = fc, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Button(onClick = { haptic(com.sanobld.laststats.core.M3Haptic.Medium); onShare(kind) }, enabled = !sharing, modifier = Modifier.height(52.dp)) {
             if (sharing) M3Spinner(Modifier.size(18.dp), color = base.onPrimary)
             else Icon(Icons.Rounded.IosShare, null)
             Spacer(Modifier.width(8.dp))
-            Text(L.commonShare)
+            Text(L.commonShare, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(10.dp))
-        FilledTonalIconButton(onClick = onStyle) { Icon(Icons.Rounded.Palette, tx("yr_style")) }
+        FilledTonalIconButton(onClick = onStyle, modifier = Modifier.size(52.dp)) { Icon(Icons.Rounded.Palette, tx("yr_style")) }
     }
 }
 

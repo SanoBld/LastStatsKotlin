@@ -33,6 +33,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CopyAll
 import androidx.compose.material.icons.rounded.CreateNewFolder
@@ -291,37 +293,36 @@ fun showTrackMenu(
 ) {
     val isArtist = type == "artists"
     val q = urlEncode((if (isArtist) name else "$artist $name").trim())
-    val lastfm = when {
-        isArtist -> "https://www.last.fm/music/${urlEncode(name)}"
-        artist.isEmpty() -> "https://www.last.fm/search?q=${urlEncode(name)}"
-        type == "albums" -> "https://www.last.fm/music/${urlEncode(artist)}/${urlEncode(name)}"
-        else -> "https://www.last.fm/music/${urlEncode(artist)}/_/${urlEncode(name)}"
-    }
-    val open = Icons.AutoMirrored.Rounded.OpenInNew
-    val mbType = if (isArtist) "artist" else if (type == "albums") "release_group" else "recording"
     val copied = tx("menu_copied")
 
     val actions = mutableListOf<M3MenuItem>()
     if (onSelect != null) actions.add(M3MenuItem(tx("menu_select"), Icons.Rounded.Checklist, onTap = onSelect))
     if (onAddToFolder != null) actions.add(M3MenuItem(tx("menu_add_folder"), Icons.Rounded.CreateNewFolder, onTap = onAddToFolder))
 
-    val links = listOf(
-        if (DataSource.lb) {
-            M3MenuItem("MusicBrainz", open, "musicbrainz", { M3Overlay.openUrl("https://musicbrainz.org/search?type=$mbType&query=$q") })
-        } else {
-            M3MenuItem("Last.fm", open, "lastfm", { M3Overlay.openUrl(lastfm) })
-        },
-        M3MenuItem("Spotify", open, "spotify", { M3Overlay.openUrl("https://open.spotify.com/search/$q") }),
-        M3MenuItem("YouTube Music", open, "ytmusic", { M3Overlay.openUrl("https://music.youtube.com/search?q=$q") }),
-        M3MenuItem("Apple Music", open, "applemusic", { M3Overlay.openUrl("https://music.apple.com/search?term=$q") }),
-        M3MenuItem("Deezer", open, "deezer", { M3Overlay.openUrl("https://www.deezer.com/search/$q") }),
-    )
+    // Short and useful: go to the artist, play it on the platform the user picked, copy.
+    // (No more list of every streaming service.)
+    val go = mutableListOf<M3MenuItem>()
+    if (!isArtist && artist.isNotEmpty()) {
+        go.add(M3MenuItem(tx("menu_view_artist"), Icons.Rounded.Person, onTap = {
+            com.sanobld.laststats.ui.navigation.DetailLauncher.open("artists", artist, "")
+        }))
+    }
+    val (pName, pAsset, pUrl) = preferredPlatform(q)
+    go.add(M3MenuItem(tx("menu_listen_on", mapOf("p" to pName)), Icons.Rounded.PlayArrow, pAsset, { M3Overlay.openUrl(pUrl) }))
 
-    val copies = mutableListOf(
-        M3MenuItem(tx("menu_copy_title"), Icons.Rounded.ContentCopy, onTap = { M3Overlay.copy(name, copied) }),
-    )
+    val copies = mutableListOf<M3MenuItem>()
     if (artist.isNotEmpty() && !isArtist) {
         copies.add(M3MenuItem(tx("menu_copy_both"), Icons.Rounded.CopyAll, onTap = { M3Overlay.copy("$artist – $name", copied) }))
     }
-    showM3Menu(listOf(actions, links, copies), anchor, at)
+    copies.add(M3MenuItem(tx("menu_copy_title"), Icons.Rounded.ContentCopy, onTap = { M3Overlay.copy(name, copied) }))
+    showM3Menu(listOf(actions, go, copies).filter { it.isNotEmpty() }, anchor, at)
+}
+
+/** The streaming service picked in the settings (first one), YouTube Music or Spotify by default. */
+private fun preferredPlatform(q: String): Triple<String, String, String> {
+    val picked = runCatching {
+        com.sanobld.laststats.AppContainer.instance.settings.get(com.sanobld.laststats.data.local.Prefs.musicPlatform)
+    }.getOrDefault("").split(',')
+    return if (picked.firstOrNull() == "ytmusic") Triple("YouTube Music", "ytmusic", "https://music.youtube.com/search?q=$q")
+    else Triple("Spotify", "spotify", "https://open.spotify.com/search/$q")
 }

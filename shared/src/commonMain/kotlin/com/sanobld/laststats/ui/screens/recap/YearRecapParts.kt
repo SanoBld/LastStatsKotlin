@@ -520,7 +520,44 @@ private fun FitLine(text: String, color: Color, maxSize: Float, weight: FontWeig
     }
 }
 
-/** Portrait card of 360 x 640 dp, drawn into a PNG by the share button. */
+/**
+ * Shows a 360 x 640 dp share card at the size the room allows. The card is laid out at its real size
+ * and the reported size is the scaled one, so it never spills out of its slot (the old preview was
+ * cut on the sides). Text is laid out at font scale 1, as in the shared picture.
+ */
+@Composable
+internal fun YrScaledCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val dens = LocalDensity.current
+    Layout(
+        content = {
+            androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(dens.density, 1f)) { content() }
+        },
+        modifier = modifier,
+    ) { ms, c ->
+        val w = 360.dp.roundToPx()
+        val h = 640.dp.roundToPx()
+        val p = ms.first().measure(Constraints.fixed(w, h))
+        val fw = if (c.hasBoundedWidth) c.maxWidth.toFloat() / w else 1f
+        val fh = if (c.hasBoundedHeight) c.maxHeight.toFloat() / h else 1f
+        val f = minOf(fw, fh, 1f)
+        layout((w * f).toInt(), (h * f).toInt()) {
+            p.placeWithLayer(0, 0) {
+                scaleX = f
+                scaleY = f
+                transformOrigin = TransformOrigin(0f, 0f)
+            }
+        }
+    }
+}
+
+/** Hours label without the "(estimated)" part, too long for a tile. */
+private fun hoursLabel(): String = tx("yr_card_hours").replace(Regex("\\s*[\\(（][^\\)）]*[\\)）]"), "")
+
+/**
+ * Portrait card of 360 x 640 dp, drawn into a PNG by the share button.
+ * Every card has the same frame: header (name, title, year), a body that fills all the room,
+ * and a footer (@username and the logo). Only the body changes from one card to another.
+ */
 @Composable
 internal fun YrShareCard(
     year: Int,
@@ -539,102 +576,81 @@ internal fun YrShareCard(
     val settings = AppContainer.instance.settings
     val displayName = settings.get(Prefs.displayName).trim().ifEmpty { username }
     val single = slide != null
-    val band = if (single) 170.dp else 118.dp
-    val onCover = cover != null
-    val photoBand = photo != null && single
-    val c1 = if (onCover) Color.White else if (!photoBand) yrSoft(scheme) else if (photoDark) Color.White else Color(0xFF111111)
-    val c2 = if (onCover) Color.White else if (!photoBand) scheme.onSurface else if (photoDark) Color.White else Color(0xFF111111)
+    // A picture band at the top (the #1 cover, or the photo on a single slide); profile shows its photo in the body
+    val band = 230.dp
+    val coverBand = cover != null && !heroCover
+    val photoBand = photo != null && single && !heroCover
+    val onImage = heroCover || coverBand || (photoBand && photoDark)
+    val c1 = if (onImage) Color.White.copy(alpha = 0.85f) else yrSoft(scheme)
+    val c2 = if (onImage) Color.White else scheme.onSurface
+    val title = when {
+        single -> tx("yr_intro_h", mapOf("year" to "$year"))
+        kind == "artists" -> tx("yr_top_artists")
+        kind == "tracks" -> tx("yr_top_tracks")
+        kind == "albums" -> tx("yr_top_albums")
+        else -> tx("yr_intro_h", mapOf("year" to "$year"))
+    }
 
     Box(Modifier.size(360.dp, 640.dp).clip(RoundedCornerShape(28.dp)).background(shareSolidColor(scheme))) {
+        // Background: soft Material blobs, then the picture
+        if (!heroCover) {
+            ShareBlob(220.dp, scheme.primary.copy(alpha = 0.08f), Modifier.align(Alignment.BottomEnd).offset(x = 70.dp, y = 70.dp), lobes = 10, amplitude = 0.09f)
+            ShareBlob(160.dp, scheme.tertiary.copy(alpha = 0.08f), Modifier.align(Alignment.CenterStart).offset(x = (-90).dp, y = 60.dp), lobes = 7, amplitude = 0.14f)
+        }
         if (cover != null) {
             Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(if (heroCover) 640.dp else band)) {
                 YrCardCover(cover, heroCover, band)
             }
-        }
-        if (photo != null && single) {
+        } else if (photoBand && photo != null) {
             Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(band)) {
                 Box(Modifier.fillMaxSize().fadeBottom(0xE6).clipToBounds(), contentAlignment = Alignment.Center) {
                     Image(photo, null, Modifier.requiredSize(360.dp, 360.dp), contentScale = ContentScale.Crop)
                 }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x73000000), Color.Transparent))))
+                if (photoDark) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x73000000), Color.Transparent))))
             }
         }
-        if (photo == null && !heroCover) {
-            ShareBlob(200.dp, scheme.primary.copy(alpha = 0.10f), Modifier.align(Alignment.TopEnd).offset(x = 60.dp, y = (-60).dp))
-            ShareBlob(170.dp, scheme.tertiary.copy(alpha = 0.08f), Modifier.align(Alignment.BottomStart).offset(x = (-80).dp, y = (-90).dp), lobes = 12)
-        }
-        if (!heroCover) {
-            ShareBlob(190.dp, scheme.secondary.copy(alpha = 0.09f), Modifier.align(Alignment.TopEnd).offset(x = 75.dp, y = 250.dp), lobes = 6, amplitude = 0.14f)
-            ShareBlob(240.dp, scheme.primary.copy(alpha = 0.08f), Modifier.align(Alignment.BottomEnd).offset(x = 55.dp, y = 80.dp), lobes = 10, amplitude = 0.09f)
-        }
-        if (single && !heroCover) {
-            ShareBlob(125.dp, scheme.primary.copy(alpha = 0.07f), Modifier.align(Alignment.TopStart).offset(x = (-45).dp, y = 205.dp), lobes = 8, amplitude = 0.10f)
-            ShareBlob(90.dp, scheme.tertiary.copy(alpha = 0.07f), Modifier.align(Alignment.TopStart).offset(x = 150.dp, y = 430.dp), lobes = 5, amplitude = 0.20f)
-            ShareBlob(60.dp, scheme.secondary.copy(alpha = 0.07f), Modifier.align(Alignment.TopStart).offset(x = 110.dp, y = 120.dp), lobes = 7, amplitude = 0.16f)
-        }
-        val markColor = if (heroCover) Color.White.copy(alpha = 0.8f) else yrSoft(scheme).copy(alpha = 0.7f)
-        Box(
-            Modifier.fillMaxSize().padding(start = 14.dp, top = if (single) 22.dp else 30.dp, end = 14.dp, bottom = if (single) 10.dp else 8.dp),
-        ) {
-            if (single) {
-                // Header, then the slide fills all the room left (it is laid out at the full width and
-                // made smaller only if it is still too tall), then the logo
-                Column(Modifier.width(332.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(4.dp))
-                    ShareHeader(displayName, tx("yr_intro_h", mapOf("year" to "$year")), c1, c2, 22f)
-                    Spacer(Modifier.height(8.dp))
-                    com.sanobld.laststats.ui.components.ShareFit(Modifier.weight(1f).fillMaxWidth(), fill = true) { slide?.invoke() }
-                    Spacer(Modifier.height(8.dp))
-                    Box(Modifier.width(332.dp), contentAlignment = Alignment.Center) { ShareMark(markColor) }
+        Column(Modifier.fillMaxSize().padding(start = 20.dp, top = 22.dp, end = 20.dp, bottom = 14.dp)) {
+            ShareCardHeader(displayName, title, year, c1, c2, onImage)
+            Spacer(Modifier.height(if (coverBand || photoBand) 92.dp else 14.dp))
+            Column(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    single -> com.sanobld.laststats.ui.components.ShareFit(Modifier.fillMaxSize(), fill = true) { slide?.invoke() }
+                    kind == "artists" || kind == "tracks" || kind == "albums" -> ShareTopBody(kind, data)
+                    kind == "profile" -> ShareProfileBody(displayName, username, data, hours, photo)
+                    else -> ShareSummaryBody(username, data, hours, photo, cover == null)
                 }
-            } else if (kind == "artists" || kind == "tracks" || kind == "albums") {
-                ShareTopCard(kind, displayName, year, data, c1, c2, markColor, onCover)
-            } else if (kind == "profile") {
-                ShareProfileCard(displayName, username, year, data, hours, photo, c1, c2, markColor)
-            } else {
-                // Summary like a Wrapped card: a square picture, then two columns of tops, then the numbers
-                Column(Modifier.width(332.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ShareCardHeader(displayName, tx("yr_intro_h", mapOf("year" to "$year")), c1, c2)
-                    Spacer(Modifier.height(12.dp))
-                    val top = data.artists.firstOrNull()
-                    // The picture takes the image shape of the app (your photo, or the #1 artist)
-                    if (photo != null && cover == null) {
-                        com.sanobld.laststats.ui.components.M3ShapedBox(seed = username, size = 172.dp) {
-                            Image(photo, null, Modifier.size(172.dp), contentScale = ContentScale.Crop)
-                        }
-                    } else if (top != null) {
-                        YrImg(top.name, "", "artists", 172.dp)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    // Same rounded tiles as the profile and top cards, so every share card looks like one family
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShareTop5(tx("yr_top_artists"), data.artists.map { it.name }, Modifier.weight(1f))
-                        ShareTop5(tx("yr_top_tracks"), data.tracks.map { it.name }, Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShareFact(tx("yr_scrobbles"), yrFmt(data.total), Modifier.weight(1f))
-                        ShareFact(tx("yr_card_hours").replace(Regex("\\s*[\\(（][^\\)）]*[\\)）]"), ""), yrFmt(hours), Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShareFact(tx("yr_top_albums"), data.albums.firstOrNull()?.name ?: "—", Modifier.weight(1f), small = true)
-                        ShareFact(tx("yr_card_streak"), "${data.longestStreak}", Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ShareMark(markColor) }
-                }
+            }
+            Spacer(Modifier.height(10.dp))
+            // Footer: who it is and the logo, the same on every card
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "@$username", Modifier.weight(1f), color = if (heroCover) Color.White.copy(alpha = 0.8f) else yrSoft(scheme),
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                ShareMark(if (heroCover) Color.White.copy(alpha = 0.8f) else yrSoft(scheme).copy(alpha = 0.8f))
             }
         }
     }
 }
 
-/** Same header on every share card: the name small, the title big, centred. */
+/** Header of every card: the name small, the title big (shrinks to fit), the year in a pill. */
 @Composable
-private fun ShareCardHeader(displayName: String, title: String, c1: Color, c2: Color) {
-    Text(displayName, color = c1, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(2.dp))
-    FitLine(title, c2, 22f, FontWeight.Black, Modifier.fillMaxWidth().height(26.dp), center = true)
+private fun ShareCardHeader(displayName: String, title: String, year: Int, c1: Color, c2: Color, onImage: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(displayName, color = c1, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitLine(title, c2, 23f, FontWeight.Black, Modifier.fillMaxWidth().height(28.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier.clip(RoundedCornerShape(14.dp))
+                .background(if (onImage) Color.White.copy(alpha = 0.22f) else scheme.primary)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Text("$year", color = if (onImage) Color.White else scheme.onPrimary, fontSize = 15.sp, fontWeight = FontWeight.Black)
+        }
+    }
 }
 
 /** Names on the share cards: the text colour pulled towards the accent colour. */
@@ -644,52 +660,87 @@ private fun shareName(): Color {
     return androidx.compose.ui.graphics.lerp(sc.onSurface, sc.primary, 0.55f)
 }
 
-/** Big #1 of a category, then #2 to #5 with their pictures and plays. */
 @Composable
-private fun ShareTopCard(kind: String, displayName: String, year: Int, data: YearRecapData, c1: Color, c2: Color, markColor: Color, onCover: Boolean) {
+private fun shareTile(): Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+
+/** Summary: the picture and the two big numbers, top artists and tracks side by side, three small facts. */
+@Composable
+private fun ColumnScope.ShareSummaryBody(username: String, data: YearRecapData, hours: Int, photo: ImageBitmap?, ownPicture: Boolean) {
+    Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val top = data.artists.firstOrNull()
+        Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
+            if (photo != null && ownPicture) {
+                com.sanobld.laststats.ui.components.M3ShapedBox(seed = username, size = 150.dp) {
+                    Image(photo, null, Modifier.size(150.dp), contentScale = ContentScale.Crop)
+                }
+            } else if (top != null) {
+                YrImg(top.name, "", "artists", 150.dp)
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ShareStatTile(tx("yr_scrobbles"), yrFmt(data.total), Modifier.fillMaxWidth().weight(1f), big = true)
+            ShareStatTile(hoursLabel(), yrFmt(hours), Modifier.fillMaxWidth().weight(1f), big = true)
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ShareTop5(tx("yr_top_artists"), data.artists.map { it.name }, Modifier.weight(1f).fillMaxSize())
+        ShareTop5(tx("yr_top_tracks"), data.tracks.map { it.name }, Modifier.weight(1f).fillMaxSize())
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ShareStatTile(tx("yr_card_days"), yrFmt(data.activeDays), Modifier.weight(1f))
+        ShareStatTile(tx("yr_card_streak"), yrFmt(data.longestStreak), Modifier.weight(1f))
+        ShareStatTile(tx("yr_card_artists"), yrFmt(data.uniqueArtists), Modifier.weight(1f))
+    }
+}
+
+/** Top artists, tracks or albums: the #1 big, #2 to #5 in rows that share the room left. */
+@Composable
+private fun ColumnScope.ShareTopBody(kind: String, data: YearRecapData) {
     val scheme = MaterialTheme.colorScheme
     val list = when (kind) {
         "tracks" -> data.tracks
         "albums" -> data.albums
         else -> data.artists
     }.take(5)
-    val title = when (kind) {
-        "tracks" -> tx("yr_top_tracks")
-        "albums" -> tx("yr_top_albums")
-        else -> tx("yr_top_artists")
-    }
-    Column(Modifier.width(332.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        ShareCardHeader(displayName, "$title · $year", c1, c2)
-        Spacer(Modifier.height(if (onCover) 26.dp else 12.dp))
-        val first = list.firstOrNull()
-        if (first != null) {
-            YrImg(first.name, first.artist, kind, 146.dp, shapeIndex = 0)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                first.name, color = scheme.primary, fontSize = 21.sp, fontWeight = FontWeight.Black,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            )
-            val sub = listOfNotNull(first.artist.takeIf { kind != "artists" && it.isNotEmpty() }, "${yrFmt(first.count)} ${tx("yr_plays_short")}")
-            Text(sub.joinToString(" · "), color = yrSoft(scheme), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val first = list.firstOrNull() ?: return
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(scheme.primaryContainer).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        YrImg(first.name, first.artist, kind, 124.dp, shapeIndex = 0)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(scheme.primary).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                Text("#1", color = scheme.onPrimary, fontSize = 14.sp, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(first.name, color = scheme.onPrimaryContainer, fontSize = 21.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 24.sp)
+            if (kind != "artists" && first.artist.isNotEmpty()) {
+                Text(first.artist, color = scheme.onPrimaryContainer.copy(alpha = 0.75f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text("${yrFmt(first.count)} ${tx("yr_plays_short")}", color = scheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1)
         }
-        Spacer(Modifier.height(12.dp))
-        list.drop(1).forEachIndexed { i, e -> ShareRankRow(i + 2, e, kind) }
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ShareMark(markColor) }
+    }
+    Spacer(Modifier.height(10.dp))
+    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        list.drop(1).forEachIndexed { i, e -> ShareRankRow(i + 2, e, kind, Modifier.weight(1f)) }
+        // Fewer than five: the empty rows keep their place, so the card never has a hole
+        repeat(4 - (list.size - 1)) { Spacer(Modifier.weight(1f)) }
     }
 }
 
-/** One ranked line of a share card: rank, picture, name (accent tint), artist, plays. All rows the same height. */
+/** One ranked line: rank, picture, name, artist, plays. Its height is given by the parent. */
 @Composable
-private fun ShareRankRow(rank: Int, e: RankedEntry, kind: String) {
+private fun ShareRankRow(rank: Int, e: RankedEntry, kind: String, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 3.dp).height(56.dp).clip(RoundedCornerShape(18.dp))
-            .background(scheme.primaryContainer.copy(alpha = 0.55f)).padding(horizontal = 8.dp),
+        modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(20.dp)).background(shareTile()).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("$rank", color = scheme.primary, fontSize = 19.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
-        Spacer(Modifier.width(6.dp))
+        Text("$rank", color = scheme.primary, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(22.dp), textAlign = TextAlign.Center)
+        Spacer(Modifier.width(8.dp))
         YrImg(e.name, e.artist, kind, 40.dp, shapeIndex = rank)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -698,130 +749,79 @@ private fun ShareRankRow(rank: Int, e: RankedEntry, kind: String) {
                 Text(e.artist, color = yrSoft(scheme), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
             }
         }
-        Text(yrFmt(e.count), color = scheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Black)
+        Spacer(Modifier.width(6.dp))
+        Text(yrFmt(e.count), color = scheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1)
     }
 }
 
-/**
- * The person: a big picture with the name on it, the numbers of the year in tiles,
- * then the #1 artist and #1 song.
- */
+/** The person: big photo with the name on it, six numbers, then the #1 artist and song. */
 @Composable
-private fun ShareProfileCard(displayName: String, username: String, year: Int, data: YearRecapData, hours: Int, photo: ImageBitmap?, c1: Color, c2: Color, markColor: Color) {
+private fun ColumnScope.ShareProfileBody(displayName: String, username: String, data: YearRecapData, hours: Int, photo: ImageBitmap?) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.width(332.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        ShareCardHeader(displayName, tx("yr_intro_h", mapOf("year" to "$year")), c1, c2)
-        Spacer(Modifier.height(12.dp))
-        // Picture with the name on a dark fade
-        Box(Modifier.fillMaxWidth().height(196.dp).clip(RoundedCornerShape(30.dp)).background(scheme.primaryContainer)) {
-            if (photo != null) {
-                Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else {
-                data.artists.firstOrNull()?.let { YrImg(it.name, "", "artists", 332.dp, Modifier.fillMaxSize(), shapeIndex = 0) }
-            }
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xB3000000))))
-            Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                Text(displayName, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 28.sp)
+    Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 150.dp).clip(RoundedCornerShape(30.dp)).background(scheme.primaryContainer)) {
+        if (photo != null) {
+            Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            data.artists.firstOrNull()?.let { YrImg(it.name, "", "artists", 320.dp, Modifier.fillMaxSize(), shapeIndex = 0) }
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xB3000000))))
+        Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+            Text(displayName, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 28.sp)
+            if (!displayName.equals(username, ignoreCase = true)) {
                 Text("@$username", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
-        Spacer(Modifier.height(12.dp))
-        val facts = listOf(
-            tx("yr_scrobbles") to yrFmt(data.total),
-            tx("yr_card_hours").replace(Regex("\\s*[\\(（][^\\)）]*[\\)）]"), "") to yrFmt(hours),
-            tx("yr_card_days") to yrFmt(data.activeDays),
-            tx("yr_card_streak") to yrFmt(data.longestStreak),
-            tx("yr_card_artists") to yrFmt(data.uniqueArtists),
-            tx("yr_card_tracks") to yrFmt(data.uniqueTracks),
-        )
-        facts.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (label, value) -> ShareStatTile(label, value, Modifier.weight(1f)) }
-            }
+    }
+    Spacer(Modifier.height(10.dp))
+    val facts = listOf(
+        tx("yr_scrobbles") to yrFmt(data.total),
+        hoursLabel() to yrFmt(hours),
+        tx("yr_card_days") to yrFmt(data.activeDays),
+        tx("yr_card_streak") to yrFmt(data.longestStreak),
+        tx("yr_card_artists") to yrFmt(data.uniqueArtists),
+        tx("yr_card_tracks") to yrFmt(data.uniqueTracks),
+    )
+    facts.chunked(3).forEachIndexed { i, row ->
+        if (i > 0) Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { (label, value) -> ShareStatTile(label, value, Modifier.weight(1f)) }
         }
-        Spacer(Modifier.height(8.dp))
+    }
+    Spacer(Modifier.height(10.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         data.artists.firstOrNull()?.let { ShareRankRow(1, it, "artists") }
         data.tracks.firstOrNull()?.let { ShareRankRow(1, it, "tracks") }
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ShareMark(markColor) }
     }
 }
 
-/** One top-5 tile of the summary card: a small label, then the rank and the name of each line. */
+/** Top 5 names of the summary: the lines share the height of the tile. */
 @Composable
 private fun ShareTop5(label: String, names: List<String>, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(scheme.primaryContainer.copy(alpha = 0.55f))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-    ) {
-        Text(label, color = yrSoft(scheme), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Spacer(Modifier.height(3.dp))
-        names.take(5).forEachIndexed { i, n ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${i + 1}", color = scheme.primary, fontSize = 13.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(14.dp), lineHeight = 17.sp)
-                Text(
-                    n, color = shareName(), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp,
-                )
-            }
-        }
-    }
-}
-
-/** A number (or a name) with its label, in a rounded tile. The same tile is used by the profile card. */
-@Composable
-private fun ShareStatTile(label: String, value: String, modifier: Modifier, small: Boolean = false) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier.height(62.dp).clip(RoundedCornerShape(18.dp)).background(scheme.primaryContainer.copy(alpha = 0.55f))
-            .padding(horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            value, color = scheme.primary, fontSize = if (small) 15.sp else 21.sp, fontWeight = FontWeight.Black,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = if (small) 18.sp else 23.sp,
-        )
-        Text(label, color = yrSoft(scheme), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-    }
-}
-
-/** A labelled number (or name) of the summary card. */
-@Composable
-private fun ShareFact(label: String, value: String, modifier: Modifier, small: Boolean = false) =
-    ShareStatTile(label, value, modifier, small)
-
-@Composable
-private fun ShareHeader(name: String, title: String, c1: Color, c2: Color, size: Float) {
-    // Centred, like the rest of the shared pictures
-    Column(Modifier.width(332.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(name, color = c1, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    Column(modifier.clip(RoundedCornerShape(22.dp)).background(shareTile()).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(label, color = yrSoft(scheme), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
-        FitLine(title, c2, size, FontWeight.Black, Modifier.fillMaxWidth().height(26.dp), center = true)
-    }
-}
-
-@Composable
-private fun ShareList(title: String, items: List<RankedEntry>, type: String) {
-    val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth()) {
-        ShareLabel(title)
-        Spacer(Modifier.height(4.dp))
-        items.take(3).forEachIndexed { i, e ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                ShareRank(i + 1, size = 22.dp)
-                Spacer(Modifier.width(8.dp))
-                YrImg(e.name, e.artist, type, 34.dp)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = scheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                    val plays = tx("yr_plays", mapOf("n" to yrFmt(e.count)))
-                    Text(
-                        if (e.artist.isNotEmpty()) "${e.artist} · $plays" else plays,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = yrSoft(scheme), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
-                    )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceEvenly) {
+            names.take(5).forEachIndexed { i, n ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${i + 1}", color = scheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(16.dp))
+                    Text(n, color = shareName(), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
+    }
+}
+
+/** A number with its label in a rounded tile. [big] for the two main numbers of the summary. */
+@Composable
+private fun ShareStatTile(label: String, value: String, modifier: Modifier, big: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier.then(if (big) Modifier else Modifier.height(64.dp)).clip(RoundedCornerShape(20.dp))
+            .background(if (big) scheme.primaryContainer else shareTile()).padding(horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        FitLine(value, scheme.primary, if (big) 28f else 21f, FontWeight.Black, Modifier.fillMaxWidth().height(if (big) 32.dp else 25.dp), center = true)
+        Text(label, color = yrSoft(scheme), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }

@@ -1,5 +1,6 @@
 package com.sanobld.laststats.ui.screens.achievements
 
+import com.sanobld.laststats.ui.theme.m3Clickable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -256,7 +257,7 @@ private fun Color.luminanceBelowHalf(): Boolean =
 @Composable
 private fun RoundButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).clickable(onClick = onClick),
+        Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).m3Clickable(onClick = onClick, shape = CircleShape),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

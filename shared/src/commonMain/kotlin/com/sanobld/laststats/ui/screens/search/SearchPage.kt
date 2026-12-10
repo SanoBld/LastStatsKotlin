@@ -1,5 +1,9 @@
 package com.sanobld.laststats.ui.screens.search
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -190,16 +194,57 @@ private fun SearchBar(state: SearchState, vm: SearchViewModel, focus: FocusReque
 @Composable
 private fun Rail(tab: Int, onSelect: (Int) -> Unit) {
     val s = MaterialTheme.colorScheme
-    val tabs = listOf(SearchTab.ALL to L.searchAll, SearchTab.PROFILES to L.searchProfiles, SearchTab.ARTISTS to L.commonArtists, SearchTab.ALBUMS to L.commonAlbums, SearchTab.TRACKS to L.commonTracks)
-    LazyRow(Modifier.fillMaxWidth().height(44.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(tabs) { (id, label) ->
+    val tabs = listOf(
+        Triple(SearchTab.ALL, L.searchAll, Icons.Rounded.Apps),
+        Triple(SearchTab.PROFILES, L.searchProfiles, Icons.Rounded.Person),
+        Triple(SearchTab.ARTISTS, L.commonArtists, Icons.Rounded.Mic),
+        Triple(SearchTab.ALBUMS, L.commonAlbums, Icons.Rounded.Album),
+        Triple(SearchTab.TRACKS, L.commonTracks, Icons.Rounded.MusicNote),
+    )
+    // Real chips of a fixed height (the label was squeezed to its own height before);
+    // the selected one rounds out and shows its icon, like a Material 3 Expressive button group.
+    LazyRow(
+        Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(tabs, key = { it.first }) { (id, label, icon) ->
             val sel = id == tab
-            val bg by animateColorAsState(if (sel) s.primary else s.primaryContainer.copy(alpha = 0.55f), tween(240))
-            val shape = RoundedCornerShape(if (sel) 22.dp else 14.dp)
-            Box(Modifier.clip(shape).background(bg).m3Clickable(onClick = { onSelect(id) }, shape = shape).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = if (sel) s.onPrimary else s.primary)
+            val bg by animateColorAsState(if (sel) s.primary else s.secondaryContainer, tween(240), label = "chipBg")
+            val fg by animateColorAsState(if (sel) s.onPrimary else s.onSecondaryContainer, tween(240), label = "chipFg")
+            val radius by androidx.compose.animation.core.animateDpAsState(if (sel) 20.dp else 12.dp, tween(260), label = "chipR")
+            val shape = RoundedCornerShape(radius)
+            Row(
+                Modifier.height(40.dp).clip(shape).background(bg)
+                    .m3Clickable(onClick = { onSelect(id) }, shape = shape)
+                    .padding(horizontal = 16.dp)
+                    .animateContentSize(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.animation.AnimatedVisibility(sel) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(icon, null, Modifier.size(18.dp), tint = fg)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                }
+                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
             }
         }
+    }
+}
+
+/** "You: 73 plays" on a result the user already listens to. */
+@Composable
+private fun MinePill(mine: Long) {
+    val s = MaterialTheme.colorScheme
+    Row(
+        Modifier.padding(top = 3.dp).clip(RoundedCornerShape(10.dp)).background(s.tertiaryContainer).padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Headphones, null, Modifier.size(12.dp), tint = s.onTertiaryContainer)
+        Spacer(Modifier.width(4.dp))
+        Text(tx("sr_mine", mapOf("n" to fmtCompact(mine))), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = s.onTertiaryContainer, maxLines = 1)
     }
 }
 
@@ -251,6 +296,7 @@ private fun HitRow(
                 Text(sanitizeName(hit.name), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 val sub = if (showListeners) "${fmtCompact(hit.listeners)} ${L.commonListeners}" else sanitizeName(hit.artist)
                 if (sub.isNotEmpty()) Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
+                if (hit.mine > 0) MinePill(hit.mine)
             }
         }
     }
@@ -274,6 +320,12 @@ private fun Results(state: SearchState, vm: SearchViewModel, onOpen: (SearchHit)
                 if (order.isEmpty()) NoResults()
                 else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
                     item(key = "best") { BestCard(state, order.first(), vm, onOpen) }
+                    if (state.local.isNotEmpty()) {
+                        item(key = "lib_title") { SectionTitle(tx("sr_in_library")) }
+                        itemsIndexed(state.local, key = { _, it -> "lib_${it.key}" }) { i, h ->
+                            com.sanobld.laststats.ui.theme.M3Reveal(delayMs = (i * 30).coerceAtMost(150)) { HitRow(h, onOpen = onOpen) }
+                        }
+                    }
                     for (c in order) {
                         item(key = "title_$c") {
                             SectionTitle(
@@ -332,11 +384,53 @@ private fun BestCard(state: SearchState, topCat: Int, vm: SearchViewModel, onOpe
     val tracks = state.all[SearchTab.TRACKS].orEmpty().drop(if (topCat == SearchTab.TRACKS) 1 else 0).take(3)
     Column(Modifier.fillMaxWidth()) {
         SectionTitle(tx("sr_best"))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(cardColor()).padding(8.dp)) {
-            HitRow(top, plain = true, fav = top.name in state.favProfiles, onFav = { vm.toggleFav(top.name) }, onOpen = onOpen)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(s.primaryContainer, lerp(s.tertiaryContainer, s.surface, 0.3f))))
+                .padding(12.dp),
+        ) {
+            // The best answer big: picture in a Material shape, name, kind and the user's plays
+            val shape = RoundedCornerShape(26.dp)
+            Row(
+                Modifier.fillMaxWidth().clip(shape).m3Clickable(onClick = { onOpen(top) }, shape = shape).padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (top.cat == SearchTab.PROFILES) {
+                    Box(Modifier.size(84.dp).clip(CircleShape).background(s.primary.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                        if (top.image.isNotEmpty()) M3NetImage(url = top.image, size = 84.dp, seed = top.name)
+                        else Text(top.name.take(1).uppercase().ifEmpty { "?" }, color = s.primary, fontWeight = FontWeight.Black, fontSize = 30.sp)
+                    }
+                } else {
+                    val img by rememberResolvedImage(typeOf(top.cat), top.name, top.artist, top.image)
+                    M3NetImage(url = img, size = 84.dp, seed = top.name + top.artist)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(sanitizeName(top.name), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = s.onPrimaryContainer)
+                    val kind = when (top.cat) {
+                        SearchTab.PROFILES -> L.searchProfiles
+                        SearchTab.ARTISTS -> L.commonArtists
+                        SearchTab.ALBUMS -> L.commonAlbums
+                        else -> L.commonTracks
+                    }
+                    Text(
+                        if (top.artist.isNotEmpty()) "$kind · ${sanitizeName(top.artist)}" else kind,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = s.onPrimaryContainer.copy(alpha = 0.75f),
+                    )
+                    if (top.mine > 0) MinePill(top.mine)
+                }
+                if (top.cat == SearchTab.PROFILES) {
+                    val fav = top.name in state.favProfiles
+                    IconButton(onClick = { vm.toggleFav(top.name) }) {
+                        Icon(if (fav) Icons.Rounded.Star else Icons.Rounded.StarOutline, null, tint = if (fav) s.primary else s.onSurfaceVariant)
+                    }
+                }
+            }
             if (tracks.isNotEmpty()) {
-                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(s.outlineVariant.copy(alpha = 0.5f)))
-                for (t in tracks) HitRow(t, plain = true, onOpen = onOpen)
+                Spacer(Modifier.height(6.dp))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(s.surface.copy(alpha = 0.6f)).padding(6.dp)) {
+                    for (tr in tracks) HitRow(tr, plain = true, onOpen = onOpen)
+                }
             }
         }
     }
@@ -400,6 +494,12 @@ private fun Home(state: SearchState, vm: SearchViewModel, q: String, onOpen: (Se
     val order = remember(state.all, q) { SearchEngine.sectionOrder(state.all, q) }
     val best: SearchHit? = if (state.searching) null else if (state.tab == SearchTab.ALL) order.firstOrNull()?.let { state.all[it]?.firstOrNull() } else state.results.firstOrNull()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp + com.sanobld.laststats.ui.navigation.LocalBottomBarSpace.current)) {
+        if (state.local.isNotEmpty()) {
+            item(key = "lib_title") { SectionTitle(tx("sr_in_library")) }
+            items(state.local, key = { "lib_${it.key}" }) { h ->
+                Box(Modifier.animateItem()) { HitRow(h, onOpen = onOpen) }
+            }
+        }
         if (sugg.isNotEmpty()) {
             item { SectionTitle(tx("sr_suggestions")) }
             item {

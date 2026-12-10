@@ -33,6 +33,8 @@ data class SearchState(
     val favProfiles: Set<String> = emptySet(),
     val recents: List<String> = emptyList(),
     val recentItems: List<RecentItem> = emptyList(),
+    /** Matches found at once in the user's own library (no network), best first. */
+    val local: List<SearchHit> = emptyList(),
 )
 
 class SearchViewModel(
@@ -48,6 +50,58 @@ class SearchViewModel(
         ),
     )
     val state: StateFlow<SearchState> = _state
+
+    // The user's own library, loaded once: answers instantly and lifts what they already listen to.
+    private class Lib(val artists: Map<String, Long>, val albums: Map<String, Long>, val tracks: Map<String, Long>, val hits: List<SearchHit>)
+    private var lib: Lib? = null
+    private val libJob: Job = scope.launch {
+        lib = try {
+            val p = com.sanobld.laststats.data.model.Period.Overall
+            val ar = LibraryRepository.topArtists(service, p, 500)
+            val al = LibraryRepository.topAlbums(service, p, 500)
+            val tr = LibraryRepository.topTracks(service, p, 1000)
+            Lib(
+                ar.associate { SearchEngine.norm(it.name) to it.playCount },
+                al.associate { SearchEngine.norm(it.artist) + "|" + SearchEngine.norm(it.name) to it.playCount },
+                tr.associate { SearchEngine.norm(it.artist) + "|" + SearchEngine.norm(it.name) to it.playCount },
+                ar.map { SearchHit(SearchTab.ARTISTS, it.name, "", it.image.real, mine = it.playCount) } +
+                    al.map { SearchHit(SearchTab.ALBUMS, it.name, it.artist, it.image.real, mine = it.playCount) } +
+                    tr.map { SearchHit(SearchTab.TRACKS, it.name, it.artist, it.image.real, mine = it.playCount) },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        val q = _state.value.query.trim()
+        if (q.isNotEmpty()) _state.update { it.copy(local = localHits(q)) }
+    }
+
+    private fun mineOf(h: SearchHit): Long {
+        val l = lib ?: return 0
+        return when (h.cat) {
+            SearchTab.ARTISTS -> l.artists[SearchEngine.norm(h.name)]
+            SearchTab.ALBUMS -> l.albums[SearchEngine.norm(h.artist) + "|" + SearchEngine.norm(h.name)]
+            SearchTab.TRACKS -> l.tracks[SearchEngine.norm(h.artist) + "|" + SearchEngine.norm(h.name)]
+            else -> null
+        } ?: 0
+    }
+
+    /** Plays of the user added, then the best answers first. */
+    private fun smart(list: List<SearchHit>, q: String): List<SearchHit> =
+        SearchEngine.rerank(list.map { h -> mineOf(h).let { if (it > 0) h.copy(mine = it) else h } }, q, _state.value.favProfiles)
+
+    private fun localHits(q: String): List<SearchHit> {
+        val l = lib ?: return emptyList()
+        if (q.length < 2) return emptyList()
+        val tab = _state.value.tab
+        return l.hits.asSequence()
+            .filter { tab == SearchTab.ALL || it.cat == tab }
+            .filter { SearchEngine.match(it.name, q) >= 50 || (it.artist.isNotEmpty() && SearchEngine.match("${it.artist} ${it.name}", q) >= 50) }
+            .sortedByDescending { SearchEngine.relevance(it, q) }
+            .take(5).toList()
+    }
+
     private var debounce: Job? = null
     private var searchJob: Job? = null
     private var page = 1
@@ -62,10 +116,10 @@ class SearchViewModel(
         debounce?.cancel()
         if (q.trim().isEmpty()) {
             searchJob?.cancel()
-            _state.update { it.copy(query = q, results = emptyList(), all = emptyMap(), error = null, searching = false, submitted = false) }
+            _state.update { it.copy(query = q, results = emptyList(), all = emptyMap(), error = null, searching = false, submitted = false, local = emptyList()) }
             return
         }
-        _state.update { it.copy(query = q, searching = true, error = null, submitted = false) }
+        _state.update { it.copy(query = q, searching = true, error = null, submitted = false, local = localHits(q.trim())) }
         debounce = scope.launch {
             delay(400)
             search(q.trim())
@@ -86,7 +140,7 @@ class SearchViewModel(
     fun clear() {
         debounce?.cancel()
         searchJob?.cancel()
-        _state.update { it.copy(query = "", results = emptyList(), all = emptyMap(), error = null, searching = false, submitted = false) }
+        _state.update { it.copy(query = "", results = emptyList(), all = emptyMap(), error = null, searching = false, submitted = false, local = emptyList()) }
     }
 
     fun clearRecents() {
@@ -116,6 +170,7 @@ class SearchViewModel(
         searchJob?.cancel()
         _state.update { it.copy(tab = tab, results = emptyList(), all = emptyMap(), error = null, hasMore = false, loadingMore = false) }
         val q = _state.value.query.trim()
+        _state.update { it.copy(local = localHits(q)) }
         if (q.isNotEmpty()) search(q)
     }
 
@@ -132,7 +187,7 @@ class SearchViewModel(
 
     private suspend fun fetch(tab: Int, q: String, limit: Int, p: Int): Fetched = fetchRaw(tab, q, limit, p).let { f ->
         // Last.fm often sends the same item twice: a list must never hold two equal keys.
-        Fetched(f.hits.distinctBy { it.key }, f.raw)
+        Fetched(smart(f.hits.distinctBy { it.key }, q), f.raw)
     }
 
     private suspend fun fetchRaw(tab: Int, q: String, limit: Int, p: Int): Fetched = when (tab) {

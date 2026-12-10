@@ -22,6 +22,8 @@ data class SearchHit(
     val image: String = "",
     val listeners: Long = 0,
     val plays: Long = 0,
+    /** The user's own plays of this item (0 when never listened). */
+    val mine: Long = 0,
 ) {
     val key: String get() = "$cat|$name|$artist"
 }
@@ -54,8 +56,12 @@ object SearchEngine {
             val items = all[c].orEmpty()
             if (items.isEmpty()) continue
             var best = 0
-            for (it in items) best = maxOf(best, nameScore(it.name, q))
-            cats.add(c to best + p)
+            var mine = 0.0
+            for (it in items) {
+                best = maxOf(best, match(it.name, q))
+                if (it.mine > 0) mine = 8.0
+            }
+            cats.add(c to best + mine + p)
         }
         return cats.sortedByDescending { it.second }.map { it.first }
     }
@@ -103,4 +109,70 @@ object SearchEngine {
         for (h in base + more) if (seen.add(h.key)) out.add(h)
         return out
     }
+
+    // ── Smarter ranking ──────────────────────────────────────────────────────
+
+    /** Lower case, no accents, no punctuation, single spaces: "Beyoncé!" and "beyonce" match. */
+    fun norm(v: String): String {
+        val sb = StringBuilder(v.length)
+        for (c in v.lowercase()) {
+            val m = when (c) {
+                'à', 'á', 'â', 'ä', 'ã', 'å', 'ā' -> 'a'; 'ç', 'č' -> 'c'; 'è', 'é', 'ê', 'ë', 'ē' -> 'e'
+                'ì', 'í', 'î', 'ï' -> 'i'; 'ñ' -> 'n'; 'ò', 'ó', 'ô', 'ö', 'õ', 'ø' -> 'o'; 'ù', 'ú', 'û', 'ü' -> 'u'
+                'ý', 'ÿ' -> 'y'; 'š' -> 's'; 'ž' -> 'z'; '$' -> 's'; '&' -> ' '
+                else -> if (c.isLetterOrDigit()) c else ' '
+            }
+            sb.append(m)
+        }
+        return sb.toString().split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+    }
+
+    /** Edit distance capped at [max]+1 (fast enough for short names). */
+    private fun near(a: String, b: String, max: Int): Boolean {
+        if (kotlin.math.abs(a.length - b.length) > max) return false
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            var rowMin = cur[0]
+            for (j in 1..b.length) {
+                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+                rowMin = minOf(rowMin, cur[j])
+            }
+            if (rowMin > max) return false
+            prev = cur
+        }
+        return prev[b.length] <= max
+    }
+
+    /** How well [text] answers [q], 0..100: exact, starts with, every word found, contains, one typo away. */
+    fun match(text: String, q: String): Int {
+        val n = norm(text)
+        val qq = norm(q)
+        if (n.isEmpty() || qq.isEmpty()) return 0
+        if (n == qq) return 100
+        if (n.startsWith(qq)) return 80
+        val words = qq.split(' ')
+        val nWords = n.split(' ')
+        if (words.all { w -> nWords.any { it.startsWith(w) } }) return 65
+        if (n.contains(qq)) return 50
+        if (words.all { n.contains(it) }) return 40
+        val typo = if (qq.length >= 8) 2 else if (qq.length >= 4) 1 else 0
+        if (typo > 0 && (near(n, qq, typo) || nWords.any { near(it, qq, typo) })) return 30
+        return 0
+    }
+
+    /** Score of a result: the text match, then what the user already listens to, then popularity. */
+    fun relevance(h: SearchHit, q: String, favourite: Boolean = false): Double {
+        val m = maxOf(match(h.name, q), if (h.artist.isNotEmpty()) (match("${h.artist} ${h.name}", q) - 5) else 0)
+        val mine = if (h.mine > 0) 18.0 + kotlin.math.ln(1.0 + h.mine) * 3 else 0.0
+        val pop = kotlin.math.ln(1.0 + maxOf(h.listeners, h.plays)) * 1.2
+        return m + mine + pop + if (favourite) 25.0 else 0.0
+    }
+
+    /** Best first. The order of the service is kept between equal scores. */
+    fun rerank(list: List<SearchHit>, q: String, favourites: Set<String> = emptySet()): List<SearchHit> =
+        list.withIndex().sortedWith(
+            compareByDescending<IndexedValue<SearchHit>> { relevance(it.value, q, it.value.name in favourites) }.thenBy { it.index },
+        ).map { it.value }
 }
