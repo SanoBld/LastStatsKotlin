@@ -51,8 +51,11 @@ import kotlinx.coroutines.withContext
 
 /** Decoded pictures kept in memory (main thread only). Old ones leave first when the budget is full. */
 object ImageMemory {
-    private const val BUDGET_BYTES = 96L * 1024 * 1024
+    // Smaller on modest phones and computers, where memory runs out first
+    private val budgetBytes = if (com.sanobld.laststats.core.PlatformCaps.lowEnd) 40L * 1024 * 1024 else 96L * 1024 * 1024
     private val map = LinkedHashMap<String, ImageBitmap>()
+    /** Keys of every decoded size of one address: [closest] no longer scans the whole cache. */
+    private val sizes = HashMap<String, MutableList<String>>()
     private var used = 0L
 
     private fun key(url: String, maxPx: Int) = "$maxPx|$url"
@@ -72,9 +75,10 @@ object ImageMemory {
      * list opens big on another page).
      */
     fun closest(url: String, maxPx: Int): ImageBitmap? {
+        val keys = sizes[url] ?: return null
         var best: ImageBitmap? = null
-        for ((k, v) in map) {
-            if (k.substringAfter('|') != url) continue
+        for (k in keys) {
+            val v = map[k] ?: continue
             if (best == null) best = v
             val bigEnough = maxPx <= 0 || maxOf(v.width, v.height) >= maxPx * 0.9f
             val bestBig = maxPx <= 0 || maxOf(best.width, best.height) >= maxPx * 0.9f
@@ -89,17 +93,21 @@ object ImageMemory {
         map.remove(k)?.let { used -= cost(it) }
         map[k] = bitmap
         used += cost(bitmap)
+        sizes.getOrPut(url) { ArrayList(2) }.let { if (k !in it) it.add(k) }
         val it = map.entries.iterator()
-        while (used > BUDGET_BYTES && it.hasNext()) {
+        while (used > budgetBytes && it.hasNext()) {
             val e = it.next()
             if (e.key == k) continue
             used -= cost(e.value)
             it.remove()
+            val u = e.key.substringAfter('|')
+            sizes[u]?.let { l -> l.remove(e.key); if (l.isEmpty()) sizes.remove(u) }
         }
     }
 
     fun clear() {
         map.clear()
+        sizes.clear()
         used = 0
     }
 }

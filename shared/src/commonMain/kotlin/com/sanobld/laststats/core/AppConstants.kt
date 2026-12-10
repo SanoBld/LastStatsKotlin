@@ -21,5 +21,4 @@ object AppConstants {
     const val TEXT_SCALE_MAX = 1.5
     const val CUSTOM_FONT_MAX_BYTES = 3 * 1024 * 1024
 
-    val FIRST_LAUNCH_ACCENTS = listOf("purple", "blue", "green", "red", "orange", "pink", "teal")
 }

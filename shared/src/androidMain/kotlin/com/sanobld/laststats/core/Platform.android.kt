@@ -20,6 +20,15 @@ actual object PlatformCaps {
     actual val name: String = "android"
     actual val dynamicColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     actual val blur: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    actual val lowEnd: Boolean by lazy {
+        runCatching {
+            val am = AndroidPlatform.app.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val mem = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+            // Low-RAM flag, under 3 GB of memory, a small app heap or an old Android
+            am.isLowRamDevice || mem.totalMem < 3L * 1024 * 1024 * 1024 || am.memoryClass <= 128 ||
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.O || Runtime.getRuntime().availableProcessors() <= 4
+        }.getOrDefault(false)
+    }
 }
 
 actual fun createSettingsDataStore(): DataStore<Preferences> {

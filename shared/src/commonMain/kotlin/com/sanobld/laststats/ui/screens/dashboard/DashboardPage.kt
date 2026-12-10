@@ -710,28 +710,43 @@ private fun FriendsRow(friends: List<FriendEntry>) {
                 },
                 overlay = {
                     if (listening) {
+                        // Listening now: an accent frame, a glow from the bottom and a live pill, seen at a glance
                         Box(
-                            Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape).background(scheme.primary).padding(6.dp),
+                            Modifier.matchParentSize()
+                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to scheme.primary.copy(alpha = 0.55f)))
+                                .border(3.dp, scheme.primary, RoundedCornerShape(com.sanobld.laststats.ui.components.CarouselCorner)),
+                        )
+                        Row(
+                            Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(12.dp))
+                                .background(scheme.primary).padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Rounded.Equalizer, null, tint = scheme.onPrimary, modifier = Modifier.size(14.dp))
+                            LiveBars(scheme.onPrimary)
+                            Spacer(Modifier.width(5.dp))
+                            Text(tx("friend_listening"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = scheme.onPrimary, maxLines = 1)
                         }
                     }
                 },
             )
             CarouselCaption {
-                Column {
-                    Text(f.shownName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(
+                    if (listening) Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(scheme.primaryContainer).padding(horizontal = 8.dp, vertical = 6.dp)
+                    else Modifier,
+                ) {
+                    val main = if (listening) scheme.onPrimaryContainer else scheme.onSurface
+                    val soft = if (listening) scheme.onPrimaryContainer.copy(alpha = 0.75f) else scheme.onSurfaceVariant
+                    Text(f.shownName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = main, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         track, style = MaterialTheme.typography.bodySmall,
-                        color = if (listening) scheme.primary else scheme.onSurfaceVariant,
+                        color = if (listening) main else soft, fontWeight = if (listening) FontWeight.SemiBold else null,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     if (artist.isNotEmpty()) {
-                        Text(artist, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(artist, style = MaterialTheme.typography.labelSmall, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     // ListenBrainz gives no play count for friends: nothing rather than "0 plays".
                     if (f.playCount > 0) {
-                        Text(fmtCompact(f.playCount) + " " + L.commonPlays, style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                        Text(fmtCompact(f.playCount) + " " + L.commonPlays, style = MaterialTheme.typography.labelSmall, color = if (listening) soft else scheme.primary)
                     }
                 }
             }
@@ -746,4 +761,24 @@ private fun openTarget(target: StatTarget?, nav: com.sanobld.laststats.ui.naviga
     is StatTarget.Album -> ({ com.sanobld.laststats.ui.navigation.DetailLauncher.open("albums", target.name, target.artist) })
     is StatTarget.Track -> ({ com.sanobld.laststats.ui.navigation.DetailLauncher.open("tracks", target.name, target.artist) })
     StatTarget.Favorites -> ({ nav.push("favorites") { com.sanobld.laststats.ui.screens.favorites.FavoritesPage(it) } })
+}
+
+
+/** Three little bars that bounce while a friend is listening (still when motion is reduced). Drawn in the draw phase: no recomposition per frame. */
+@Composable
+private fun LiveBars(color: Color) {
+    val reduced = com.sanobld.laststats.ui.theme.LocalReducedMotion.current
+    val k = com.sanobld.laststats.ui.theme.rememberLoop(900, !reduced)
+    androidx.compose.foundation.Canvas(Modifier.size(13.dp, 12.dp)) {
+        val bw = 3.dp.toPx()
+        val gap = (size.width - 3 * bw) / 2f
+        for (i in 0 until 3) {
+            val f = if (reduced) 0.6f else 0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin((k.value + i * 0.33f) * kotlin.math.PI.toFloat()))
+            val h = size.height * f
+            drawRoundRect(
+                color, topLeft = androidx.compose.ui.geometry.Offset(i * (bw + gap), size.height - h),
+                size = androidx.compose.ui.geometry.Size(bw, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(bw / 2f),
+            )
+        }
+    }
 }

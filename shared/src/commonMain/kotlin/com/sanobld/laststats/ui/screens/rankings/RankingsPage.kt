@@ -268,8 +268,9 @@ private fun Podium(items: List<RankItem>, type: String) {
     val heights = listOf(96.dp, 128.dp, 78.dp)
     val sizes = listOf(56.dp, 68.dp, 48.dp)
     val shapes = listOf(0, 2, 7)
-    val bars = listOf(s.primary, s.secondaryContainer, s.tertiaryContainer)
-    val barsOn = listOf(s.onPrimary, s.onSecondaryContainer, s.onTertiaryContainer)
+    val ladder = com.sanobld.laststats.ui.theme.podiumColors(s)
+    val bars = ladder.map { it.first }
+    val barsOn = ladder.map { it.second }
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)) {
         ChartHead(L.rankingsPodium, Icons.Rounded.EmojiEvents)
         Spacer(Modifier.height(12.dp))

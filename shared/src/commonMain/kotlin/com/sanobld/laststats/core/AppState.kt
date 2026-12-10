@@ -58,7 +58,34 @@ class AppState(
         started = true
 
         if (!settings.contains(Prefs.accent) && settings.get(Prefs.username).isEmpty()) {
-            settings.put(Prefs.accent, AppConstants.FIRST_LAUNCH_ACCENTS[Random.nextInt(AppConstants.FIRST_LAUNCH_ACCENTS.size)])
+            // Any hue of the colour wheel, not one of a few presets: colourful enough for every style
+            val c = com.materialkolor.hct.Hct.from(Random.nextDouble(0.0, 360.0), Random.nextDouble(40.0, 72.0), 50.0).toInt()
+            settings.put(Prefs.accent, "#" + (c and 0xFFFFFF).toString(16).padStart(6, '0').uppercase())
+        }
+
+        // First launch of a new user: a dashboard with what most people use, not everything at once
+        // (each Discover row is a network call). Everything stays one switch away in the settings.
+        // Existing users are not touched (they already have a username).
+        if (!settings.get(Prefs.newUserDefaults)) {
+            if (settings.get(Prefs.username).isEmpty()) {
+                // Discover: four personal rows and the world's tracks of the week (12 rows before)
+                if (!settings.contains(Prefs.discoverSources)) {
+                    settings.put(Prefs.discoverSources, listOf("foryou", "onthisday", "fresh", "forgotten", "gt_week"))
+                    settings.put(Prefs.discoverV2, true)
+                }
+                // What you listened to comes right after your numbers, the suggestions after
+                if (!settings.contains(Prefs.sectionOrder)) settings.put(Prefs.sectionOrder, listOf("stats", "recent", "discover", "friends", "chart"))
+                // Animated covers stay on the detail pages; the dashboard header shows a still picture
+                if (!settings.contains(Prefs.dashMotion)) settings.put(Prefs.dashMotion, false)
+                // Modest phone or computer: reduced motion, no blur and no animated covers
+                if (PlatformCaps.lowEnd) {
+                    if (!settings.contains(Prefs.animLevel)) settings.put(Prefs.animLevel, 1)
+                    if (!settings.contains(Prefs.motionBlur)) settings.put(Prefs.motionBlur, false)
+                    if (!settings.contains(Prefs.motionArtwork)) settings.put(Prefs.motionArtwork, false)
+                    if (!settings.contains(Prefs.livingArtwork)) settings.put(Prefs.livingArtwork, false)
+                }
+            }
+            settings.put(Prefs.newUserDefaults, true)
         }
 
         if (DataSource.lb) {

@@ -15,6 +15,8 @@ actual object PlatformCaps {
     actual val name: String = "desktop"
     actual val dynamicColor: Boolean = true
     actual val blur: Boolean = true
+    // Two cores or less, or a small Java heap: an old computer
+    actual val lowEnd: Boolean = Runtime.getRuntime().availableProcessors() <= 2 || Runtime.getRuntime().maxMemory() < 768L * 1024 * 1024
 }
 
 /** `%APPDATA%\LastStats`, `~/Library/Application Support/LastStats` or `~/.local/share/LastStats`. */

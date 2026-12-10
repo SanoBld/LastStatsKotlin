@@ -81,11 +81,10 @@ private fun Modifier.chartCardPlain(s: ColorScheme, tint: Color?): Modifier {
 }
 
 /** Five shades of the accent, then the outline colour. Light and dark themes use different lightness. */
-fun themePalette(s: ColorScheme, dark: Boolean): List<Color> {
-    val (h, sat, _) = rgbToHsl(s.primary)
-    val ls = if (dark) listOf(0.82f, 0.70f, 0.58f, 0.47f, 0.37f) else listOf(0.28f, 0.40f, 0.52f, 0.64f, 0.76f)
-    return ls.map { hslToColor(h, maxOf(sat, 0.3f), it) } + s.outline
-}
+// Tones of the accent in HCT: same hue at every step, and a grey theme stays grey (the old HSL
+// version forced some saturation, which turned a black and white theme red)
+@Suppress("UNUSED_PARAMETER")
+fun themePalette(s: ColorScheme, dark: Boolean): List<Color> = com.sanobld.laststats.ui.theme.accentTones(s)
 
 /** Black or white, whichever reads better on [c]. */
 fun onColor(c: Color): Color {

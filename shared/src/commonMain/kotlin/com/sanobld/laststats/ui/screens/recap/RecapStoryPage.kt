@@ -424,7 +424,9 @@ private fun Podium(items: List<RankedEntry>, type: String) {
     val order = listOf(1, 0, 2)
     val heights = listOf(96.dp, 128.dp, 78.dp)
     val avatars = listOf(56.dp, 68.dp, 48.dp)
-    val colors = listOf(scheme.secondaryContainer, scheme.primaryContainer, scheme.tertiaryContainer)
+    // slot order is #2, #1, #3
+    val ladder = com.sanobld.laststats.ui.theme.podiumColors(scheme)
+    val colors = listOf(ladder[1].first, ladder[0].first, ladder[2].first)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         for (slot in 0 until 3) {
             val rank = order[slot]

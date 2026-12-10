@@ -28,8 +28,8 @@
 /* mobile: same toolbar on news, pushes and versions pages */
 @media (max-width: 640px) {
   .rel-toolbar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .6rem; }
-  /* all filters visible: they wrap onto several lines */
-  .rel-toolbar .rel-filter { flex: 1 1 100%; width: 100%; flex-wrap: wrap; gap: 6px; }
+  /* one row of filters that scrolls sideways, like the app's filter rail */
+  .rel-toolbar .rel-filter { flex: 1 1 100%; width: 100%; flex-wrap: nowrap; gap: 8px; }
   .rel-toolbar .rel-filter .rel-filter-btn { flex: 1 1 auto; padding: 0 .9rem; white-space: nowrap; border-radius: var(--r-chip); min-height: 40px; }
   /* translate button on the same line as the search bar */
   .rel-toolbar .cm-tr-btn { flex: 0 0 auto; }

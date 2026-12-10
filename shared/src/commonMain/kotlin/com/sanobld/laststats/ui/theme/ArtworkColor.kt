@@ -23,6 +23,8 @@ import kotlinx.coroutines.withContext
  * most colourful pixels wins (grey, black and white pixels are ignored).
  */
 object ArtworkColor {
+    /** Seed returned for a black and white picture. */
+    val NeutralSeed = Color(0xFF808080)
     private val cache = HashMap<String, Color?>()
 
     suspend fun seedOf(url: String): Color? {
@@ -50,10 +52,14 @@ object ArtworkColor {
         val weight = DoubleArray(36)
         val best = IntArray(36)
         val bestChroma = DoubleArray(36)
+        var opaque = 0
+        var colourful = 0
         for (argb in px) {
             if ((argb ushr 24) < 128) continue
+            opaque++
             val hct = Hct.fromInt(argb)
             if (hct.chroma < 12.0 || hct.tone < 12.0 || hct.tone > 92.0) continue
+            colourful++
             val bin = ((hct.hue / 10.0).toInt()).coerceIn(0, 35)
             // Colourful pixels count more, like Material's own scoring
             weight[bin] += hct.chroma
@@ -72,7 +78,10 @@ object ArtworkColor {
                 top = i
             }
         }
-        if (top < 0 || topW < 60.0) return null
+        if (opaque == 0) return null
+        // A black and white picture (or nearly): the page goes grey too, instead of falling back to
+        // the app's accent. A grey seed gives Material's grey scheme (see buildAppScheme).
+        if (top < 0 || topW < 60.0 || colourful * 100 < opaque * 4) return NeutralSeed
         return Color(best[top])
     }
 }

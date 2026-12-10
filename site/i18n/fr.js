@@ -71,15 +71,14 @@ window.I18N.fr = {
   "common.what_is_a_scrobble": "C'est quoi un « scrobble » ?",
 
   // ---- index ----
-  "index.your_listening_habits_deserve_better": "Vos écoutes méritent mieux qu'une simple page. LastStats les transforme en un tableau de bord vivant et coloré, pensé d'abord pour votre téléphone.",
+  "index.your_listening_habits_deserve_better": "Vos écoutes méritent mieux qu'une simple page. LastStats les transforme en un tableau de bord vivant et coloré, sur téléphone comme sur ordinateur.",
   "index.dark_light_amoled": "Dark / Light / AMOLED",
   "index.android_widgets": "Widgets Android",
   "index.multi_language": "Multi-langue",
   "index.chip_phone_colors": "Couleurs de votre téléphone",
   "index.chip_lastfm": "Compatible Last.fm & ListenBrainz",
-  "index.hero_phone_badge": "Conçue pour votre téléphone",
-  "index.hero_phones_label": "Aperçu de l'app sur téléphone",
-  "index.chip_mobile_desktop": "Pensée pour mobile, aussi sur ordinateur",
+  "index.hero_phones_label": "Aperçu de l'app",
+  "index.chip_mobile_desktop": "Android, iOS, Windows, macOS et Linux",
   "index.view_on_github": "Voir sur GitHub",
   "index.connect_your_last_fm_account": "Connectez votre compte Last.fm ou ListenBrainz et LastStats s'occupe du reste : vos artistes, vos albums et vos titres du moment, réunis au même endroit, clairs et agréables à regarder. Vos données restent à vous.",
   "index.on_the_design_side_the": "L'app prend les couleurs de votre téléphone. Vous choisissez un thème clair, sombre ou noir total, et les couleurs changent même selon la pochette de l'album que vous écoutez.",

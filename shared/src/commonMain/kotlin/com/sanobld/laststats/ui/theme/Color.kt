@@ -332,3 +332,30 @@ fun lerpScheme(a: ColorScheme, b: ColorScheme, f: Float): ColorScheme = when {
 /** Colour of a tonal step of [seed], used to tint cards from a cover colour. */
 fun tonalColor(seed: Color, tone: Int): Color =
     Color(TonalPalette.fromHct(Hct.fromInt(seed.toArgb())).tone(tone))
+
+
+/**
+ * Colours of a podium (#1, #2, #3) and of their text: one hue, three clearly different steps
+ * (strong, middle, soft), in every colour style. Before, #2 and #3 used the secondary and tertiary
+ * containers, which are almost the same in the one-hue styles. A grey scheme gives a grey podium.
+ */
+fun podiumColors(s: ColorScheme): List<Pair<Color, Color>> {
+    val dark = isDarkColor(s.surface)
+    val p = Hct.fromInt(s.primary.toArgb())
+    val chroma = if (p.chroma < 8.0) 0.0 else p.chroma
+    fun step(tone: Double, k: Double): Pair<Color, Color> {
+        val c = Color(Hct.from(p.hue, chroma * k, tone).toInt())
+        return c to (if (tone >= 60.0) Color(Hct.from(p.hue, chroma * 0.4, 10.0).toInt()) else Color(Hct.from(p.hue, chroma * 0.2, 98.0).toInt()))
+    }
+    return if (dark) listOf(s.primary to s.onPrimary, step(52.0, 0.85), step(32.0, 0.6))
+    else listOf(s.primary to s.onPrimary, step(68.0, 0.8), step(88.0, 0.5))
+}
+
+/** Five tones of the accent for charts (darkest first in light themes), then the outline colour. */
+fun accentTones(s: ColorScheme): List<Color> {
+    val dark = isDarkColor(s.surface)
+    val p = Hct.fromInt(s.primary.toArgb())
+    val chroma = if (p.chroma < 8.0) 0.0 else maxOf(p.chroma, 36.0)
+    val tones = if (dark) listOf(88.0, 76.0, 64.0, 52.0, 40.0) else listOf(28.0, 40.0, 52.0, 64.0, 76.0)
+    return tones.map { Color(Hct.from(p.hue, chroma, it).toInt()) } + s.outline
+}

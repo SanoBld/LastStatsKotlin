@@ -101,6 +101,8 @@ object Prefs {
     val favStatMigrated = BoolPref("ls_fav_stat_migrated", false)
     /** Set once the "favourites off by default" change has kept the old setting of existing users. */
     val favDefaultOffMigrated = BoolPref("ls_fav_default_off_migrated", false)
+    /** Set once the first-launch defaults (dashboard, effects) have been written for a new user. */
+    val newUserDefaults = BoolPref("ls_new_user_defaults", false)
     val dashboardChart = StringPref("ls_dashboard_chart", "calendar")
     val infiniteScroll = BoolPref("ls_infinite_scroll", false)
     val discoverSources = ListPref("ls_discover_sources")

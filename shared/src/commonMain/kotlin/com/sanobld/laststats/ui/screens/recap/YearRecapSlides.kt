@@ -822,8 +822,9 @@ private fun FriendPodium(s: ColorScheme, top: List<YearFriendTotal>, maxT: Int) 
     val heights = listOf(96.dp, 128.dp, 78.dp)
     val sizes = listOf(56.dp, 68.dp, 48.dp)
     val shapes = listOf(0, 2, 7)
-    val bars = listOf(s.primary, s.secondaryContainer, s.tertiaryContainer)
-    val barsOn = listOf(s.onPrimary, s.onSecondaryContainer, s.onTertiaryContainer)
+    val ladder = com.sanobld.laststats.ui.theme.podiumColors(s)
+    val bars = ladder.map { it.first }
+    val barsOn = ladder.map { it.second }
     val skip = LocalYrInstant.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         for ((col, di) in order.withIndex()) {

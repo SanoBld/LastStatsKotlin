@@ -14,6 +14,8 @@ expect object PlatformCaps {
     val dynamicColor: Boolean
     /** Soft blur effects are drawn. */
     val blur: Boolean
+    /** Modest hardware (little memory or few cores): the heavy effects start off on a first launch. */
+    val lowEnd: Boolean
 }
 
 /** Settings file of this platform (with the old Flutter import on Android). */

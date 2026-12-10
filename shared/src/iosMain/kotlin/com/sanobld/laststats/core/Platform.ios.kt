@@ -22,6 +22,7 @@ actual object PlatformCaps {
     actual val name: String = "ios"
     actual val dynamicColor: Boolean = false
     actual val blur: Boolean = true
+    actual val lowEnd: Boolean = platform.Foundation.NSProcessInfo.processInfo.physicalMemory < 3uL * 1024uL * 1024uL * 1024uL
 }
 
 actual fun appDataDirectory(): String {
