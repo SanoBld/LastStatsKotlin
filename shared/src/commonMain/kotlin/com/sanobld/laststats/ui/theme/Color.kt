@@ -249,7 +249,32 @@ fun buildAppScheme(seed: Color, dark: Boolean, harmony: String): ColorScheme {
             )
         }
     }.getOrElse { schemeOf(dynamicSchemeFor(seed, dark, harmony), dark) }
-    return generated
+    return generated.readableContainers(dark)
+}
+
+/**
+ * Coloured cards hold ordinary text too (titles, grey captions, accent figures), not only their own
+ * "on" colour. Their tone is kept near the page's (pale in light themes, deep in dark ones) so every
+ * one of those texts reads on them.
+ */
+private fun ColorScheme.readableContainers(dark: Boolean): ColorScheme {
+    fun fix(box: Color, on: Color): Pair<Color, Color> {
+        val h = Hct.fromInt(box.toArgb())
+        if (if (dark) h.tone <= 18.0 else h.tone >= 90.0) return box to on
+        val fill = Color(Hct.from(h.hue, h.chroma, if (dark) 18.0 else 90.0).toInt())
+        val text = Color(Hct.from(h.hue, minOf(h.chroma, 32.0), if (dark) 92.0 else 12.0).toInt())
+        return fill to text
+    }
+    val (p, onP) = fix(primaryContainer, onPrimaryContainer)
+    val (s, onS) = fix(secondaryContainer, onSecondaryContainer)
+    val (t, onT) = fix(tertiaryContainer, onTertiaryContainer)
+    val (e, onE) = fix(errorContainer, onErrorContainer)
+    return copy(
+        primaryContainer = p, onPrimaryContainer = onP,
+        secondaryContainer = s, onSecondaryContainer = onS,
+        tertiaryContainer = t, onTertiaryContainer = onT,
+        errorContainer = e, onErrorContainer = onE,
+    )
 }
 
 /** Moves the error colours towards the primary, like the system colour "harmonize". */
@@ -267,7 +292,7 @@ fun buildSystemScheme(system: ColorScheme, harmony: String, dark: Boolean): Colo
     // "Classic" is the system's own palette, untouched; any other style is rebuilt from the
     // wallpaper's main colour, so a style looks the same whether the colour comes from the
     // wallpaper or from the accent picker
-    if (harmony == "classic") neutralizeIfGraySchemeItself(harmonizeErrorColors(system))
+    if (harmony == "classic") neutralizeIfGraySchemeItself(harmonizeErrorColors(system)).readableContainers(dark)
     else buildAppScheme(system.primary, dark, harmony)
 
 /** Pure black surfaces for OLED screens (Metrolist "pure black"). */

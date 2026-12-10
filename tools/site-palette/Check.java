@@ -18,7 +18,7 @@ public class Check {
     List<String> keys = (List<String>) k.getMethod("getColorHarmonyKeys").invoke(null);
     Method one = k.getMethod("isOneHueHarmony", String.class);
     int[] seeds = {0xFF2E7D32,0xFF1565C0,0xFFD81B60,0xFFFFEB3B,0xFF4A148C,0xFFFF6F00,0xFF00BCD4,0xFF000000,0xFFFFFFFF,0xFF808080};
-    String[][] pairs = {{"OnPrimary","Primary"},{"OnPrimaryContainer","PrimaryContainer"},{"OnSecondary","Secondary"},{"OnSecondaryContainer","SecondaryContainer"},
+    String[][] pairs = {{"Primary","PrimaryContainer"},{"Primary","SecondaryContainer"},{"Primary","SurfaceContainerHighest"},{"OnSurfaceVariant","PrimaryContainer"},{"OnSurfaceVariant","SecondaryContainer"},{"OnSurfaceVariant","SurfaceContainerHighest"},{"OnSurface","PrimaryContainer"},{"OnPrimary","Primary"},{"OnPrimaryContainer","PrimaryContainer"},{"OnSecondary","Secondary"},{"OnSecondaryContainer","SecondaryContainer"},
       {"OnTertiary","Tertiary"},{"OnTertiaryContainer","TertiaryContainer"},{"OnSurface","Surface"},{"OnSurface","SurfaceContainerHighest"},
       {"OnSurfaceVariant","Surface"},{"OnSurfaceVariant","SurfaceContainer"},{"Primary","Surface"},{"Primary","SurfaceContainerHigh"},{"Primary","SurfaceContainerLow"}};
     int bad=0;
