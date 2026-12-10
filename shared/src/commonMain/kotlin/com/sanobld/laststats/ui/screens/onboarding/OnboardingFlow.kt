@@ -66,6 +66,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Label
 import androidx.compose.material.icons.rounded.LensBlur
 import androidx.compose.material.icons.rounded.LightMode
@@ -1188,6 +1189,19 @@ private fun ReadyStep(syncDone: Boolean, progress: Float) {
                     )
                 }
             }
+        }
+        Spacer(Modifier.height(12.dp))
+        // Telling someone about the app: the picture carries the address of the website
+        var inviting by remember { mutableStateOf(false) }
+        if (inviting) com.sanobld.laststats.ui.components.InviteShareDialog { inviting = false }
+        OnbReveal(delayMs = 150) {
+            com.sanobld.laststats.ui.components.M3LabelButton(
+                label = tx("inv_share_t"),
+                onClick = { inviting = true },
+                icon = Icons.Rounded.IosShare,
+                expand = true,
+                kind = com.sanobld.laststats.ui.components.M3ButtonKind.Tonal,
+            )
         }
         Spacer(Modifier.height(12.dp))
         OnbReveal(delayMs = 180) {

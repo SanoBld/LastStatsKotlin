@@ -471,7 +471,7 @@ fun ShareTopTile(label: String, names: List<String>, modifier: Modifier = Modifi
  * turns it into a PNG and opens the share menu. The card is shown small on screen while this runs.
  */
 @Composable
-fun ShareCaptureDialog(fileName: String, onDone: () -> Unit, content: @Composable () -> Unit) {
+fun ShareCaptureDialog(fileName: String, onDone: () -> Unit, text: String? = null, content: @Composable () -> Unit) {
     val wait = remember { ShareWait() }
     val layer = rememberGraphicsLayer()
     LaunchedEffect(Unit) {
@@ -479,7 +479,7 @@ fun ShareCaptureDialog(fileName: String, onDone: () -> Unit, content: @Composabl
         try {
             if (wait.missing > 0) throw IllegalStateException("share card incomplete")
             val bmp = layer.toImageBitmap()
-            com.sanobld.laststats.system.AppShare.shareBytes(fileName, com.sanobld.laststats.core.encodePng(bmp), mime = "image/png")
+            com.sanobld.laststats.system.AppShare.shareBytes(fileName, com.sanobld.laststats.core.encodePng(bmp), text = text, mime = "image/png")
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {

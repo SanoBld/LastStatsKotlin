@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HideImage
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -151,6 +152,8 @@ private fun FoldSection(label: String, footer: String? = null, items: List<@Comp
 @Composable
 fun AboutPage(nav: NavController) {
     val scheme = MaterialTheme.colorScheme
+    var inviting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (inviting) com.sanobld.laststats.ui.components.InviteShareDialog { inviting = false }
     SettingsPageFrame(nav, L.settingsAbout) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             com.sanobld.laststats.ui.components.AppMark(96.dp)
@@ -167,6 +170,15 @@ fun AboutPage(nav: NavController) {
         NoteLine(Icons.Rounded.Info, L.settingsAboutProjectDesc, scheme.secondaryContainer.copy(alpha = 0.45f), scheme.onSecondaryContainer)
 
         SettingsSection(L.aboutAppInfo) {
+            row {
+                SettingTile(
+                    title = tx("inv_share_t"),
+                    subtitle = tx("inv_share_s"),
+                    icon = Icons.Rounded.IosShare,
+                    trailing = { Icon(Icons.Rounded.ChevronRight, null, tint = scheme.onSurfaceVariant) },
+                    onClick = { inviting = true },
+                )
+            }
             row { LinkRow(Icons.Rounded.Web, L.settingsWebVersion, SITE, L.settingsWebVersionSub) }
             row {
                 SettingTile(

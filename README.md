@@ -34,6 +34,24 @@ Everything comes from the Last.fm API (and ListenBrainz when you pick it as a so
 
 ---
 
+## Screenshots
+
+| Dashboard | Charts | Rankings |
+|---|---|---|
+| <img src="docs/screenshots/dashboard.png" width="230" alt="Dashboard"> | <img src="docs/screenshots/charts.png" width="230" alt="Charts"> | <img src="docs/screenshots/rankings.png" width="230" alt="Rankings"> |
+
+| History | For you | Weekly recap |
+|---|---|---|
+| <img src="docs/screenshots/history.png" width="230" alt="Day-by-day history"> | <img src="docs/screenshots/discover.png" width="230" alt="For you and world charts"> | <img src="docs/screenshots/weekly_recap.png" width="230" alt="Weekly recap"> |
+
+| Track page | Cover, full screen | Profile |
+|---|---|---|
+| <img src="docs/screenshots/artist_detail.png" width="230" alt="Track page"> | <img src="docs/screenshots/album_view.png" width="230" alt="Cover in full screen"> | <img src="docs/screenshots/profile.png" width="230" alt="Profile page"> |
+
+More, including the 3D flip cover and the achievements, in the [gallery on the website](https://sanobld.github.io/LastStats/#gallery).
+
+---
+
 ## Install
 
 Download from the [releases page](https://github.com/SanoBld/LastStats/releases):

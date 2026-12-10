@@ -5,8 +5,11 @@ Turns raw phone screenshots into the framed 1080 x 1920 pictures of the site and
 
 RAW_FOLDER holds plain screenshots taken on the phone (any size, e.g. 1080 x 2400), named after the
 picture they replace: dashboard.png, weekly_recap.png, charts.png, rankings.png, history.png,
-artist_detail.png, artist_detail_light.png, album_view.png, flip_card.png, achievements.png,
-friend_profile.png, compatibility.png, share_card.png. Any other name works too (it is just added).
+discover.png, artist_detail.png, album_view.png, album_light.png, flip_card.png, achievements.png,
+profile.png. Any other name works too (it is just added).
+
+Screenshots that are already framed (a phone mock-up on a backdrop, 1080 x 1920) do not need this
+tool: convert them to .webp at that size and drop them in the folders below.
 
 For each one it writes
     site/assets/img/projects/laststats/<name>.webp          (showcase, hero)

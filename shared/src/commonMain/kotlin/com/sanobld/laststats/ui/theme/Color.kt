@@ -202,7 +202,7 @@ private fun keyColor(hue: Double, chroma: Double): Color = Color(Hct.from(hue, c
 /**
  * Builds the app colour scheme for a seed and a style (see [ColorHarmonyKeys]).
  */
-fun buildAppScheme(seed: Color, dark: Boolean, harmony: String): ColorScheme {
+fun buildAppScheme(seed: Color, dark: Boolean, harmony: String, fromImage: Boolean = false): ColorScheme {
     val hct = Hct.fromInt(seed.toArgb())
     // A black, white or grey accent has no hue to build on: every style becomes Material's own
     // grey scheme (made with its contrast rules, instead of a coloured scheme greyed afterwards)
@@ -233,6 +233,16 @@ fun buildAppScheme(seed: Color, dark: Boolean, harmony: String): ColorScheme {
                 neutral = keyColor(h, one.neutral),
                 neutralVariant = keyColor(h, one.neutralVariant),
                 style = com.materialkolor.PaletteStyle.TonalSpot,
+                specVersion = com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.SPEC_2025,
+            )
+        } else if (fromImage && !neutralSeed) {
+            // Colours taken from a cover or a photo: the main colour IS the picture's colour, and the
+            // backgrounds are tinted with it. Styles like Expressif or Salade de fruits turn the hue
+            // right round, which gave a page with nothing of the picture in it.
+            com.materialkolor.dynamicColorScheme(
+                seedColor = seed, isDark = dark, style = style,
+                primary = Color(Hct.from(hct.hue, maxOf(hct.chroma, 32.0), 50.0).toInt()),
+                neutral = keyColor(hct.hue, 8.0), neutralVariant = keyColor(hct.hue, 12.0),
                 specVersion = com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.SPEC_2025,
             )
         } else if (harmony == "dynamic" && !neutralSeed && hct.chroma >= 16.0) {

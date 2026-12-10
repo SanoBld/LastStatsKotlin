@@ -618,7 +618,7 @@ private fun YrCardTheme(cover: PvReq?, photo: ImageBitmap?, content: @Composable
         return
     }
     val sc = remember(sd, dark, harmony, oled) {
-        val b = com.sanobld.laststats.ui.theme.buildAppScheme(sd, dark, harmony)
+        val b = com.sanobld.laststats.ui.theme.buildAppScheme(sd, dark, harmony, fromImage = true)
         if (dark && oled) com.sanobld.laststats.ui.theme.applyOled(b, harmony) else b
     }
     MaterialTheme(colorScheme = sc, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {

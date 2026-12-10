@@ -215,7 +215,7 @@ fun YearRecapPage(nav: NavController) {
     val target = remember(seed, dark, harmony, oled, app, themeMode) {
         val sd = seed
         if (sd == null) app else {
-            val sc = com.sanobld.laststats.ui.theme.buildAppScheme(sd, dark, harmony)
+            val sc = com.sanobld.laststats.ui.theme.buildAppScheme(sd, dark, harmony, fromImage = true)
             if (dark && oled) com.sanobld.laststats.ui.theme.applyOled(sc, harmony) else sc
         }
     }

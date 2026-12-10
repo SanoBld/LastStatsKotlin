@@ -33,7 +33,8 @@ object ArtworkColor {
         if (cache.containsKey(url)) return null
         val color = try {
             val bytes = OfflineImageCache.bytesFor(url) ?: return null
-            withContext(IoDispatcher) { decodeImageBitmap(bytes, 64)?.let { seedOf(it) } }
+            // 128 px instead of 64: four times the pixels, so the colour counted is the real one
+            withContext(IoDispatcher) { decodeImageBitmap(bytes, 128)?.let { seedOf(it) } }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -43,36 +44,50 @@ object ArtworkColor {
         return color
     }
 
+    private const val BINS = 72          // hue bins of 5°, so two close hues are not merged
+    private const val BIN_DEG = 360.0 / BINS
+    private const val CH_STEP = 4.0      // one step of the colourfulness histogram
+    private const val CH_STEPS = 31
+
     fun seedOf(bmp: ImageBitmap): Color? {
         val w = bmp.width
         val h = bmp.height
         if (w <= 0 || h <= 0) return null
         val px = IntArray(w * h)
         bmp.readPixels(px)
-        val weight = DoubleArray(36)
-        val best = IntArray(36)
-        val bestChroma = DoubleArray(36)
+        val weight = DoubleArray(BINS)
+        // Sums for the average colour of each bin: the hue goes round, so it is averaged as a vector
+        val sx = DoubleArray(BINS)
+        val sy = DoubleArray(BINS)
+        val sTone = DoubleArray(BINS)
+        // How colourful the pixels of each bin are, in steps of 4, to read a percentile from it
+        val chromaHist = Array(BINS) { DoubleArray(CH_STEPS) }
         var opaque = 0
         var colourful = 0
         for (argb in px) {
             if ((argb ushr 24) < 128) continue
             opaque++
             val hct = Hct.fromInt(argb)
-            if (hct.chroma < 12.0 || hct.tone < 12.0 || hct.tone > 92.0) continue
+            // A little lower than before: muted covers keep a colour of their own instead of going grey
+            if (hct.chroma < 10.0 || hct.tone < 10.0 || hct.tone > 94.0) continue
             colourful++
-            val bin = ((hct.hue / 10.0).toInt()).coerceIn(0, 35)
+            val bin = ((hct.hue / BIN_DEG).toInt()).coerceIn(0, BINS - 1)
             // Colourful pixels count more, like Material's own scoring
-            weight[bin] += hct.chroma
-            if (hct.chroma > bestChroma[bin]) {
-                bestChroma[bin] = hct.chroma
-                best[bin] = argb
-            }
+            val k = hct.chroma
+            weight[bin] += k
+            val rad = hct.hue * kotlin.math.PI / 180.0
+            sx[bin] += k * kotlin.math.cos(rad)
+            sy[bin] += k * kotlin.math.sin(rad)
+            sTone[bin] += k * hct.tone
+            chromaHist[bin][(hct.chroma / CH_STEP).toInt().coerceIn(0, CH_STEPS - 1)] += k
         }
         var top = -1
         var topW = 0.0
-        for (i in 0 until 36) {
-            // Neighbour bins help: a hue split on a bin edge still wins
-            val wsum = weight[i] + 0.5 * (weight[(i + 35) % 36] + weight[(i + 1) % 36])
+        // Neighbours within 10° count as well: a hue split over two bins still wins
+        val span = (10.0 / BIN_DEG).toInt()
+        for (i in 0 until BINS) {
+            var wsum = 0.0
+            for (d in -span..span) wsum += weight[(i + d + BINS) % BINS] * (if (d == 0) 1.0 else 0.5)
             if (wsum > topW) {
                 topW = wsum
                 top = i
@@ -82,7 +97,32 @@ object ArtworkColor {
         // A black and white picture (or nearly): the page goes grey too, instead of falling back to
         // the app's accent. A grey seed gives Material's grey scheme (see buildAppScheme).
         if (top < 0 || topW < 60.0 || colourful * 100 < opaque * 4) return NeutralSeed
-        return Color(best[top])
+        // The colour of the winning hue, read off its own pixels (and those of the bins next to it).
+        // The single brightest pixel of the bin used to be taken, and one vivid speck could set the
+        // colour of a whole page.
+        var ax = 0.0
+        var ay = 0.0
+        var at = 0.0
+        var aw = 0.0
+        val hist = DoubleArray(CH_STEPS)
+        for (d in -span..span) {
+            val i = (top + d + BINS) % BINS
+            ax += sx[i]; ay += sy[i]; at += sTone[i]; aw += weight[i]
+            for (c in 0 until CH_STEPS) hist[c] += chromaHist[i][c]
+        }
+        if (aw <= 0.0) return NeutralSeed
+        var hue = kotlin.math.atan2(ay, ax) * 180.0 / kotlin.math.PI
+        if (hue < 0) hue += 360.0
+        // Colourfulness: the 75th percentile, not the mean. A vivid cover stays vivid, while a lone
+        // bright speck no longer decides on its own.
+        var acc = 0.0
+        var chroma = hist.size * CH_STEP
+        for (c in 0 until CH_STEPS) {
+            acc += hist[c]
+            if (acc >= aw * 0.75) { chroma = c * CH_STEP + CH_STEP / 2; break }
+        }
+        val tone = (at / aw).coerceIn(30.0, 80.0)
+        return Color(Hct.from(hue, chroma, tone).toInt())
     }
 }
 
@@ -107,7 +147,7 @@ fun ArtworkThemed(imageUrl: String, content: @Composable () -> Unit) {
     }
     val dark = base.surface.toArgb().let { Hct.fromInt(it).tone < 50.0 }
     val built = androidx.compose.runtime.remember(s, dark, harmony, oled) {
-        val sc = buildAppScheme(s, dark, harmony)
+        val sc = buildAppScheme(s, dark, harmony, fromImage = true)
         if (dark && oled) applyOled(sc, harmony) else sc
     }
     // Fades from the app colours to the cover colours

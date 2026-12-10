@@ -78,7 +78,8 @@ private fun resolveColorScheme(dark: Boolean): ColorScheme {
         val base = if (system != null) {
             buildSystemScheme(system, harmony, dark)
         } else {
-            buildAppScheme(seed, dark, harmony)
+            // A colour read off the cover keeps its own hue, whatever the style (see buildAppScheme)
+            buildAppScheme(seed, dark, harmony, fromImage = music && override != null)
         }
         if (dark && oled) applyOled(base, harmony) else base
     }
