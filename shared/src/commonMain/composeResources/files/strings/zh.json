@@ -2030,9 +2030,9 @@
     "tx_menu_listen_on": "在 {p} 收听",
     "tx_sr_in_library": "您的音乐库",
     "tx_sr_mine": "您：{n} 次播放",
-    "inv_share_t": "分享 LastStats",
-    "inv_share_s": "一张带网站链接的图片",
-    "inv_badge": "免费 · 开源",
-    "inv_scan": "扫码了解这款应用"
+    "tx_inv_share_t": "分享 LastStats",
+    "tx_inv_share_s": "一张带网站链接的图片",
+    "tx_inv_badge": "免费 · 开源",
+    "tx_inv_scan": "扫码了解这款应用"
   }
 }

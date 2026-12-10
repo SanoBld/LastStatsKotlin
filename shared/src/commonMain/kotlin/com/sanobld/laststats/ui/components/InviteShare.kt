@@ -19,19 +19,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.materialkolor.hct.Hct
 import com.sanobld.laststats.core.AppConstants
+import com.sanobld.laststats.core.L
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.ui.theme.ColorHarmonyKeys
 import com.sanobld.laststats.ui.theme.buildAppScheme
 import kotlin.random.Random
 
 /** The text that travels with the picture: the app, its line and the address of the website. */
-fun inviteShareText(): String = "LastStats · " + tx("setup_tagline") + "\n" + AppConstants.SITE_URL
+fun inviteShareText(): String = "LastStats · " + L.setupTagline + "\n" + AppConstants.SITE_URL
 
 /** Website address without its scheme, for the small line under the QR code. */
 private fun siteLabel(): String = AppConstants.SITE_URL.removePrefix("https://").trimEnd('/')
@@ -69,7 +71,7 @@ private fun InviteCard() {
     val s = MaterialTheme.colorScheme
     ShareCardFrame(
         title = "LastStats",
-        footer = tx("setup_tagline"),
+        footer = L.setupTagline,
         badge = tx("inv_badge"),
         fillContent = true,
     ) {
@@ -80,7 +82,7 @@ private fun InviteCard() {
         ) {
             AppMark(96.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (word in listOf(tx("nav_charts"), tx("nav_rankings"), tx("nav_history"))) {
+                for (word in listOf(L.navCharts, L.navRankings, L.navHistory)) {
                     Box(
                         Modifier.clip(RoundedCornerShape(50)).background(s.secondaryContainer)
                             .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -89,12 +91,16 @@ private fun InviteCard() {
                     }
                 }
             }
-            // QR code on its own light tile, so it scans whatever the colours of the card are
+            // QR code in the colours of the card: a pale tint of the accent behind, a deep one for
+            // the dots. Far enough apart (about 10:1) that it still scans.
+            val hue = Hct.fromInt(s.primary.toArgb())
+            val tile = Color(Hct.from(hue.hue, minOf(hue.chroma, 14.0), 96.0).toInt())
+            val dots = Color(Hct.from(hue.hue, minOf(hue.chroma, 48.0), 26.0).toInt())
             Box(
-                Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).padding(12.dp),
+                Modifier.clip(RoundedCornerShape(24.dp)).background(tile).padding(12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                QrCode(AppConstants.SITE_URL, Color(0xFF101010), Modifier.size(124.dp))
+                QrCode(AppConstants.SITE_URL, dots, Modifier.size(124.dp))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(

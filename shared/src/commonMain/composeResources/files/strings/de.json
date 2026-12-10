@@ -2043,9 +2043,9 @@
     "tx_menu_listen_on": "Auf {p} anhören",
     "tx_sr_in_library": "In Ihrer Bibliothek",
     "tx_sr_mine": "Sie: {n} Wiedergaben",
-    "inv_share_t": "LastStats teilen",
-    "inv_share_s": "Ein Bild mit dem Link zur Website",
-    "inv_badge": "Kostenlos · Open Source",
-    "inv_scan": "Scannen und die App entdecken"
+    "tx_inv_share_t": "LastStats teilen",
+    "tx_inv_share_s": "Ein Bild mit dem Link zur Website",
+    "tx_inv_badge": "Kostenlos · Open Source",
+    "tx_inv_scan": "Scannen und die App entdecken"
   }
 }

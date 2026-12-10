@@ -2030,9 +2030,9 @@
     "tx_menu_listen_on": "{p} で聴く",
     "tx_sr_in_library": "あなたのライブラリ",
     "tx_sr_mine": "あなた：{n} 回再生",
-    "inv_share_t": "LastStats を共有",
-    "inv_share_s": "サイトのリンク付きの画像",
-    "inv_badge": "無料・オープンソース",
-    "inv_scan": "スキャンしてアプリを見る"
+    "tx_inv_share_t": "LastStats を共有",
+    "tx_inv_share_s": "サイトのリンク付きの画像",
+    "tx_inv_badge": "無料・オープンソース",
+    "tx_inv_scan": "スキャンしてアプリを見る"
   }
 }

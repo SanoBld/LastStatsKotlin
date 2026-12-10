@@ -2043,9 +2043,9 @@
     "tx_menu_listen_on": "الاستماع على {p}",
     "tx_sr_in_library": "في مكتبتك",
     "tx_sr_mine": "أنت: {n} استماع",
-    "inv_share_t": "مشاركة LastStats",
-    "inv_share_s": "صورة تحمل رابط الموقع",
-    "inv_badge": "مجاني · مفتوح المصدر",
-    "inv_scan": "امسح الرمز لاكتشاف التطبيق"
+    "tx_inv_share_t": "مشاركة LastStats",
+    "tx_inv_share_s": "صورة تحمل رابط الموقع",
+    "tx_inv_badge": "مجاني · مفتوح المصدر",
+    "tx_inv_scan": "امسح الرمز لاكتشاف التطبيق"
   }
 }
