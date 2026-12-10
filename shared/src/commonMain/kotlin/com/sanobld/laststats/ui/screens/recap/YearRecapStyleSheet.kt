@@ -152,7 +152,7 @@ private const val SEP = "\u001F"
 private val Swatches = listOf(
     "#7C3AED", "#6366F1", "#1D4ED8", "#0EA5E9", "#14B8A6", "#16A34A", "#EAB308", "#F97316", "#E11D48", "#EC4899",
 )
-private val Harmonies = listOf("mono", "tinted", "classic", "vivid", "soft")
+private val Harmonies = listOf("mono", "tinted", "vivid", "soft", "classic", "expressive", "content")
 private val ThemeModes = listOf("system", "light", "dark")
 
 /** Look of the share image: a live preview, then colour, style, theme, shape and font. Changes are undone when the recap closes. */

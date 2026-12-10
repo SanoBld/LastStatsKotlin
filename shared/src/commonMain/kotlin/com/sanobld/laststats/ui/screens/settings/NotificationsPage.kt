@@ -69,7 +69,6 @@ import com.sanobld.laststats.ui.navigation.NavController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val GoodGreen = Color(0xFF2E7D32)
 
 /** What is switched on, and when. Every change re-registers the background tasks. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -312,14 +311,14 @@ fun NotificationsPage(nav: NavController) {
                             Icon(
                                 if (testSent) Icons.Rounded.CheckCircle else Icons.Rounded.NotificationsActive,
                                 null,
-                                tint = if (testSent) GoodGreen else scheme.primary,
+                                tint = if (testSent) scheme.tertiary else scheme.primary,
                             )
                         },
                         subtitle = if (testSent) L.notifSentCheckBar else L.notifMakeSureWorks,
                         trailing = {
                             AnimatedContent(testSent, label = "testBtn") { sent ->
                                 if (sent) {
-                                    Text(L.notifSentBang, color = GoodGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(L.notifSentBang, color = scheme.tertiary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 } else {
                                     FilledTonalButton(onClick = {
                                         NotificationCenter.showTest()

@@ -40,7 +40,7 @@ object Prefs {
     val artworkColorTheme = BoolPref("ls_artwork_color_theme", false)
     val keepLastArtworkColor = BoolPref("ls_keep_last_artwork_color", false)
     val oledMode = BoolPref("ls_oled_mode", false)
-    val colorHarmony = StringPref("ls_color_harmony", "mono") // mono | classic | vivid | soft | tinted
+    val colorHarmony = StringPref("ls_color_harmony", "mono") // a key of ColorHarmonyKeys (ui/theme/Color.kt)
     val locale = StringPref("ls_locale", "fr")
     val textScale = DoublePref("ls_text_scale", 1.0)
     val appFont = StringPref("ls_app_font", "GoogleSansFlex")

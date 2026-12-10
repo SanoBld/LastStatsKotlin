@@ -57,24 +57,25 @@ import com.sanobld.laststats.ui.components.M3Overlay
 import com.sanobld.laststats.ui.components.MarkdownLite
 import com.sanobld.laststats.ui.components.UpdateSheets
 
-private fun styleOf(type: String, newsType: String): Pair<ImageVector, Color> {
+/** Icon and colour of a notification: colours of the theme, so they follow every colour style. */
+private fun styleOf(type: String, newsType: String, s: androidx.compose.material3.ColorScheme): Pair<ImageVector, Color> {
     if (type == "news") {
         return when (newsType) {
-            "feature" -> Icons.Rounded.AutoAwesome to Color(0xFF7C3AED)
-            "fix" -> Icons.Outlined.BuildCircle to Color(0xFFD97706)
-            "update" -> Icons.Rounded.SystemUpdate to Color(0xFF059669)
-            "alert" -> Icons.Rounded.Warning to Color(0xFFDC2626)
-            else -> Icons.Outlined.Info to Color(0xFF1D4ED8)
+            "feature" -> Icons.Rounded.AutoAwesome to s.primary
+            "fix" -> Icons.Outlined.BuildCircle to s.tertiary
+            "update" -> Icons.Rounded.SystemUpdate to s.secondary
+            "alert" -> Icons.Rounded.Warning to s.error
+            else -> Icons.Outlined.Info to s.primary
         }
     }
     return when (type) {
-        "milestone" -> Icons.Rounded.Flag to Color(0xFFD51007)
-        "grand" -> Icons.Rounded.EmojiEvents to Color(0xFFE65100)
-        "daily" -> Icons.Rounded.Today to Color(0xFFD51007)
-        "weekly" -> Icons.Rounded.DateRange to Color(0xFFD51007)
-        "year" -> Icons.Rounded.Visibility to Color(0xFFD51007)
-        "update" -> Icons.Rounded.SystemUpdate to Color(0xFF059669)
-        else -> Icons.Rounded.Notifications to Color(0xFFD51007)
+        "milestone" -> Icons.Rounded.Flag to s.primary
+        "grand" -> Icons.Rounded.EmojiEvents to s.tertiary
+        "daily" -> Icons.Rounded.Today to s.primary
+        "weekly" -> Icons.Rounded.DateRange to s.primary
+        "year" -> Icons.Rounded.Visibility to s.primary
+        "update" -> Icons.Rounded.SystemUpdate to s.secondary
+        else -> Icons.Rounded.Notifications to s.primary
     }
 }
 
@@ -95,7 +96,7 @@ fun NotificationDetailPage(
     val url = data["url"].orEmpty()
     val date = data["date"].orEmpty()
     val emoji = data["emoji"].orEmpty()
-    val (icon, color) = styleOf(type, data["newsType"].orEmpty())
+    val (icon, color) = styleOf(type, data["newsType"].orEmpty(), scheme)
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val fade by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "fade")

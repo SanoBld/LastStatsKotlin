@@ -84,7 +84,7 @@ import kotlin.math.roundToInt
 
 // Original app styles + Metrolist palette styles (same ones merged: Tonal spot = Classic,
 // Vibrant = Vivid, Neutral = Soft)
-private val HarmonyKeys = listOf("dynamic", "classic", "vivid", "expressive", "rainbow", "fruit", "content", "mono", "tinted", "soft", "gray")
+private val HarmonyKeys = com.sanobld.laststats.ui.theme.ColorHarmonyKeys
 
 private fun onColor(c: Color): Color = if (c.luminance() < 0.5f) Color.White else Color.Black
 
