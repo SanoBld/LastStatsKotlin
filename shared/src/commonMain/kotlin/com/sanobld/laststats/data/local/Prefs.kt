@@ -87,6 +87,9 @@ object Prefs {
     /** Animations: 0 full, 1 reduced (short fades, no loops or blur), 2 none (everything appears at once). */
     val animLevel = IntPref("ls_anim_level", 0)
 
+    /** Mode for less powerful devices: "auto" (from the hardware), "on" or "off". See LiteMode. */
+    val liteMode = StringPref("ls_lite_mode", "auto")
+
     // ── Dashboard ────────────────────────────────────────────────────────────
     val showNowPlaying = BoolPref("ls_show_nowplay", true)
     val showRecent = BoolPref("ls_show_recent", true)

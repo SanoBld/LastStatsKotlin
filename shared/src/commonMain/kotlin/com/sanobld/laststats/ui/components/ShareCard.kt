@@ -479,7 +479,11 @@ fun ShareCaptureDialog(fileName: String, onDone: () -> Unit, text: String? = nul
         try {
             if (wait.missing > 0) throw IllegalStateException("share card incomplete")
             val bmp = layer.toImageBitmap()
-            com.sanobld.laststats.system.AppShare.shareBytes(fileName, com.sanobld.laststats.core.encodePng(bmp), text = text, mime = "image/png")
+            val sent = com.sanobld.laststats.system.AppShare.shareBytes(fileName, com.sanobld.laststats.core.encodePng(bmp), text = text, mime = "image/png")
+            // On a computer the picture goes to Downloads and the text to the clipboard: say so
+            if (sent && !text.isNullOrEmpty() && com.sanobld.laststats.core.PlatformCaps.name == "desktop") {
+                M3Overlay.toast(com.sanobld.laststats.core.tx("share_link_copied"))
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {

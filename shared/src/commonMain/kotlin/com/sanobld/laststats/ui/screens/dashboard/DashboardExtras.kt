@@ -278,7 +278,8 @@ internal fun HeaderBackground(url: String, nowPlaying: Track?) {
     val blur by settings.collectAsState(Prefs.headerBlur)
     val musicAnim by settings.collectAsState(Prefs.headerMusicAnim)
     val dashMotion by settings.collectAsState(Prefs.dashMotion)
-    val motionArtwork by settings.collectAsState(Prefs.motionArtwork)
+    val motionPref by settings.collectAsState(Prefs.motionArtwork)
+    val motionArtwork = motionPref && !com.sanobld.laststats.core.rememberLiteMode()
     val eco by AppContainer.instance.state.ecoModeActive.collectFlowAsState()
     val scheme = MaterialTheme.colorScheme
 

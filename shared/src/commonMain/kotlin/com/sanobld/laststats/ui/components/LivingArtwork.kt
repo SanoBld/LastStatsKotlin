@@ -131,7 +131,8 @@ fun Tilt3DCard(
     showTierChip: Boolean = true,
 ) {
     val container = AppContainer.instance
-    val enabled by container.settings.collectAsState(Prefs.livingArtwork)
+    val livingPref by container.settings.collectAsState(Prefs.livingArtwork)
+    val enabled = livingPref && !com.sanobld.laststats.core.rememberLiteMode()
     val achievementsOn by container.settings.collectAsState(Prefs.achievementsEnabled)
     val eco by container.state.ecoModeActive.collectFlowAsState()
     val reduced = LocalReducedMotion.current

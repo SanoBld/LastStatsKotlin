@@ -77,13 +77,7 @@ class AppState(
                 if (!settings.contains(Prefs.sectionOrder)) settings.put(Prefs.sectionOrder, listOf("stats", "recent", "discover", "friends", "chart"))
                 // Animated covers stay on the detail pages; the dashboard header shows a still picture
                 if (!settings.contains(Prefs.dashMotion)) settings.put(Prefs.dashMotion, false)
-                // Modest phone or computer: reduced motion, no blur and no animated covers
-                if (PlatformCaps.lowEnd) {
-                    if (!settings.contains(Prefs.animLevel)) settings.put(Prefs.animLevel, 1)
-                    if (!settings.contains(Prefs.motionBlur)) settings.put(Prefs.motionBlur, false)
-                    if (!settings.contains(Prefs.motionArtwork)) settings.put(Prefs.motionArtwork, false)
-                    if (!settings.contains(Prefs.livingArtwork)) settings.put(Prefs.livingArtwork, false)
-                }
+                // Modest phone or computer: handled by LiteMode ("auto"), which can be turned off in the settings
             }
             settings.put(Prefs.newUserDefaults, true)
         }
@@ -138,6 +132,8 @@ class AppState(
         scope.launch {
             while (true) {
                 delay(60_000)
+                // Hidden app: nothing to redraw. The tick comes as soon as it is shown again.
+                AppVisibility.awaitVisible()
                 _minuteTick.update { it + 1 }
             }
         }

@@ -256,7 +256,8 @@ class DetailModel(
     private suspend fun loadMotion() {
         try {
             val prefs = MotionPrefs.load()
-            val master = AppContainer.instance.settings.get(com.sanobld.laststats.data.local.Prefs.motionArtwork)
+            val master = AppContainer.instance.settings.get(com.sanobld.laststats.data.local.Prefs.motionArtwork) &&
+                !com.sanobld.laststats.core.LiteMode.isActive()
             val allowed = master && when (type) {
                 "artists" -> prefs.artists
                 "albums" -> prefs.albums

@@ -25,9 +25,11 @@ actual fun rememberSystemAnimationsDisabled(): State<Boolean> = remember { mutab
 actual fun systemColorScheme(dark: Boolean): ColorScheme? {
     val seed by produceState<Color?>(initialValue = DesktopAccent.cached) {
         while (true) {
+            // Each read starts a system process: only while the window is shown, and not too often
+            com.sanobld.laststats.core.AppVisibility.awaitVisible()
             val c = withContext(Dispatchers.IO) { DesktopAccent.read() }
             if (c != value) value = c
-            delay(4_000)
+            delay(10_000)
         }
     }
     val s = seed ?: return null

@@ -265,6 +265,14 @@ class DesktopFiles : FileHost {
             val source = File(path)
             val target = File(downloadsDir(), source.name)
             source.copyTo(target, overwrite = true)
+            // No share sheet on a computer: the text (with its link) goes to the clipboard, ready to paste
+            // next to the file.
+            if (!text.isNullOrEmpty()) {
+                runCatching {
+                    java.awt.Toolkit.getDefaultToolkit().systemClipboard
+                        .setContents(java.awt.datatransfer.StringSelection(text), null)
+                }
+            }
             if (Desktop.isDesktopSupported()) {
                 val desktop = Desktop.getDesktop()
                 if (desktop.isSupported(Desktop.Action.BROWSE_FILE_DIR)) desktop.browseFileDirectory(target) else desktop.open(target.parentFile)

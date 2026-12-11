@@ -408,7 +408,8 @@ internal fun YrBackdrop(req: PvReq, band: Boolean) {
     val url by produceState("", req) { value = yrResolveUrl(req.type, req.name, req.artist) }
     var video by remember(req) { mutableStateOf<String?>(null) }
     var videoFailed by remember(req) { mutableStateOf(false) }
-    val motionWanted = !band && !instant && motionPref && !eco && MotionArtworkService.supported
+    val lite = com.sanobld.laststats.core.rememberLiteMode()
+    val motionWanted = !band && !instant && motionPref && !eco && !lite && MotionArtworkService.supported
 
     LaunchedEffect(req, motionWanted) {
         if (!motionWanted) return@LaunchedEffect

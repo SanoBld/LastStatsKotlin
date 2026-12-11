@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.ScreenRotationAlt
 import androidx.compose.material.icons.rounded.Smartphone
@@ -39,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sanobld.laststats.AppContainer
+import com.sanobld.laststats.core.LiteMode
+import com.sanobld.laststats.core.PlatformCaps
 import com.sanobld.laststats.core.tx
 import com.sanobld.laststats.data.local.Prefs
 import com.sanobld.laststats.data.local.collectAsState
@@ -60,6 +63,7 @@ fun BatterySaverPage(nav: NavController) {
     val auto by settings.collectAsState(Prefs.ecoModeAuto)
     val saved by settings.collectAsState(Prefs.ecoModeThreshold)
     val animLevel by settings.collectAsState(Prefs.animLevel)
+    val lite by settings.collectAsState(Prefs.liteMode)
     var drag by remember { mutableStateOf<Int?>(null) }
     val threshold = drag ?: saved
 
@@ -135,6 +139,33 @@ fun BatterySaverPage(nav: NavController) {
         }
         Text(
             tx("anim_perf_note"),
+            modifier = Modifier.padding(horizontal = 16.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        SettingsSection(tx("lite_sec")) {
+            row {
+                SettingChoiceRow(
+                    icon = Icons.Rounded.Memory,
+                    title = tx("lite_t"),
+                    description = when (lite) {
+                        LiteMode.ON -> tx("lite_on_s")
+                        LiteMode.OFF -> tx("lite_off_s")
+                        else -> if (PlatformCaps.lowEnd) tx("lite_auto_on") else tx("lite_auto_off")
+                    },
+                    options = listOf(
+                        ChoiceOption(LiteMode.AUTO, tx("lite_auto")),
+                        ChoiceOption(LiteMode.ON, tx("lite_on")),
+                        ChoiceOption(LiteMode.OFF, tx("lite_off")),
+                    ),
+                    value = lite,
+                    onChanged = { settings.put(Prefs.liteMode, it) },
+                )
+            }
+        }
+        Text(
+            tx("lite_note"),
             modifier = Modifier.padding(horizontal = 16.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

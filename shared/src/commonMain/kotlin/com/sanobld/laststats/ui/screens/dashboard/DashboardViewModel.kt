@@ -229,12 +229,12 @@ class DashboardViewModel(
         }
     }
 
-    /** Refreshes the now playing track every 20 seconds while the screen is open. */
+    /** Refreshes the now playing track every 20 seconds while the screen is open (a minute in eco mode). */
     private fun startPolling() {
         pollJob?.cancel()
         pollJob = scope.launch {
             while (isActive) {
-                delay(20_000)
+                delay(if (AppContainer.instance.state.ecoModeActive.value) 60_000 else 20_000)
                 // Hidden app: no network call until it is shown again.
                 com.sanobld.laststats.core.AppVisibility.awaitVisible()
                 val r = runCatching { service.getRecentTracks(limit = 10).tracks }.getOrNull() ?: continue

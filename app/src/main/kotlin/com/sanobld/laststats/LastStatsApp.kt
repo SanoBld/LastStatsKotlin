@@ -14,6 +14,23 @@ class LastStatsApp : Application() {
         AndroidSystem.createChannels()
     }
 
+    /**
+     * The system needs memory: the decoded pictures are dropped (they come back from the disk cache).
+     * Called on the main thread, as [com.sanobld.laststats.ui.components.ImageMemory] requires.
+     */
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL) {
+            com.sanobld.laststats.ui.components.ImageMemory.clear()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        com.sanobld.laststats.ui.components.ImageMemory.clear()
+    }
+
     companion object {
         lateinit var instance: LastStatsApp
             private set

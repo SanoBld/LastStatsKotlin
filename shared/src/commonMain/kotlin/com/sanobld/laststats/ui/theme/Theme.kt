@@ -116,6 +116,7 @@ fun LastStatsTheme(content: @Composable () -> Unit) {
     val customFamily by CustomFontStore.family.collectFlowAsState()
     val animLevel by settings.collectAsState(Prefs.animLevel)
     val systemAnimsOff by rememberSystemAnimationsDisabled()
+    val lite = com.sanobld.laststats.core.rememberLiteMode()
 
     val dark = isDarkFor(mode, isSystemInDarkTheme())
     val motionScheme = remember { androidx.compose.material3.MotionScheme.expressive() }
@@ -133,8 +134,8 @@ fun LastStatsTheme(content: @Composable () -> Unit) {
     }
     // Text drawn on canvases (charts, rings) is measured outside the theme: it reads the app font here
     androidx.compose.runtime.SideEffect { CanvasFont.family = typography.labelMedium.fontFamily }
-    val reduced = systemAnimsOff || eco || animLevel >= 1
-    val blurOn = blurSetting && !eco && animLevel == 0
+    val reduced = systemAnimsOff || eco || lite || animLevel >= 1
+    val blurOn = blurSetting && !eco && !lite && animLevel == 0
 
     // Material 3 Expressive, as Metrolist: expressive motion scheme (springs) for every component.
     androidx.compose.material3.MaterialExpressiveTheme(

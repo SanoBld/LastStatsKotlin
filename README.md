@@ -22,13 +22,13 @@ LastStats is a free app that shows what you really listen to. It reads your Last
 
 ## What you can do with it
 
-- **Dashboard:** now playing, recent tracks, friends activity and a 60-day calendar.
+- **Dashboard:** now playing, recent tracks, friends activity and a calendar of your recent weeks.
 - **Artist, album and track pages:** your stats, global stats, tags, popular tracks, translated biographies, lyrics, animated posters and a 3D flip cover.
 - **Look back:** charts, multi-year heatmap, rankings, day-by-day history, and daily, weekly, monthly and yearly recaps you can share as images.
 - **Friends:** follow Last.fm friends and get a music compatibility score by artists, genres, tracks and albums. Profile cards can carry a QR code.
 - **Favorites:** love tracks, artists and albums, with folders and filters.
 - **Achievements:** a level system based on your real listening.
-- **Make it yours:** light, dark or AMOLED theme, your own accent color or dynamic color, 10 languages, notifications, home screen widgets, backups.
+- **Make it yours:** light, dark or AMOLED theme, your own accent color or dynamic color, 10 languages, notifications, home screen widgets, backups, a power saving mode and a lite mode for less powerful devices.
 
 Everything comes from the Last.fm API (and ListenBrainz when you pick it as a source). Nothing is simulated.
 
@@ -59,9 +59,9 @@ Download from the [releases page](https://github.com/SanoBld/LastStats/releases)
 | Platform | File |
 |---|---|
 | Android (most phones) | `app-arm64-v8a-release.apk` (or `app-universal-release.apk` if unsure) |
-| Windows | `LastStats-Setup.exe` or `laststats-windows.zip` (x64) |
+| Windows | `LastStats-Setup.exe` or `laststats-windows.zip` (x64), `LastStats-Setup-arm64.exe` or `laststats-windows-arm64.zip` (ARM64) |
 | macOS | `LastStats-macos-arm64.dmg` (Apple silicon) or `LastStats-macos-x64.dmg` (Intel) |
-| Linux | `LastStats.AppImage`, `laststats-linux.deb`, `laststats-linux.rpm` or `laststats-linux.zip` |
+| Linux | `LastStats.AppImage`, `laststats-linux.deb`, `laststats-linux.rpm` or `laststats-linux.zip` (x64); the same names ending in `-arm64` for ARM64 |
 | iPhone / iPad | `LastStats.ipa` (unsigned: install it with AltStore or Sideloadly) |
 
 If Android blocks the install, allow "Install unknown apps" for the app you opened the file with, then try again.
@@ -70,7 +70,7 @@ If Android blocks the install, allow "Install unknown apps" for the app you open
 
 ## Build from source
 
-You need JDK 17 or newer. Android also needs the Android SDK (API 35). iOS needs a Mac with Xcode and XcodeGen.
+You need JDK 17 or newer. Android also needs the Android SDK (API 37). iOS needs a Mac with Xcode and XcodeGen.
 
 ```powershell
 git clone https://github.com/SanoBld/LastStats.git
@@ -82,7 +82,7 @@ cd LastStats
 
 iPhone (on a Mac): `cd iosApp && xcodegen generate`, then open `iosApp.xcodeproj` in Xcode.
 
-Project layout: `shared/` (all the UI and logic, common code), `app/` (Android), `desktop/` (Windows, macOS, Linux), `iosApp/` (iPhone). Translations live in `shared/src/commonMain/composeResources/files/strings/<language>.json`.
+Translations live in `shared/src/commonMain/composeResources/files/strings/<language>.json`.
 
 ---
 

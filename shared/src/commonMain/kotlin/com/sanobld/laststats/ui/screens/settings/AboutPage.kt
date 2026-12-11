@@ -414,8 +414,10 @@ val DataServices = listOf(
     OpenSourceLib("Spotify (links, Canvas)", "Spotify Developer Terms", "https://developer.spotify.com/terms"),
     OpenSourceLib("YouTube Music (links, animated covers)", "YouTube Terms of Service", "https://www.youtube.com/t/terms"),
     OpenSourceLib("TheAudioDB (artist pictures)", "TheAudioDB API Terms", "https://www.theaudiodb.com"),
-    OpenSourceLib("Wikipedia / Wikimedia Commons (texts, pictures)", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    OpenSourceLib("Wikipedia (texts)", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    OpenSourceLib("Wikimedia Commons (pictures)", "Licence of each file", "https://commons.wikimedia.org/wiki/Commons:Licensing"),
     OpenSourceLib("LRCLIB (lyrics)", "LRCLIB Terms", "https://lrclib.net"),
+    OpenSourceLib("lyrics.ovh (lyrics, fallback)", "Lyrics © their owners", "https://lyricsovh.docs.apiary.io"),
     OpenSourceLib("Google Translate (bio translation)", "Google Terms of Service", "https://policies.google.com/terms"),
     OpenSourceLib("GitHub (updates, news)", "GitHub Terms of Service", "https://docs.github.com/site-policy/github-terms/github-terms-of-service"),
 )
