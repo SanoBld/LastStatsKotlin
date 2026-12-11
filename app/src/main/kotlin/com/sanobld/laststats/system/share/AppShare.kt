@@ -1,6 +1,7 @@
 package com.sanobld.laststats.system.share
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -75,7 +76,12 @@ class AndroidFiles(private val context: Context) : FileHost {
             .setType(mime)
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        send.clipData = ClipData.newRawUri("", uri)
+        // Many apps read the clip rather than the extras: the text goes in it too, beside the file,
+        // or they send the picture without the clickable link.
+        send.clipData = ClipData(
+            ClipDescription("", arrayOf(mime, ClipDescription.MIMETYPE_TEXT_PLAIN)),
+            ClipData.Item(text, null, uri),
+        )
         if (!text.isNullOrEmpty()) send.putExtra(Intent.EXTRA_TEXT, text)
         val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val host = ActivityBridge.activity
