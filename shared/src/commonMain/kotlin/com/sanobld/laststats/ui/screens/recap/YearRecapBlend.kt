@@ -110,6 +110,8 @@ internal class YrBlendState {
     var progress by mutableStateOf<Float?>(null)
     var result by mutableStateOf<YrBlend?>(null)
     var failed by mutableStateOf(false)
+    /** The meeting animation already played for this result (swiping back shows the result at once). */
+    var introSeen by mutableStateOf(false)
     var job: Job? = null
 
     fun reset() {
@@ -119,6 +121,7 @@ internal class YrBlendState {
         progress = null
         result = null
         failed = false
+        introSeen = false
     }
 
     /** Downloads every scrobble of [name] for [year], then compares them with [mine]. */
@@ -127,6 +130,7 @@ internal class YrBlendState {
         friend = name
         result = null
         failed = false
+        introSeen = false
         progress = 0f
         job = scope.launch {
             try {
@@ -269,7 +273,9 @@ internal fun YrBlendSlide(
     mine: () -> List<Scrobble>,
 ) {
     val scope = rememberCoroutineScope()
+    val skipIntro = LocalYrInstant.current || com.sanobld.laststats.ui.theme.LocalReducedMotion.current
     val phase = when {
+        state.result != null && !state.introSeen && !skipIntro -> 3
         state.result != null -> 2
         state.friend != null && !state.failed -> 1
         else -> 0
@@ -285,7 +291,8 @@ internal fun YrBlendSlide(
             YrSlide {
                 when (ph) {
                     1 -> BlendLoading(s, state.friend.orEmpty(), state.progress) { state.reset() }
-                    else -> state.result?.let { BlendResult(s, it, myImage) { state.reset() } }
+                    3 -> state.result?.let { BlendIntro(s, it, myImage) { state.introSeen = true } }
+                    else -> state.result?.let { BlendResult(s, it, myImage, countUp = skipIntro) { state.reset() } }
                 }
             }
         }
@@ -499,7 +506,7 @@ private fun ColumnScope.BlendLoading(s: ColorScheme, friend: String, progress: F
 }
 
 @Composable
-private fun ColumnScope.BlendResult(s: ColorScheme, b: YrBlend, myImage: String, onAgain: () -> Unit) {
+private fun ColumnScope.BlendResult(s: ColorScheme, b: YrBlend, myImage: String, countUp: Boolean = true, onAgain: () -> Unit) {
     // In the shared picture: no button, shared artists as a row of pictures, so it all fits the card
     val instant = LocalYrInstant.current
     // The two pictures overlapping, the score in a Material shape between them
@@ -510,7 +517,8 @@ private fun ColumnScope.BlendResult(s: ColorScheme, b: YrBlend, myImage: String,
             YrAvatar(b.image, b.friend, 84.dp)
         }
         PulseBlob(88.dp, s.primary, MaterialShapes.Cookie12) {
-            val shown = remember(b) { Animatable(if (instant) b.match.toFloat() else 0f) }
+            // After the meeting animation the score is already known: no second count-up
+            val shown = remember(b) { Animatable(if (instant || !countUp) b.match.toFloat() else 0f) }
             LaunchedEffect(b) { shown.animateTo(b.match.toFloat(), tween(1400)) }
             Text("${shown.value.toInt()}%", color = s.onPrimary, fontSize = 22.sp, fontWeight = FontWeight.Black)
         }
@@ -637,5 +645,63 @@ private fun TopTile(s: ColorScheme, label: String, name: String, bg: Color, fg: 
         Spacer(Modifier.height(6.dp))
         Text(label, color = fg.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         Text(name.ifEmpty { "—" }, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * Before the comparison shows up: the two pictures fly in from the sides and meet, a ring bursts
+ * where they touch, then the score spins like a slot machine and lands (confetti on a good match).
+ * Ends where the result starts (same pictures, same place), so the switch looks like one motion.
+ */
+@Composable
+private fun ColumnScope.BlendIntro(s: ColorScheme, b: YrBlend, myImage: String, onDone: () -> Unit) {
+    val meet = remember { Animatable(0f) }
+    val ring = remember { Animatable(0f) }
+    val roll = remember { Animatable(0f) }
+    var landed by remember { mutableStateOf(false) }
+    LaunchedEffect(b) {
+        meet.animateTo(1f, tween(1100, easing = androidx.compose.animation.core.CubicBezierEasing(0.34f, 1.4f, 0.64f, 1f)))
+        launch { ring.animateTo(1f, tween(900)) }
+        roll.animateTo(1f, tween(1500, easing = androidx.compose.animation.core.LinearEasing))
+        landed = true
+        if (b.match >= 55) com.sanobld.laststats.ui.components.showM3Confetti()
+        kotlinx.coroutines.delay(900)
+        onDone()
+    }
+    Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
+        // ring bursting where the two pictures touch
+        if (ring.value > 0f && ring.value < 1f) {
+            androidx.compose.foundation.Canvas(Modifier.size(220.dp)) {
+                drawCircle(
+                    color = s.primary.copy(alpha = (1f - ring.value) * 0.6f),
+                    radius = size.minDimension / 2f * (0.25f + 0.75f * ring.value),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (10f * (1f - ring.value) + 2f) * density),
+                )
+            }
+        }
+        val far = 170f
+        val near = 72f
+        val x = far + (near - far) * meet.value
+        val a = meet.value.coerceIn(0f, 1f)
+        Box(Modifier.graphicsLayer { translationX = -x * density; alpha = a; rotationZ = -12f * (1f - a) }) {
+            YrAvatar(myImage, tx("yr_you"), 84.dp)
+        }
+        Box(Modifier.graphicsLayer { translationX = x * density; alpha = a; rotationZ = 12f * (1f - a) }) {
+            YrAvatar(b.image, b.friend, 84.dp)
+        }
+        // score: grows out of the meeting point, digits rolling until it lands
+        val k = if (meet.value >= 1f) 1f else 0f
+        val pop = remember { Animatable(0f) }
+        LaunchedEffect(k) { if (k > 0f) pop.animateTo(1f, tween(420, easing = androidx.compose.animation.core.CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f))) }
+        Box(Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = pop.value.coerceIn(0f, 1f) }) {
+            PulseBlob(88.dp, s.primary, MaterialShapes.Cookie12) {
+                val label = if (landed) "${b.match}%" else yrScramble(maxOf(b.match, 10), roll.value).take(3) + "%"
+                Text(label, color = s.onPrimary, fontSize = 22.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+    Spacer(Modifier.height(18.dp))
+    YrReveal(200) {
+        Text(tx("cmp_loading"), textAlign = TextAlign.Center, color = yrSoft(s), fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }

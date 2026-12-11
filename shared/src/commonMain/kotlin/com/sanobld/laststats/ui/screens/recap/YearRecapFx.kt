@@ -229,50 +229,6 @@ internal fun YrSwipeHint(color: Color, label: String) {
 private val EaseInOutCubic = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 
 /**
- * Teaser: one big sentence in a shape, a smaller one under it, a line filling at the bottom;
- * moves on by itself after [ms] (a tap skips it).
- */
-@Composable
-internal fun YrTeaser(s: ColorScheme, title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, shape: RoundedPolygon, ms: Int) {
-    val nav = LocalYrNav.current
-    val index = LocalYrIndex.current
-    val instant = LocalYrInstant.current
-    val line = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        if (instant) return@LaunchedEffect
-        line.animateTo(1f, tween(ms, easing = LinearEasing))
-        if (nav.current() == index) nav.next(index)
-    }
-    Box(Modifier.fillMaxSize()) {
-        YrSlide {
-            YrReveal(pop = true) {
-                PulseBlob(120.dp, s.primaryContainer, shape) {
-                    Icon(icon, null, tint = s.onPrimaryContainer, modifier = Modifier.size(50.dp))
-                }
-            }
-            Spacer(Modifier.height(32.dp))
-            YrBlurTitle(
-                title,
-                TextStyle(color = s.onPrimaryContainer, fontSize = 30.sp, fontWeight = FontWeight.Black, lineHeight = 34.sp, textAlign = TextAlign.Center),
-                delayMs = 250,
-            )
-            Spacer(Modifier.height(16.dp))
-            YrReveal(1300) {
-                Text(sub, textAlign = TextAlign.Center, color = s.primary, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 24.sp)
-            }
-        }
-        if (!instant) {
-            Box(
-                Modifier.align(Alignment.BottomCenter).padding(start = 48.dp, end = 48.dp, bottom = 36.dp)
-                    .fillMaxWidth().height(4.dp).clip(CircleShape).background(s.primary.copy(alpha = 0.16f)),
-            ) {
-                Box(Modifier.fillMaxWidth(line.value).height(4.dp).clip(CircleShape).background(s.primary))
-            }
-        }
-    }
-}
-
-/**
  * Suspense, then reveal: for [waitMs] [before] gets the progress (0..1) to build up (rolling
  * digits, a trembling "?"); then [after] lands, with confetti when asked.
  */
@@ -424,3 +380,74 @@ internal fun YrShapeField(layout: Int, colors: List<Color>, calm: Boolean) {
 /** Value of [t] inside [a]..[b], 0..1. */
 internal fun yrIv(t: Float, a: Float, b: Float): Float = ((t - a) / (b - a)).coerceIn(0f, 1f)
 
+
+/** Questions already answered once (going back to a slide shows its answer straight away). */
+internal object YrAskMemory {
+    val seen = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+
+    /** Slide index -> "show the answer now", while that slide is still asking. */
+    val asking = HashMap<Int, () -> Unit>()
+
+    /** A tap forward on a slide still asking shows its answer instead of leaving it. */
+    fun answer(index: Int): Boolean = asking.remove(index)?.let { it(); true } ?: false
+}
+
+/**
+ * Question, then its answer on the same slide: the question (big sentence in a shape) stays
+ * for a moment, then morphs into [content]. Shared or replayed slides show the answer at once.
+ */
+@Composable
+internal fun YrAsk(
+    s: ColorScheme,
+    key: String,
+    title: String,
+    sub: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    shape: RoundedPolygon,
+    content: @Composable () -> Unit,
+) {
+    val skip = LocalYrInstant.current || YrAskMemory.seen[key] == true
+    var asked by remember { mutableStateOf(!skip) }
+    val index = LocalYrIndex.current
+    androidx.compose.runtime.DisposableEffect(asked) {
+        if (asked) YrAskMemory.asking[index] = { YrAskMemory.seen[key] = true; asked = false }
+        onDispose { YrAskMemory.asking.remove(index) }
+    }
+    LaunchedEffect(Unit) {
+        if (!asked) return@LaunchedEffect
+        kotlinx.coroutines.delay((1400L + (title.length + sub.length) * 40L).coerceIn(2600L, 4600L))
+        YrAskMemory.seen[key] = true
+        asked = false
+    }
+    AnimatedContent(
+        targetState = asked,
+        transitionSpec = {
+            (fadeIn(tween(480, delayMillis = 120)) + scaleIn(tween(520), initialScale = 0.88f)) togetherWith
+                (fadeOut(tween(300)) + scaleOut(tween(340), targetScale = 1.18f))
+        },
+        contentAlignment = Alignment.Center,
+        label = "yrAsk",
+    ) { q ->
+        if (q) {
+            YrSlide {
+                YrReveal(pop = true) {
+                    PulseBlob(120.dp, s.primaryContainer, shape) {
+                        Icon(icon, null, tint = s.onPrimaryContainer, modifier = Modifier.size(50.dp))
+                    }
+                }
+                Spacer(Modifier.height(32.dp))
+                YrBlurTitle(
+                    title,
+                    TextStyle(color = s.onPrimaryContainer, fontSize = 30.sp, fontWeight = FontWeight.Black, lineHeight = 34.sp, textAlign = TextAlign.Center),
+                    delayMs = 250,
+                )
+                Spacer(Modifier.height(16.dp))
+                YrReveal(1000) {
+                    Text(sub, textAlign = TextAlign.Center, color = s.primary, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 24.sp)
+                }
+            }
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+        }
+    }
+}

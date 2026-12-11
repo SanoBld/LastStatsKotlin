@@ -763,7 +763,8 @@ private fun YearRecapBody(nav: NavController, onSeed: (Color?) -> Unit) {
                                         detectTapGestures { off ->
                                             // Like a story: left third = back, the rest = next. Not on slides you play with.
                                             if (cur?.interactive == true || page >= count - 1) return@detectTapGestures
-                                            if (off.x < size.width / 3f) go(page - 1) else go(page + 1)
+                                            if (off.x < size.width / 3f) go(page - 1)
+                                            else if (!YrAskMemory.answer(page)) go(page + 1)
                                         }
                                     },
                                 ) {

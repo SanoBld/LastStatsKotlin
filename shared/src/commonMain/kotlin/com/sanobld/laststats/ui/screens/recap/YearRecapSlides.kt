@@ -110,18 +110,24 @@ internal fun buildYearSlides(
     var cur: PvReq? = null
     // Song of the slide before: a sealed pack keeps it playing until its #1 card turns
     var lastPv: PvReq? = null
+    var pendingAsk: YrAskDef? = null
     fun add(
         hero: Boolean = false, interactive: Boolean = false, bg: PvReq? = null, noBg: Boolean = false,
         shareable: () -> Boolean = { true }, content: @Composable () -> Unit,
     ) {
-        out.add(YrSlideDef(hero, if (noBg) null else bg ?: cur ?: bgFallback, cur, content, interactive, shareable))
+        // A question waiting for this slide: asked first, then the slide's data answers it in place
+        val ask = pendingAsk
+        pendingAsk = null
+        val body: @Composable () -> Unit = if (ask == null) content else {
+            { YrAsk(s, ask.key, ask.title, ask.sub, ask.icon, ask.shape) { content() } }
+        }
+        out.add(YrSlideDef(hero, if (noBg) null else bg ?: cur ?: bgFallback, cur, body, interactive, shareable))
         if (cur != null) lastPv = cur
         cur = null
     }
-    // A teaser slide moves on by itself: longer sentences stay longer on screen
+    // A question no longer gets a slide of its own: the next slide asks it, then shows the answer
     fun teaser(title: String, sub: String, icon: ImageVector, shape: androidx.graphics.shapes.RoundedPolygon) {
-        val ms = (1800 + (title.length + sub.length) * 60).coerceIn(5000, 8000)
-        add { YrTeaser(s, title, sub, icon, shape, ms) }
+        pendingAsk = YrAskDef("$year:${out.size}:$title", title, sub, icon, shape)
     }
 
     val used = HashSet<String>()
@@ -1508,3 +1514,12 @@ private fun YrWorldExplain(s: ColorScheme, plays: Long, listeners: Long, mine: I
         }
     }
 }
+
+/** A question asked at the start of the next slide (see [YrAsk]). */
+internal class YrAskDef(
+    val key: String,
+    val title: String,
+    val sub: String,
+    val icon: ImageVector,
+    val shape: androidx.graphics.shapes.RoundedPolygon,
+)
