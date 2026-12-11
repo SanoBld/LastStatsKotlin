@@ -16,6 +16,7 @@ import platform.AVFoundation.play
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.AVFoundation.status
 import platform.AVFoundation.timeControlStatus
+import platform.AVFoundation.volume
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.Foundation.NSURL
 
