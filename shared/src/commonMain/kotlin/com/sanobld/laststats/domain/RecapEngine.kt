@@ -586,7 +586,7 @@ object RecapEngine {
     fun pickLinkTrack(mine: List<RankedEntry>, theirs: List<LibraryItem>, shared: List<String>): LinkPick? {
         fun key(title: String, artist: String) = nameKey(title) + "\u0001" + nameKey(artist)
         val theirCount = HashMap<String, Long>()
-        for (t in theirs) theirCount.putIfAbsent(key(t.name, t.artist), t.playCount)
+        for (t in theirs) theirCount.getOrPut(key(t.name, t.artist)) { t.playCount }
         var best: RankedEntry? = null
         var bestScore = -1L
         for (m in mine) {
