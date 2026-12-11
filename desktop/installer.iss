@@ -18,7 +18,9 @@
 #endif
 
 [Setup]
-AppId={{6F1C3A52-8D1E-4B7A-9A52-3D6C0A9B7E11}
+; Same AppId as the old Flutter installer, so this updates it in place
+; instead of adding a second entry in Windows apps.
+AppId={{8F2E4C1A-9B3D-4E5F-A123-1234567890AB}
 AppName=LastStats
 AppVersion={#MyAppVersion}
 AppPublisher=SanoBld
@@ -65,6 +67,11 @@ Name: "arabic";            MessagesFile: "compiler:Languages\Arabic.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[InstallDelete]
+; Remove files left by the old Flutter version.
+Type: filesandordirs; Name: "{app}\data"
+Type: files; Name: "{app}\*.dll"
 
 [Files]
 Source: "build\compose\binaries\main\app\LastStats\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
