@@ -112,7 +112,7 @@ a, button { touch-action: manipulation; }
 .gh-stats .gh-stat svg { color: currentColor; opacity: .8; margin-bottom: .35rem; }
 .gh-stats .gh-stat-value { font-family: var(--font-display); font-weight: 700; font-size: 1.7rem; line-height: 1.1; }
 .gh-stats .gh-stat-label { font-size: .78rem; font-weight: 500; opacity: .8; }
-@media (hover: hover) { .gh-stats .gh-stat:hover { border-radius: var(--r-tile); transform: translateY(-2px); } }
+@media (hover: hover) and (pointer: fine) { .gh-stats .gh-stat:hover { border-radius: var(--r-tile); transform: translateY(-2px); } }
 .gh-stats .gh-stat:active { border-radius: var(--r-press); transform: scale(.96); transition-duration: .2s; }
 @media (max-width: 560px) {
   .gh-stats { flex-direction: column; align-items: stretch; width: 100%; min-height: 196px; }
@@ -153,7 +153,7 @@ a, button { touch-action: manipulation; }
 }
 
 /* ---------- Hover (mouse only; touch devices use the press state) ---------- */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .project-actions > :hover, .contact-links > :hover { border-radius: var(--r-hover); transform: translateY(-2px); }
   .about-cta:hover, .back-link:hover, .help-external-link:hover, .lang-toggle:hover { border-radius: var(--r-hover); transform: translateY(-2px); }
   .theme-toggle:hover, .nav-logo:hover, .lightbox-close:hover, .dl-modal-close:hover { border-radius: var(--r-hover); transform: none; }
@@ -180,7 +180,7 @@ a, button { touch-action: manipulation; }
 }
 .showcase-media:active { transform: scale(.97); border-radius: var(--r-card); }
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .theme-toggle, .nav-logo { width: 48px; height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -195,7 +195,7 @@ a, button { touch-action: manipulation; }
    These rules have the same weight as project.css and come after it, so the
    order is now always: rest -> hover (lift) -> pressed (soft square, scaled). */
 .project-actions a, .project-actions button { isolation: isolate; will-change: transform; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .project-actions a:hover, .project-actions button:hover { transform: translateY(-2px); }
 }
 .project-actions a:active, .project-actions button:active,
@@ -210,7 +210,7 @@ a, button { touch-action: manipulation; }
 /* ---------- Download button: same shape + motion as the stat tiles above ----------
    rest = small inner corners, hover = big tile corners, press = soft square */
 .project-actions #download-trigger { border-radius: var(--r-inner); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .project-actions #download-trigger:hover { border-radius: var(--r-tile); transform: translateY(-2px); }
 }
 .project-actions #download-trigger:active,
@@ -285,7 +285,7 @@ img, video { max-width: 100%; height: auto; }
 }
 .cm-tr-btn svg { width: 20px; height: 20px; fill: currentColor; pointer-events: none; }
 .cm-tr-btn.is-active { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
-@media (hover: hover) { .cm-tr-btn:hover { border-radius: 14px !important; } }
+@media (hover: hover) and (pointer: fine) { .cm-tr-btn:hover { border-radius: 14px !important; } }
 .cm-tr-btn:active { border-radius: 14px !important; transform: scale(.95); }
 
 /* round translate button: exact circle wherever it sits (toolbar or sidebar), never stretched */
@@ -369,13 +369,13 @@ button.cm-tr-btn, .rel-rail button.cm-tr-btn, .rel-toolbar button.cm-tr-btn {
 .color-modes button.is-active { background: var(--md-primary); color: var(--md-on-primary); border-radius: 18px; }
 .color-modes button.is-active::before { width: 18px; margin-inline-end: 0; opacity: 1; }
 .color-random { transition: background-color .2s var(--effects), border-radius .4s var(--spring-default); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .color-random:hover { background: color-mix(in srgb, var(--md-secondary-container) 78%, var(--md-on-secondary-container)); }
 }
 .color-random:active { background: color-mix(in srgb, var(--md-secondary-container) 65%, var(--md-on-secondary-container)); }
 
 .color-random.is-active { background: var(--md-primary); color: var(--md-on-primary); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .color-random.is-active:hover { background: color-mix(in srgb, var(--md-primary) 82%, #000); }
 }
 .color-random.is-active:active { background: color-mix(in srgb, var(--md-primary) 68%, #000); }
@@ -406,7 +406,7 @@ button.cm-tr-btn, .rel-rail button.cm-tr-btn, .rel-toolbar button.cm-tr-btn {
   .footer .footer-links.footer-buttons { max-width: 100%; }
   .footer .footer-links.footer-buttons a { min-height: 44px; padding: 0 1rem; font-size: .85rem; }
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .footer .footer-links.footer-buttons a:hover { border-radius: var(--r-hover); transform: translateY(-2px); color: var(--md-on-secondary-container); }
 }
 .footer .footer-links.footer-buttons a:active, .footer .footer-links.footer-buttons a.is-pressed {
@@ -428,7 +428,7 @@ html:not(.gsap-on) .project-page-header .reveal:not(.back-link) { opacity: 1 !im
 .back-link, .back-link:hover { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 /* .reveal also sets transform/transition; keep the shared button motion on top of it */
 .back-link.reveal { transition: border-radius .5s var(--spring-default), transform .35s var(--spring-fast), opacity .7s var(--m3-emphasized-decel), background-color .2s var(--effects); }
-@media (hover: hover) { .back-link.reveal.in-view:hover { border-radius: var(--r-hover); transform: translateY(-2px); } }
+@media (hover: hover) and (pointer: fine) { .back-link.reveal.in-view:hover { border-radius: var(--r-hover); transform: translateY(-2px); } }
 .back-link.reveal.in-view:active, .back-link.reveal.in-view.is-pressed { border-radius: var(--r-press); transform: scale(.95); transition-duration: .2s; }
 
 /* ---------- Mobile: every button bubble is a full pill, separated like the info chips ---------- */
@@ -558,7 +558,7 @@ html:not(.gsap-on) .project-page-header .reveal:not(.back-link) { opacity: 1 !im
 }
 
 /* 5) same hover: shape + lift, colour state layer (mouse only) */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .project-actions a:hover, .project-actions button:hover, .project-actions #download-trigger:hover,
   .contact-links a:hover, .footer .footer-links.footer-buttons a:hover,
   .about-cta:hover, .help-external-link:hover, .lang-toggle:hover,
@@ -799,4 +799,17 @@ html:not(.gsap-on) .project-page-header .reveal:not(.back-link) { opacity: 1 !im
   .hero-phone { width: 46vw; }
   .hero-phone.is-left  { --x: -40%; --r: -6deg; transform: translateX(var(--x)) rotate(var(--r)) scale(.8); }
   .hero-phone.is-right { --x: 40%;  --r: 6deg;  transform: translateX(var(--x)) rotate(var(--r)) scale(.8); }
+}
+
+/* ---------- Touch screens: no hover state ----------
+   A finger leaves :hover "stuck" on the last tapped element (lift, zoom, arrow shift),
+   which looked like a glitchy half-played animation. Only the press feedback stays. */
+@media (hover: none), (pointer: coarse) {
+  .theme-toggle:hover:not(:active):not(.is-pressed), .lang-toggle:hover:not(:active):not(.is-pressed),
+  .nav-logo:hover:not(:active):not(.is-pressed), .project-card:hover:not(:active),
+  .project-tags span:hover:not(:active):not(.is-pressed), .feature-chips span:hover:not(:active):not(.is-pressed),
+  .showcase-media:hover:not(:active), .help-external-link:hover:not(:active):not(.is-pressed),
+  .help-tile:hover:not(:active), .project-card:hover .project-img img, .project-card:hover .project-img.logo-tile svg,
+  a:hover .arrow-icon, .md-ripple:hover .arrow-icon, .help-tile:hover .help-tile-arrow { transform: none; }
+  .project-tags span:hover { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 }

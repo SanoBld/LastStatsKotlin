@@ -282,7 +282,7 @@
   transition: border-radius .5s var(--spring-default), transform .35s var(--spring-fast),
               opacity .2s var(--effects), background-color .2s var(--effects);
 }
-@media (hover: hover) { .m3-carousel-btn:hover:not(:disabled) { border-radius: 18px; } }
+@media (hover: hover) and (pointer: fine) { .m3-carousel-btn:hover:not(:disabled) { border-radius: 18px; } }
 .m3-carousel-btn:active:not(:disabled) { border-radius: var(--r-press); transform: scale(.92); transition-duration: .2s, .2s, .2s, .2s; }
 .m3-carousel-btn:disabled { opacity: .38; cursor: default; }
 .m3-carousel-btn:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
