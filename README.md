@@ -92,7 +92,7 @@ Translations live in `shared/src/commonMain/composeResources/files/strings/<lang
 shared/src/commonMain/kotlin/com/sanobld/laststats/
   core/        app state, strings, formatters, helpers
   data/        models, remote APIs, local storage (Room, DataStore), repositories
-  domain/      taste, achievements, recap, eco mode and library logic
+  domain/      taste, achievements, recap, power saving and library logic
   system/      notifications, workers, widgets, updates, backup, share
   ui/          theme, components, navigation, screens
 shared/src/commonMain/composeResources/   strings in 10 languages, fonts, icons
