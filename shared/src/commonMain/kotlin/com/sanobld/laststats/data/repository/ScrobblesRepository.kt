@@ -88,6 +88,9 @@ object ScrobblesRepository {
     var isRunning: Boolean = false
         private set
 
+    /** One sync at a time: the home screen, charts, background task and onboarding may all ask at once. */
+    private val runLock = Mutex()
+
     private val yearLock = Mutex()
     private val yearsInLoading = HashSet<Int>()
 
@@ -166,7 +169,7 @@ object ScrobblesRepository {
         var ok = true
         do {
             try {
-                val res = service.getRecentTracks(limit = PAGE_SIZE, page = page, from = from, to = to)
+                val res = pageWithRetry(service, page, from, to)
                 totalPages = res.totalPages
                 onProgress(out.size, res.total.toInt())
                 for (t in res.tracks) {
@@ -184,6 +187,26 @@ object ScrobblesRepository {
         } while (page <= totalPages)
         return Fetched(out, ok)
     }
+
+    /**
+     * One page, tried up to three times (1 s, then 3 s apart): a short network drop in the middle of a
+     * long download no longer throws the whole year away.
+     */
+    private suspend fun pageWithRetry(service: LastFmService, page: Int, from: Long, to: Long?) =
+        run {
+            var last: Exception? = null
+            for (attempt in 0 until 3) {
+                try {
+                    return@run service.getRecentTracks(limit = PAGE_SIZE, page = page, from = from, to = to)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    last = e
+                    if (attempt < 2) delay(if (attempt == 0) 1_000L else 3_000L)
+                }
+            }
+            throw last ?: IllegalStateException("page $page")
+        }
 
     /**
      * Downloads (or reloads) a whole year and saves it. A year that is already saved complete is returned
@@ -228,7 +251,7 @@ object ScrobblesRepository {
      * (the current one too: its new scrobbles come from [syncNew] right after), so a restored backup is cheap.
      */
     suspend fun loadAll(service: LastFmService, force: Boolean = false) {
-        if (isRunning) return
+        if (!runLock.tryLock()) return
         isRunning = true
         val regYear = registrationYear()
         val currentYear = yearOf(nowSec())
@@ -243,6 +266,7 @@ object ScrobblesRepository {
             }
         } finally {
             isRunning = false
+            runLock.unlock()
             // A year that broke early is saved as not complete: the next sync downloads it again
             _progress.value = SyncProgress(
                 isLoading = false, mode = SyncMode.Full, totalYears = years.size, finished = true,
@@ -267,6 +291,7 @@ object ScrobblesRepository {
             loadAll(service)
             return 0
         }
+        if (!runLock.tryLock()) return 0
         isRunning = true
         _progress.value = SyncProgress(true, SyncMode.Incremental, totalYears = 1)
         var added = 0
@@ -310,6 +335,7 @@ object ScrobblesRepository {
             }
         } finally {
             isRunning = false
+            runLock.unlock()
             _progress.value = SyncProgress(
                 isLoading = false, mode = SyncMode.Incremental, totalYears = 1, newCount = added,
                 finished = true, failed = failed,

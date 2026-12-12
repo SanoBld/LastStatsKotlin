@@ -1,5 +1,7 @@
 package com.sanobld.laststats.ui.components
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -45,9 +47,12 @@ fun M3Marquee(
         } else {
             val progress = remember(text) { Animatable(0f) }
             val speedPx = 30f * density.density
-            val active = com.sanobld.laststats.ui.theme.LocalPageActive.current
+            val pageActive = com.sanobld.laststats.ui.theme.LocalPageActive.current
+            val visible by com.sanobld.laststats.core.AppVisibility.visible.collectAsState()
+            // Stops with the page, the app in the background, and reduced motion (lite mode included)
+            val active = pageActive && visible && !com.sanobld.laststats.ui.theme.LocalReducedMotion.current
             LaunchedEffect(text, over, active) {
-                if (!active) return@LaunchedEffect
+                if (!active) { progress.snapTo(0f); return@LaunchedEffect }
                 val scrollMs = (over / speedPx * 1000f).toInt().coerceAtLeast(300)
                 while (true) {
                     progress.snapTo(0f)

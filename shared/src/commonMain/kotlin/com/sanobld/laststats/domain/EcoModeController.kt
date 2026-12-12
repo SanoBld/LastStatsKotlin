@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -86,6 +87,8 @@ object EcoModeController {
             // Slow or fast poll, only while the app is visible.
             launch {
                 while (true) {
+                    // Asleep in the background (no wake-ups at all), the poll resumes on return
+                    foreground.first { it }
                     delay(pollInterval(settings.get(Prefs.ecoModeSystem), systemSaverSupported))
                     if (foreground.value) refresh(settings, state)
                 }

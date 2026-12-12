@@ -216,6 +216,8 @@ fun DetailPage(type: String, name: String, artist: String, nav: NavController) {
     LaunchedEffect(model.previewUrl) {
         if (model.previewUrl != null) {
             while (true) {
+                // Nothing to follow while the app is hidden (the preview is paused then)
+                com.sanobld.laststats.core.AppVisibility.awaitVisible()
                 model.pollPreview()
                 // Fast while it plays (progress ring), slow when it is idle.
                 delay(if (model.previewPlaying || model.previewBuffering) 200 else 1000)

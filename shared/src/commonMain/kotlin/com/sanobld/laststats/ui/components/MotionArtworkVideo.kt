@@ -161,8 +161,9 @@ fun MotionArtworkVideo(url: String, modifier: Modifier = Modifier, onFailed: (()
     }
 
     // A YouTube clip loops over one short moment, not the whole video
-    LaunchedEffect(ready, isYt, ytStart, ytLen) {
-        if (!ready || !isYt) return@LaunchedEffect
+    // Only while the clip is on screen: a paused clip could otherwise be restarted in the background
+    LaunchedEffect(ready, isYt, ytStart, ytLen, focused, pageActive, appVisible) {
+        if (!ready || !isYt || !(focused && pageActive && appVisible)) return@LaunchedEffect
         while (true) {
             delay(250)
             if (player.hasError) {
